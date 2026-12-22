@@ -4,6 +4,8 @@
 //! - native API at `/api/v1` (for Tailrace),
 //! - Miniflux-compatible API at `/v1`,
 //! - Google Reader-compatible API at `/accounts/ClientLogin` and `/reader/api/0`.
+//!
+//! Optionally a static web app is served at `/` (see [`with_web_app`]).
 
 mod ai;
 mod auth;
@@ -15,6 +17,7 @@ mod miniflux;
 mod native;
 mod params;
 mod stream;
+mod web;
 
 use std::sync::Arc;
 
@@ -30,6 +33,7 @@ use sluice_store::Store;
 use tower_http::trace::TraceLayer;
 
 pub use auth::LoginLimiter;
+pub use web::with_web_app;
 
 #[derive(Clone)]
 pub struct AppState {

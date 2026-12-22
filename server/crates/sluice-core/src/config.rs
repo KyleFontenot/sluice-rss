@@ -29,6 +29,9 @@ pub struct Config {
     pub trust_proxy: bool,
     /// Server-wide AI endpoint, used by users who haven't set their own.
     pub ai: AiDefaults,
+    /// Folder holding a built single-page web app to serve at `/`
+    /// (`SLUICE_WEB_DIR`), e.g. a reader app's static build. Optional.
+    pub web_dir: Option<PathBuf>,
 }
 
 /// Defaults for the bring-your-own-LLM features (`SLUICE_AI_BASE_URL`,
@@ -146,6 +149,8 @@ impl Config {
             model: get("SLUICE_AI_MODEL"),
         };
 
+        let web_dir = get("SLUICE_WEB_DIR").map(PathBuf::from);
+
         Ok(Self {
             listen,
             data_dir,
@@ -155,6 +160,7 @@ impl Config {
             bootstrap_admin,
             trust_proxy,
             ai,
+            web_dir,
         })
     }
 
