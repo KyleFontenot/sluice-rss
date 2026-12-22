@@ -281,6 +281,22 @@ async fn auto_titles_follow_config_changes() {
         .call(Method::PATCH, &uri, json!({"config": {"min_score": null}}))
         .await;
     assert_eq!(body["title"], "Hacker News front page");
+    // one left behind by an earlier threshold (before titles followed) too
+    c.t.store
+        .update_channel(
+            1,
+            channel.id,
+            sluice_store::ChannelUpdate {
+                title: Some("Hacker News front page (120+ points)".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let (_, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": 200}}))
+        .await;
+    assert_eq!(body["title"], "Hacker News front page (200+ points)");
     // a title the user chose stays, even when sent along with a config change
     let (_, body) = c
         .call(

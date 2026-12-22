@@ -190,7 +190,7 @@ checks the channel again within a minute. Entries already stored stay. A
 title Sluice made from the config (e.g. "Hacker News front page (100+
 points)") follows the new config; a title you set yourself stays. (Sluice
 tells them apart by comparing the current title with the one the old
-config would get.)
+config would get, with any threshold.)
 
 A failed check sets `last_error` and `error_count` as for feeds; a
 failure of Sluice's own database during a check (e.g. busy) is not the

@@ -43,7 +43,7 @@ mod youtube;
 
 pub use error::ChannelError;
 pub use http::{USER_AGENT, default_client};
-pub use identity::{auto_title, canonical, fetch_url, lookup_keys};
+pub use identity::{auto_title, canonical, fetch_url, is_auto_title, lookup_keys};
 pub use recognize::{is_name_query, recognize};
 pub use reddit::{
     BLOCKED_MESSAGE as REDDIT_BLOCKED_MESSAGE, CLIENT_ID_REFUSED as REDDIT_CLIENT_ID_REFUSED,

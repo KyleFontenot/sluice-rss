@@ -1324,10 +1324,11 @@ impl Engine {
             .await?;
         // A title Sluice made from the old config follows the new one; a
         // title the user chose stays.
-        let old_auto = typed::spec_of(&channel)
-            .ok()
-            .and_then(|s| sluice_channels::auto_title(&s.config));
-        let auto = channel.title.is_none() || channel.title == old_auto;
+        let auto = match (&channel.title, typed::spec_of(&channel)) {
+            (None, _) => true,
+            (Some(title), Ok(old)) => sluice_channels::is_auto_title(&old.config, title),
+            (Some(_), Err(_)) => false,
+        };
         if auto
             && let Some(title) = sluice_channels::auto_title(&parsed)
             && channel.title.as_deref() != Some(title.as_str())

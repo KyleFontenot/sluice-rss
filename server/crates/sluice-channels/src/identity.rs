@@ -55,6 +55,43 @@ pub fn auto_title(config: &ChannelConfig) -> Option<String> {
     }
 }
 
+/// Whether `title` is one Sluice gives a channel like `config`: its
+/// [`auto_title`], or that of the same config with another threshold (a
+/// title left behind by an earlier `min_score` change). A title the user
+/// typed is kept when the config changes; an automatic one follows it.
+pub fn is_auto_title(config: &ChannelConfig, title: &str) -> bool {
+    if auto_title(config).as_deref() == Some(title)
+        || auto_title(&with_min_score(config, None)).as_deref() == Some(title)
+    {
+        return true;
+    }
+    const PROBE: i64 = 987_654_321;
+    let Some(template) = auto_title(&with_min_score(config, Some(PROBE))) else {
+        return false;
+    };
+    let Some((prefix, suffix)) = template.split_once(&PROBE.to_string()) else {
+        return false;
+    };
+    title
+        .strip_prefix(prefix)
+        .and_then(|rest| rest.strip_suffix(suffix))
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// `config` with its threshold set to `min_score` (kinds without one are
+/// returned as they are).
+fn with_min_score(config: &ChannelConfig, min_score: Option<i64>) -> ChannelConfig {
+    let mut c = config.clone();
+    match &mut c {
+        ChannelConfig::Reddit(r) => r.min_score = min_score,
+        ChannelConfig::Hackernews(h) => h.min_score = min_score,
+        ChannelConfig::Mastodon(m) => m.min_score = min_score,
+        ChannelConfig::Bluesky(b) => b.min_score = min_score,
+        _ => {}
+    }
+    c
+}
+
 /// `spec` with everything its config determines derived again: the fetch
 /// URL always (from the config, never from the client), the title when it
 /// follows from the config, and for Hacker News and Reddit (which resolve
@@ -195,6 +232,30 @@ mod tests {
         let mut spec = spec_for("r/rust");
         spec.title = Some("Something else".into());
         assert_eq!(canonical(&spec).title.as_deref(), Some("r/rust"));
+    }
+
+    #[test]
+    fn auto_titles_are_recognised_whatever_the_threshold() {
+        let config = spec_for("hn 150").config;
+        for title in [
+            "Hacker News front page (150+ points)",
+            "Hacker News front page (100+ points)",
+            "Hacker News front page",
+        ] {
+            assert!(is_auto_title(&config, title), "{title}");
+        }
+        for title in [
+            "Hacker News front page (lots+ points)",
+            "Hacker News best (100+ points)",
+            "My HN",
+        ] {
+            assert!(!is_auto_title(&config, title), "{title}");
+        }
+        assert!(is_auto_title(&spec_for("r/rust top 500").config, "r/rust"));
+        assert!(!is_auto_title(
+            &spec_for("https://example.com/feed.xml").config,
+            "Example"
+        ));
     }
 
     #[test]
