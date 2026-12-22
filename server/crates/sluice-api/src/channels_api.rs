@@ -84,7 +84,7 @@ struct ResultJson {
     site_url: Option<String>,
     icon_url: Option<String>,
     followers: Option<u64>,
-    /// The directory that found it: feedly, reddit, bluesky, mastodon, itunes, guess.
+    /// The directory that found it: bluesky, mastodon, itunes, or guess (offline).
     source: String,
     kind: ChannelKind,
     label: String,

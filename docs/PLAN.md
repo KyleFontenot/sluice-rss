@@ -46,7 +46,7 @@ Limits of this check: US App Store search only, top 25 results per term; no trad
 | iOS build | On the owner's Mac with Xcode, using free Apple ID signing. No paid Apple Developer membership until the project is a real product contender |
 | Cost | Free wherever possible: no paid services are required to build, run or use any 1.0 feature |
 | Repos and licenses | Two repos. `sluice-rss`: public, `MIT OR Apache-2.0`, never monetised. `tailrace`: private, proprietary (all rights reserved), to keep the option of charging for the app later |
-| Reddit | Postponed until after 1.0, because useful access needs an account and a registered app |
+| Reddit | Subreddit and user channels through app-only OAuth with a user-registered installed-app client id (no account); digests with comments after 1.0 |
 
 ## Architecture
 
@@ -66,7 +66,9 @@ Limits of this check: US App Store search only, top 25 results per term; no trad
 
 ### Data model: channels and Feeds (2026-12-22)
 
-Categories are gone. A **channel** is one input stream (an RSS/Atom/JSON feed, or the "Saved pages" and "Digests" pseudo-channels) and owns everything about fetching: URL, full-text and scraper settings, icon, errors, retention, the AI triage default. A **Feed** is a user-made set of channels, read as one; a channel can be in many Feeds or none. Each membership carries `weight`, `ai_triage` and `position`; each Feed carries `use_proportions`, `order` (chronological, diverse, strictly diverse) and `allow_quantity_overflow`. Every user always has at least one Feed. Composing a Feed's timeline from those settings is the next step; today a Feed's entries are its channels' entries in the usual order.
+Categories are gone. A **channel** is one input stream (an RSS/Atom/JSON feed, or the "Saved pages" and "Digests" pseudo-channels) and owns everything about fetching: URL, full-text and scraper settings, icon, errors, retention, the AI triage default. A **Feed** is a user-made set of channels, read as one; a channel can be in many Feeds or none. Each membership carries `weight`, `ai_triage` and `position`; each Feed carries `use_proportions`, `order` (chronological, diverse, strictly diverse) and `allow_quantity_overflow`. Every user always has at least one Feed. `GET /api/v1/feeds/{id}/stream` composes a Feed's timeline from those settings (`sluice-compose`), with a cursor; `GET /entries?feed_id=` stays plain chronological.
+
+**Channel types (2026-12-22).** Migration 0009 gives channels a `channel_type` (`rss` for every existing one, or `website`, `reddit`, `youtube`, `github`, `hackernews`, `mastodon`, `bluesky`), a JSON `config` and a `fetch_state`, and entries an `engagement`. `rss` channels keep the feed pipeline unchanged; the others are fetched by `sluice-channels` and their posts enter the same pipeline (sanitising, dedup, rules, full text, AI). API kinds return their window's posts on every poll, so posts seen again only get their engagement refreshed. Adding a channel is lookup (offline recognition, directory search for bare names), preview (resolve and fetch, nothing stored) and subscribe. The composer ranks within a channel by `score + 3·ln(1 + engagement)`; an AI relevance score is meant to join that sum later. Reddit is read through app-only OAuth once the user stores an installed-app client id (`PUT /api/v1/integrations`); it couldn't be tested live without one.
 
 Migration 0008 renames `feeds` to `channels` and `categories` to `Feeds` in place (entries are never copied), turns each channel's category into a membership, copies category retention onto the channels, maps rule and digest scopes, and resets sync cursors. The compatibility APIs keep their wire formats: Miniflux sees one category per channel (its home Feed), Google Reader sees Feeds as labels. See `docs/API.md`.
 
@@ -227,7 +229,7 @@ Phases 1 to 3 need nothing from Apple, and phase 2 is placed early on purpose: i
 ## After 1.0
 
 - **Managed local models**: an option for Sluice to install and run llama-swap itself and download small models, so AI features work with no external endpoint. Because llama-swap is OpenAI-compatible, this is a setup convenience on top of the existing client, not a second code path.
-- **Reddit adapter** with OAuth, for subreddit digests that include scores and comments.
+- **Reddit digests** with comments (subreddit channels with scores, through app-only OAuth, exist since 2026-12-22).
 - **Twitter/X source**, if a free and reliable way to read it exists by then.
 - **Political bias index**: label news and opinion sources and articles by political lean, so the river can be balanced or filtered by it.
 - **Notifications**, designed when wanted.

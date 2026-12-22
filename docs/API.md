@@ -35,8 +35,9 @@ Times are RFC 3339 UTC.
 
 Sluice has two kinds of objects where other readers have feeds and folders:
 
-- A **channel** is one input stream: an RSS/Atom/JSON feed Sluice fetches,
-  plus the two built-in pseudo-channels, "Saved pages" (`kind: saved`) and
+- A **channel** is one input stream: an RSS/Atom/JSON feed, a subreddit,
+  a Hacker News list, a YouTube channel, a web page without a feed (see
+  [Channel types](#channel-types)), plus the two built-in pseudo-channels, "Saved pages" (`kind: saved`) and
   "Digests" (`kind: digest`). Everything about fetching lives on the
   channel: its URL, title, full-text and scraper settings, AI triage
   default, icon, retention, errors. Entries belong to a channel.
@@ -48,10 +49,10 @@ Sluice has two kinds of objects where other readers have feeds and folders:
   flag or hide in this Feed; `null` follows the channel) and `position`.
   The Feed itself has `use_proportions` (default true), `order`
   (`chronological`, `diverse` or `strictly_diverse`, default `diverse`) and
-  `allow_quantity_overflow` (default true). These settings are stored and
-  synced now; composing a Feed's timeline from them is a later phase, and
-  for now `GET /entries?feed_id=` lists the Feed's channels' entries in the
-  usual order.
+  `allow_quantity_overflow` (default true). `GET /feeds/{id}/stream`
+  composes the Feed's timeline from these settings (see
+  [Composed Feed stream](#composed-feed-stream)); `GET /entries?feed_id=`
+  still lists the Feed's channels' entries in plain chronological order.
 
 Every user always has at least one Feed: a new user starts with
 "Uncategorized", and deleting the last Feed is refused with 409. Deleting a
@@ -66,13 +67,23 @@ Channel:
   "full_text": false, "scraper_selector": null, "ai_triage": null,
   "disabled": false, "last_checked_at": "...", "next_check_at": "...",
   "last_error": null, "error_count": 0, "unread_count": 4,
-  "created_at": "...", "feed_ids": [1, 5]
+  "created_at": "...", "feed_ids": [1, 5],
+  "channel_type": "rss", "config": null
 }
 ```
 
 `kind` is `regular`, `saved` (never fetched; a client may show it as part
 of the reading list instead of as a channel) or `digest`. `feed_ids` lists
-the Feeds the channel is in, in Feed order.
+the Feeds the channel is in, in Feed order. `channel_type` is what the
+channel is (`rss`, `website`, `reddit`, `youtube`, `github`, `hackernews`,
+`mastodon` or `bluesky`; the pseudo-channels are `rss`) and `config` its
+type's settings (`null` for `rss`). For an `rss` channel `url` is the feed
+document; for a `website` channel the watched page; for the other types it
+is an address that identifies the channel (its site plus a fragment naming
+the type and config, e.g.
+`https://news.ycombinator.com/#hackernews:list=front&min_score=100`), which
+Miniflux and Google Reader clients show as the feed address. Don't parse
+it; use `channel_type` and `config`.
 
 Feed:
 
@@ -96,8 +107,10 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /me/password` | `{current_password, new_password}` (8 to 1024 characters) | `{signed_out_devices}`: every other device is signed out; 403 if the current password is wrong |
 | `GET /tokens` / `POST /tokens` / `DELETE /tokens/{id}` | `{name}` to create | list (`current` marks yours) / 201 `{id, token}` / 204 |
 | `GET /channels`, `GET /channels/{id}` | | `{channels: [channel]}` / channel |
-| `POST /channels` | `{url, feed_ids?, title?}` | 201 channel, added to the given Feeds (none by default; 404 if one isn't yours). `url` may be a web page; Sluice finds its feed. 409 if you already have it |
-| `PATCH /channels/{id}` | `{title?, url?, site_url?, disabled?, full_text?, scraper_selector?, ai_triage?, feed_ids?}` | channel. `feed_ids` sets the whole list: the channel joins the missing Feeds (default settings) and leaves the others |
+| `POST /channels/lookup` | `{input}` | `{candidates, results}`: what the input could be, without fetching anything (see [Adding channels](#adding-channels)) |
+| `POST /channels/preview` | `{spec}` or `{input}` | what subscribing would bring, fetched now and not stored (see [Adding channels](#adding-channels)) |
+| `POST /channels` | exactly one of `{url}`, `{spec}`, `{input}`; plus `feed_ids?`, `weight?`, `title?` | 201 channel, added to the given Feeds (none by default; 404 if one isn't yours) with `weight` (default 1) in each. `url` may be a web page; Sluice finds its feed. 409 if you already have it. See [Adding channels](#adding-channels) |
+| `PATCH /channels/{id}` | `{title?, url?, site_url?, disabled?, full_text?, scraper_selector?, ai_triage?, feed_ids?, config?}` | channel. `feed_ids` sets the whole list: the channel joins the missing Feeds (default settings) and leaves the others. `config` changes a typed channel's settings (see [Channel types](#channel-types)) |
 | `DELETE /channels/{id}` | | 204; its entries go too |
 | `POST /channels/{id}/refresh` | | checks now: `{result: updated|not_modified|failed, ...}`; a channel without an icon also gets another look for one |
 | `POST /channels/refresh` | | 202, queues every channel |
@@ -108,6 +121,9 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `GET /feeds/{id}/channels` | | `{channels: [membership + {channel}]}`: the Feed's memberships in order, each with its channel object |
 | `PUT /feeds/{id}/channels/{channel_id}` | `{weight?, ai_triage?, position?}` (body optional) | adds the channel to the Feed (201) or changes its settings there (200); membership. 400 for a weight ≤ 0 or an unknown mode |
 | `DELETE /feeds/{id}/channels/{channel_id}` | | 204; the channel stays. 404 if it isn't in the Feed |
+| `GET /feeds/{id}/stream` | `cursor?`, `limit?` (1–200, default 50) | `{entries, skipped, cursor, done}`: the Feed's composed timeline, one page (see [Composed Feed stream](#composed-feed-stream)) |
+| `POST /feeds/{id}/preview` | `{use_proportions?, order?, allow_quantity_overflow?, weights?}` | the last 7 days composed with these hypothetical settings (see [Feed preview](#feed-preview)) |
+| `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}` (see [Reddit](#reddit)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `channel_id`, `feed_id` (the Feed's channels), `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
 | `GET /entries/{id}` | | entry |
@@ -115,13 +131,216 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /saved` | `{url}` | 201 entry: saves any web page for later (see below) |
 | `POST /entries/mark-read` | `{channel_id? or feed_id?, before?}` | `{changed}`; `feed_id` covers the Feed's channels; `before` limits to entries first seen by then |
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
-| `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}`. Outlines are channels and folders are Feeds (created by title when missing; a channel you already have joins the folder's Feed). Export writes each Feed as a folder (a channel in two Feeds appears in both) and channels in no Feed at the top level |
+| `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}`. Outlines are channels and folders are Feeds (created by title when missing; a channel you already have joins the folder's Feed). Export writes each Feed as a folder (a channel in two Feeds appears in both) and channels in no Feed at the top level; only `rss` channels are exported (other types have no OPML form) |
 | `GET /icons/{id}` | | the icon's bytes with its `Content-Type`; **no auth needed** (see below) |
 
 Entries carry `channel_id`, `filtered_reason` (why it's in the Filtered
 bin), `score` (raised by boost rules, lowered by demote rules), `full_text`
 (whether `content` is the extracted article), `also_in` (other channels
-that carried the same story) and `saved_at`.
+that carried the same story), `saved_at` and `engagement` (the source's raw
+number: Reddit score, HN points, Mastodon favourites + 2 × boosts, Bluesky
+likes + 2 × (reposts + quotes), YouTube likes; `null` for feeds and
+websites). Engagement is refreshed on every poll that still returns the
+post, without a sync change (it would change on every poll); a client sees
+the new value next time it loads the entry.
+
+### Channel types
+
+`channel_type` and `config` per type. A `spec`, as `/channels/lookup` and
+`/channels/preview` return it and `POST /channels` takes it back, is
+
+```json
+{"config": {"kind": "reddit", "config": {"target": {"type": "subreddit", "name": "woodworking"}, "sort": "top", "min_score": 500}},
+ "fetch_url": "...", "title": "r/woodworking", "site_url": "https://www.reddit.com/r/woodworking/", "icon_url": null}
+```
+
+where `config.kind` is the type and `config.config` the type's settings
+(the channel's `config` once subscribed). Everything but `config` is
+optional; send a spec back exactly as it came.
+
+| Type | `config` | Notes |
+|---|---|---|
+| `rss` | (null) | a feed document; fetched with conditional GET as always |
+| `website` | `{url}` | a page without a feed: each poll looks for new article links on it; every new entry gets its article fetched (full text) |
+| `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?}` | `min_score`: only posts with at least that score; implies the past week's `top`. Reddit refuses most servers; see [Reddit](#reddit) |
+| `youtube` | `{target: {type: "channel", id} or {type: "playlist", id}}` (handles are resolved to a channel id) | only the last 15 videos are available |
+| `github` | `{owner, repo, track: {type: "releases"} or {type: "tags"} or {type: "commits", branch?}}` | |
+| `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
+| `mastodon` | `{instance, target: {type: "account", username, id?} or {type: "hashtag", tag}, min_score?}` | engagement is favourites + 2 × boosts |
+| `bluesky` | `{target: {type: "account", actor, handle?} or {type: "hashtag", tag}, min_score?}` | engagement is likes + 2 × (reposts + quotes) |
+
+Posts of every type go through the same pipeline as feed entries: their
+HTML is sanitised, then dedup, rules, full text, AI triage. Reddit, Hacker
+News, Mastodon and Bluesky return every qualifying post of their window on
+each poll: a post Sluice already has only gets its `engagement` refreshed
+(read state, stars, rule effects and AI verdicts stay); a post that crosses
+`min_score` later arrives as a new entry then.
+
+`PATCH /channels/{id} {config}` merges the given keys into the channel's
+config (`null` removes a key, e.g. `{"config": {"min_score": null}}`),
+validates the result against the type (400 if invalid, or for an `rss`
+channel), changes `url` to match, forgets what the fetcher remembered and
+checks the channel again within a minute. Entries already stored stay.
+
+A failed check sets `last_error` and `error_count` as for feeds. When a
+service refuses Sluice (Reddit's network block, rate limits) the error says
+so in words a person can act on, and the next try waits at least 6 hours.
+
+### Adding channels
+
+The add-a-channel flow is lookup (as the user types), preview (when they
+pick something), subscribe.
+
+**`POST /channels/lookup {input}`** answers right away: `input` is read
+locally (an address, `r/rust top 500`, `hn 100`, `@user@mastodon.social`,
+a YouTube `@handle`, a bare name...). Only for a bare name (when every
+reading is a guess) are public directories searched as well (Bluesky,
+mastodon.social and iTunes podcasts; only the query is sent, with an 8 s
+limit). `results` lists what they found, best first, followed by the
+offline guesses (`source: "guess"`, e.g. `r/<name>`); a directory that
+fails is simply left out.
+
+```json
+{
+  "candidates": [
+    {"label": "Subreddit r/woodworking", "kind": "reddit", "confidence": "high",
+     "spec": {...}, "subscribed_channel_id": null}
+  ],
+  "results": [
+    {"title": "Woodworking Podcast", "description": "...", "site_url": "...", "icon_url": "...",
+     "followers": null, "source": "itunes", "kind": "rss", "label": "...",
+     "spec": {...}, "subscribed_channel_id": 12}
+  ]
+}
+```
+
+Candidates are best first; `confidence` is `high`, `medium`, `low` or
+`guess`. `source` is `bluesky`, `mastodon`, `itunes` or `guess`;
+`followers` is what the directory reports, when it does. `subscribed_channel_id` is set when you already have that channel
+(same type and config; for feeds and pages, the same address). Nothing is
+fetched, so a candidate may still fail to resolve. 400 for an empty input.
+
+**`POST /channels/preview {spec}` or `{input}`** resolves the channel (a
+YouTube handle to its channel id, a page to the feed it advertises, ...)
+and fetches it, storing nothing. With `input`, its readings are tried best
+first. At most 20 s (504 after that). Previews are kept for 5 minutes, so
+subscribing to the returned `spec` right after doesn't fetch again.
+
+```json
+{
+  "spec": {...}, "kind": "hackernews", "title": "Hacker News: front page, 100+ points",
+  "site_url": "https://news.ycombinator.com/", "icon_url": "...",
+  "posts": [{"title": "...", "url": "...", "published": "...", "image": null, "engagement": 312}],
+  "posts_per_week": 140.5, "last_post_at": "...",
+  "warnings": ["Only the last 15 videos are available"],
+  "subscribed_channel_id": null
+}
+```
+
+`posts` are the first 5 the channel returns. `posts_per_week` comes from
+the dates of the posts returned (`null` with fewer than two dated posts).
+`warnings` are sentences to show as they are, e.g. "No posts in 6 months",
+"No posts right now", the YouTube limit, that a page without a feed will
+be watched, or that Reddit is refusing this server (then `posts` is empty
+and subscribing still works: the channel is created with the error and
+retried later). Errors: 400 when the input can't be read as a channel or
+the config is invalid, 404 when the subreddit, account or page doesn't
+exist, 502 when the site fails or answers with something unusable.
+
+**`POST /channels`** with `{spec}` subscribes to a spec from either answer;
+with `{input}` to the best reading of the text (an address goes through
+feed discovery as with `{url}`, and becomes a `website` channel when the
+page has no feed). An `rss` spec uses the same path as `{url}`. `weight`
+(a number above 0) applies to every Feed in `feed_ids`. Errors: 400 for
+none or several of `url`/`spec`/`input`, an invalid weight or an
+unreadable input; 404 / 502 as for preview; 409 if you already have the
+channel.
+
+### Reddit
+
+Reddit refuses anonymous requests from most servers. Register an
+"installed app" at <https://www.reddit.com/prefs/apps> (no secret, any
+redirect URI) and store its client id with `PUT /integrations
+{"reddit_client_id": "..."}` (8–64 letters, digits, `-`, `_`; `null`
+removes it). From then on Reddit channels are read through Reddit's OAuth
+API with an app-only token (no Reddit account involved), which Sluice
+requests and renews itself. `GET /integrations` only says whether one is
+set: `{"reddit_client_id_set": true}`. Without a client id Sluice tries
+Reddit's public JSON and RSS and usually gets the "Reddit is refusing
+requests from this server" error.
+
+### Composed Feed stream
+
+`GET /api/v1/feeds/{id}/stream?limit=50` returns the first page of the
+Feed's timeline, composed from its settings and memberships:
+
+```json
+{"entries": [entry, ...], "skipped": 3, "cursor": "AQAAAAB...", "done": false}
+```
+
+- `entries` are full entry objects, read ones included (with `status:
+  "read"`; hide them in the client if you want). Removed entries (filtered,
+  duplicates) never appear.
+- `use_proportions: false` is every entry of every channel, newest first.
+  Otherwise each channel gets its `weight` share: `order` interleaves the
+  channels (`chronological`; `diverse`: weighted rotation that pulls a post
+  forward only by a few hours; `strictly_diverse`: weighted rotation
+  regardless of age) and, with `allow_quantity_overflow: false`, a channel
+  posting faster than its share is trimmed to it, keeping its
+  highest-scoring posts. `skipped` counts the posts trimmed while
+  composing this page (they are still in the channel and in
+  `GET /entries`).
+- Within the Feed, AI triage `hide` (the membership's `ai_triage`, else
+  the channel's, else your setting) leaves out entries the AI judged an ad
+  or low value at or above your `hide_confidence`.
+- Scores: a busy channel keeps its posts with the highest `score +
+  3 × ln(1 + engagement)`: engagement decides within a channel, and a boost
+  rule (+10) counts like ~28× the engagement. Scores are only compared
+  within a channel.
+- **Cursor**: pass `cursor` from the last page to get the next; pages
+  concatenate to exactly what one long request would give. It is an opaque
+  string; `null` (with `done: true`) when nothing older is left. New posts
+  that arrive while scrolling appear at the top on the next first page, not
+  in later pages. A cursor stays valid as long as the Feed's settings,
+  channels, weights and hiding stay the same; after any of those change
+  the answer is **409 `{"error": "feed changed", "reset": true}`** and the
+  client should start again without a cursor. 400 for a cursor that isn't
+  one.
+- A Feed with no channels: `{"entries": [], "skipped": 0, "cursor": null,
+  "done": true}`.
+
+### Feed preview
+
+`POST /api/v1/feeds/{id}/preview` composes the Feed's last 7 days (no
+cursor) with hypothetical settings, for the app to call while the user
+drags sliders. Every field is optional and falls back to the stored
+setting; `weights` maps channel ids (as strings, being JSON object keys)
+to weights above 0.
+
+```json
+{"use_proportions": true, "order": "diverse", "allow_quantity_overflow": false,
+ "weights": {"12": 1, "15": 3}}
+```
+
+Answer:
+
+```json
+{
+  "entries": [{"id": 9001, "channel_id": 12, "title": "...", "published_at": "..."}],
+  "per_channel": [
+    {"channel_id": 12, "weight": 1.0, "share": 0.25, "posts_per_day_raw": 24.1, "posts_per_day_composed": 2.0}
+  ],
+  "total_per_day": 8.0,
+  "skipped": 155
+}
+```
+
+`entries` are the first 30 composed (newest first). Per channel, `share`
+is its fraction of the composed items, `posts_per_day_raw` its own rate
+over the last 14 days and `posts_per_day_composed` how many a day it
+contributes to this Feed; `total_per_day` is the Feed's composed volume
+and `skipped` the week's trimmed posts. 400 for an unknown order, a weight
+≤ 0 or a channel not in the Feed.
 
 ### Channel icons
 
@@ -250,8 +469,9 @@ channels in settings and per channel with `PATCH /channels/{id}
 A membership can also set `ai_triage` for the channel within one Feed. A
 channel that is off by its own setting is still classified when some Feed
 asks for `flag` or `hide` there; the verdict is recorded (and shown, as with
-`flag`) but nothing is hidden globally: hiding within a single Feed is left
-to Feed composition, a later phase.
+`flag`) but nothing is hidden globally: a Feed whose membership says `hide`
+leaves those entries out of its composed stream
+(`GET /feeds/{id}/stream`) only.
 
 Turning triage on applies to entries arriving from then on (at most 48
 hours back). Rescuing an entry the AI hid records it as "keep" for that
