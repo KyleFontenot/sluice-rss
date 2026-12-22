@@ -2017,6 +2017,8 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
@@ -2373,6 +2375,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "sluice-ai"
+version = "0.1.0"
+dependencies = [
+ "ammonia",
+ "axum",
+ "chrono",
+ "hex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sluice-core",
+ "sluice-sources",
+ "sluice-store",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "sluice-api"
 version = "0.1.0"
 dependencies = [
@@ -2381,6 +2404,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "sluice-ai",
  "sluice-core",
  "sluice-sources",
  "sluice-store",
@@ -2412,6 +2436,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "sluice-ai",
  "sluice-api",
  "sluice-core",
  "sluice-sources",

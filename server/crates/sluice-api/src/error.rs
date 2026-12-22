@@ -86,6 +86,18 @@ impl From<SaveError> for ApiError {
     }
 }
 
+impl From<sluice_ai::AiError> for ApiError {
+    fn from(err: sluice_ai::AiError) -> Self {
+        use sluice_ai::AiError as E;
+        match err {
+            E::Store(e) => e.into(),
+            E::NotConfigured | E::NoModel(_) => Self::new(StatusCode::CONFLICT, err.to_string()),
+            E::DailyLimit(_) => Self::new(StatusCode::TOO_MANY_REQUESTS, err.to_string()),
+            other => Self::new(StatusCode::BAD_GATEWAY, other.to_string()),
+        }
+    }
+}
+
 impl From<RuleError> for ApiError {
     fn from(err: RuleError) -> Self {
         Self::bad_request(err.to_string())

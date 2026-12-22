@@ -38,6 +38,7 @@ pub async fn feed_server() -> String {
 pub struct TestApp {
     pub app: Router,
     pub store: Store,
+    pub ai: std::sync::Arc<sluice_ai::Ai>,
 }
 
 pub const PASSWORD: &str = "correct horse battery";
@@ -48,9 +49,11 @@ impl TestApp {
         let hash = sluice_core::auth::hash_password(PASSWORD).unwrap();
         store.create_user("kyle", &hash, true).await.unwrap();
         let engine = Engine::new(store.clone(), 30, 2).unwrap();
+        let ai = sluice_ai::Ai::new(store.clone(), Default::default());
         Self {
-            app: router(AppState::new(engine, false)),
+            app: router(AppState::new(engine, ai.clone(), false)),
             store,
+            ai,
         }
     }
 
@@ -1372,4 +1375,282 @@ async fn save_for_later() {
         )
         .await;
     assert_eq!(saved["total"], 2);
+}
+
+const AI_RSS: &str = r#"<?xml version="1.0"?><rss version="2.0"><channel>
+<title>Gadget Blog</title><link>https://gadgets.example/</link>
+<item><title>Best headphone deals this week</title><link>https://gadgets.example/deals</link><guid>g-1</guid>
+  <description>Save 40% with our affiliate links.</description></item>
+<item><title>How noise cancelling actually works</title><link>https://gadgets.example/anc</link><guid>g-2</guid>
+  <description>Microphones listen to the room and the driver plays the inverse wave. It works best on steady low sounds such as engines, and worst on voices.</description></item>
+<item><title>Sponsored: Try our VPN</title><link>https://gadgets.example/vpn</link><guid>g-3</guid>
+  <description>Fast and private.</description></item>
+</channel></rss>"#;
+
+/// A fake OpenAI-compatible endpoint. Triage calls the "deals" post an ad;
+/// model "thinker" only ever thinks. Every user prompt is recorded.
+async fn fake_llm(prompts: std::sync::Arc<std::sync::Mutex<Vec<String>>>) -> String {
+    use axum::Json;
+    use axum::routing::post;
+    let app = Router::new()
+        .route(
+            "/feed.xml",
+            get(|| async { ([(header::CONTENT_TYPE, "application/rss+xml")], AI_RSS) }),
+        )
+        .route(
+            "/v1/chat/completions",
+            post(move |Json(body): Json<Value>| {
+                let prompts = prompts.clone();
+                async move {
+                    let system = body["messages"][0]["content"].as_str().unwrap_or("").to_owned();
+                    let user = body["messages"][1]["content"].as_str().unwrap_or("").to_owned();
+                    prompts.lock().unwrap().push(user.clone());
+                    if body["model"] == "thinker" {
+                        return Json(json!({"choices": [{"finish_reason": "length",
+                            "message": {"content": "", "reasoning_content": "Let me think..."}}]}));
+                    }
+                    let reply = if system.contains("You sort entries") {
+                        let count = user.matches("\nTitle: ").count();
+                        let list: Vec<Value> = (1..=count)
+                            .map(|n| {
+                                let block = user.split(&format!("\n{n}. Feed:")).nth(1).unwrap_or("");
+                                let title = block.lines().nth(1).unwrap_or("");
+                                if title.contains("deals") {
+                                    json!({"n": n, "verdict": "ad", "confidence": 0.93, "reason": "affiliate deal roundup"})
+                                } else {
+                                    json!({"n": n, "verdict": "keep", "confidence": 0.9, "reason": "explainer"})
+                                }
+                            })
+                            .collect();
+                        format!("```json\n{}\n```", Value::Array(list))
+                    } else if system.contains("You summarise articles") {
+                        "Summary: Noise cancelling plays an inverse wave.".to_owned()
+                    } else {
+                        json!({"overview": "Gadgets were in the news.",
+                               "themes": [{"title": "Audio", "items": [1], "summary": "How ANC works."}]})
+                            .to_string()
+                    };
+                    Json(json!({"choices": [{"finish_reason": "stop", "message": {"content": reply}}],
+                                "usage": {"prompt_tokens": 50, "completion_tokens": 20}}))
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}")
+}
+
+#[tokio::test]
+async fn ai_triage_summaries_feedback_and_digests() {
+    let prompts = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let base = fake_llm(prompts.clone()).await;
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+
+    // Not configured yet.
+    let (_, s) = t
+        .json(Method::GET, "/api/v1/ai/settings", &auth, Value::Null)
+        .await;
+    assert_eq!(s["effective"]["configured"], false);
+    let (status, _) = t
+        .json(
+            Method::POST,
+            "/api/v1/entries/1/summary",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert!(status == StatusCode::NOT_FOUND || status == StatusCode::CONFLICT);
+
+    // A thinking-only model is diagnosed by the connection test.
+    let (status, s) = t
+        .json(
+            Method::PUT,
+            "/api/v1/ai/settings",
+            &auth,
+            json!({"base_url": format!("{base}/v1/"), "triage_model": "thinker", "api_key": "sk-test"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{s}");
+    assert_eq!(s["settings"]["api_key_set"], true);
+    assert!(s["settings"].get("api_key").is_none());
+    assert_eq!(s["effective"]["base_url"], format!("{base}/v1"));
+    let (_, report) = t
+        .json(Method::POST, "/api/v1/ai/test", &auth, Value::Null)
+        .await;
+    assert_eq!(report["ok"], false);
+    assert!(report["problem"].as_str().unwrap().contains("thinking"));
+
+    let (_, s) = t
+        .json(
+            Method::PUT,
+            "/api/v1/ai/settings",
+            &auth,
+            json!({"triage_model": "small", "triage_mode": "hide"}),
+        )
+        .await;
+    assert_eq!(s["effective"]["summary_model"], "small");
+    let (_, report) = t
+        .json(Method::POST, "/api/v1/ai/test", &auth, Value::Null)
+        .await;
+    assert_eq!(report["ok"], true, "{report}");
+    let (status, _) = t
+        .json(
+            Method::PUT,
+            "/api/v1/ai/settings",
+            &auth,
+            json!({"triage_mode": "sometimes"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // New entries get triaged: the deal post is hidden, the sponsored one is
+    // caught without the model, the explainer stays.
+    let (status, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"url": format!("{base}/feed.xml")}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{feed}");
+    let report = t.ai.triage_pass(1).await.unwrap();
+    assert_eq!((report.classified, report.hidden), (3, 2));
+    let (_, visible) = t
+        .json(Method::GET, "/api/v1/entries", &auth, Value::Null)
+        .await;
+    assert_eq!(visible["total"], 1);
+    let kept = &visible["entries"][0];
+    assert_eq!(kept["ai"]["verdict"], "keep");
+    let (_, bin) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?filtered=true",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    let reasons: Vec<&str> = bin["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["filtered_reason"].as_str().unwrap())
+        .collect();
+    assert!(
+        reasons.contains(&"AI: Ad (affiliate deal roundup)"),
+        "{reasons:?}"
+    );
+    assert!(reasons.contains(&"AI: Ad (Labelled as sponsored)"));
+    // Only the two entries without a sponsorship label went to the model.
+    assert_eq!(
+        prompts
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|p| p.contains("Entries:"))
+            .count(),
+        3
+    );
+
+    // Rescuing the deal post teaches the model about this feed.
+    let deal = bin["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["title"] == "Best headphone deals this week")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let (_, rescued) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/entries/{deal}/rescue"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(rescued["ai"]["verdict"], "keep");
+    let examples = t
+        .store
+        .feedback_examples(feed["id"].as_i64().unwrap(), 5)
+        .await
+        .unwrap();
+    assert_eq!(examples[0].verdict, "keep");
+    let (status, _) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/entries/{deal}/feedback"),
+            &auth,
+            json!({"verdict": "maybe"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Summaries on demand.
+    let id = kept["id"].as_i64().unwrap();
+    let (status, summarised) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/entries/{id}/summary"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{summarised}");
+    assert_eq!(
+        summarised["summary"],
+        "Noise cancelling plays an inverse wave."
+    );
+
+    // Feed digests: themes from the model, links from Sluice.
+    let (status, digest) = t
+        .json(
+            Method::POST,
+            "/api/v1/digests",
+            &auth,
+            json!({"name": "Gadgets", "scope": "feed", "feed_id": feed["id"], "hour": 7, "utc_offset_minutes": -360}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{digest}");
+    assert!(
+        digest["next_run_at"]
+            .as_str()
+            .unwrap()
+            .ends_with("T13:00:00.000Z")
+    );
+    let (status, _) = t
+        .json(
+            Method::POST,
+            "/api/v1/digests",
+            &auth,
+            json!({"name": "Bad", "scope": "feed"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let d = t
+        .store
+        .digest(1, digest["id"].as_i64().unwrap())
+        .await
+        .unwrap();
+    let entry = t.ai.run_digest(&d).await.unwrap();
+    assert!(entry.title.starts_with("Gadgets: "));
+    assert!(entry.content.contains("<h3>Audio</h3>"));
+    assert!(entry.content.contains("Gadgets were in the news."));
+    let (_, feeds) = t
+        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .await;
+    assert!(
+        feeds["feeds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["kind"] == "digest" && f["unread_count"] == 1)
+    );
+    let (_, usage) = t
+        .json(Method::GET, "/api/v1/ai/usage", &auth, Value::Null)
+        .await;
+    assert!(usage["days"][0]["calls"].as_i64().unwrap() >= 5);
 }

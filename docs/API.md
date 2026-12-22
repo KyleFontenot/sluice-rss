@@ -121,6 +121,66 @@ never delivered again; its body is cleared.
 once tracking parameters are stripped, or the same title within three days)
 is stored hidden and listed in the original's `also_in`.
 
+### AI (bring your own LLM)
+
+Sluice calls any OpenAI-compatible chat completions endpoint (a hosted
+provider, llama.cpp, llama-swap, Ollama, LM Studio...). Nothing runs until
+an endpoint is set, either server-wide (`SLUICE_AI_BASE_URL`,
+`SLUICE_AI_MODEL`, `SLUICE_AI_API_KEY`) or per user below. If the endpoint
+is down, entries stay visible and are retried later.
+
+| Method and path | Body / query | Result |
+|---|---|---|
+| `GET /ai/settings` | | `{settings, effective, server_default, calls_today}`; the API key is never returned, only `api_key_set` |
+| `PUT /ai/settings` | any of `base_url`, `api_key`, `triage_model`, `summary_model`, `digest_model` (`null` clears, falling back to the server default), `triage_mode` (off, flag, hide), `hide_confidence` (0–1, default 0.8), `auto_summary_words` (0 = off), `daily_call_limit` (default 2000, 0 = none) | as GET |
+| `POST /ai/test` | | `{ok, model, milliseconds, verdict, reply, problem}`: runs a sample triage and says whether the reply is usable |
+| `GET /ai/usage` | `days?` (30) | `{days: [{day, calls, prompt_tokens, completion_tokens}]}` |
+| `POST /entries/{id}/summary` | | entry with `summary`; waits for the model |
+| `POST /entries/{id}/feedback` | `{verdict}` (keep, ad, low_value) | entry; your verdict overrides the AI's and becomes an example for that feed |
+| `GET /digests`, `POST /digests` | digest fields | `{digests}` / 201 digest |
+| `GET`/`PATCH`/`DELETE /digests/{id}` | digest fields | digest / 204 |
+| `POST /digests/{id}/run` | | 202 `{started, digest}`: generates it now in the background; the result arrives as an entry |
+
+Models: a job without its own model uses the first model set among triage,
+summary and digest, then `SLUICE_AI_MODEL`. Use a model or alias with
+thinking turned off; `POST /ai/test` reports a model that only thinks.
+
+**Triage** classifies new entries as `keep`, `ad` (the post exists to sell:
+sponsored posts, deal roundups, affiliate lists) or `low_value` (clickbait,
+filler). Obvious sponsorship labels are caught without a model, verdicts
+are cached by content, and entries go in batches. Modes, set for all feeds
+in settings and per feed with `PATCH /feeds/{id} {ai_triage}` (`null`
+follows settings):
+
+- `off`: not classified.
+- `flag`: the verdict is shown (entries carry `ai: {verdict, confidence, reason}`), nothing is hidden.
+- `hide`: ads and low-value entries at or above `hide_confidence` go to the
+  Filtered bin with a reason such as `AI: Ad (deal roundup)`. Entries you
+  already read, starred or saved are never hidden.
+
+Turning triage on applies to entries arriving from then on (at most 48
+hours back). Rescuing an entry the AI hid records it as "keep" for that
+feed; recent corrections are shown to the model as examples.
+
+**Summaries**: on demand, or automatically for new entries longer than
+`auto_summary_words`. Entries carry `summary`.
+
+**Digests** have `name`, `scope` (all, category, feed, hackernews),
+`feed_id` or `category_id` for those scopes, `window_hours` (24), `hour`
+(local hour to run, 7) with `utc_offset_minutes`, `every_days` (1),
+`max_items` (25) and, for Hacker News, `min_points` (100). Responses add
+`next_run_at`, `last_run_at`, `last_error`, `last_entry_id` and `running`.
+A digest is stored as an unread entry in the "Digests" feed (`kind:
+digest`), so Miniflux and Google Reader clients see it too.
+
+- Feed digests group the window's top entries (by score, then newest)
+  into themes with an overview. Every link is built by Sluice, not the
+  model.
+- Hacker News digests take the top stories by points in the window (at
+  most 15, from the public HN APIs; no account needed). Each story gets a
+  summary of its article and of its discussion, then an overview of the
+  whole digest.
+
 ### Delta sync
 
 `GET /api/v1/sync?since=<cursor>` returns everything that changed after the

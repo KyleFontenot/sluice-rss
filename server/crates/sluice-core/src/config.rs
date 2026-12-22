@@ -27,6 +27,17 @@ pub struct Config {
     /// Trust `CF-Connecting-IP` / `X-Forwarded-For` for the client address, as
     /// when running behind Cloudflare Tunnel (`SLUICE_TRUST_PROXY`).
     pub trust_proxy: bool,
+    /// Server-wide AI endpoint, used by users who haven't set their own.
+    pub ai: AiDefaults,
+}
+
+/// Defaults for the bring-your-own-LLM features (`SLUICE_AI_BASE_URL`,
+/// `SLUICE_AI_API_KEY`, `SLUICE_AI_MODEL`). Any OpenAI-compatible endpoint.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AiDefaults {
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+    pub model: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -117,6 +128,24 @@ impl Config {
             }
         };
 
+        let ai_base_url = match get("SLUICE_AI_BASE_URL") {
+            Some(url) if url.starts_with("http://") || url.starts_with("https://") => {
+                Some(url.trim_end_matches('/').to_owned())
+            }
+            Some(url) => {
+                return Err(ConfigError::InvalidBaseUrl {
+                    var: "SLUICE_AI_BASE_URL",
+                    value: url,
+                });
+            }
+            None => None,
+        };
+        let ai = AiDefaults {
+            base_url: ai_base_url,
+            api_key: get("SLUICE_AI_API_KEY"),
+            model: get("SLUICE_AI_MODEL"),
+        };
+
         Ok(Self {
             listen,
             data_dir,
@@ -125,6 +154,7 @@ impl Config {
             fetch_concurrency,
             bootstrap_admin,
             trust_proxy,
+            ai,
         })
     }
 
@@ -190,6 +220,20 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(c.poll_interval_minutes, 15);
+        assert_eq!(c.ai, AiDefaults::default());
+        let with_ai = config(&[
+            (
+                "SLUICE_AI_BASE_URL",
+                "http://host.containers.internal:8012/v1/",
+            ),
+            ("SLUICE_AI_MODEL", "qwen3.6-fast"),
+        ])
+        .unwrap();
+        assert_eq!(
+            with_ai.ai.base_url.as_deref(),
+            Some("http://host.containers.internal:8012/v1")
+        );
+        assert_eq!(with_ai.ai.model.as_deref(), Some("qwen3.6-fast"));
         assert!(c.trust_proxy);
         // Passwords are not trimmed.
         assert_eq!(

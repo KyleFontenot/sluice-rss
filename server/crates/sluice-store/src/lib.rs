@@ -1,6 +1,7 @@
 //! SQLite storage for Sluice: connection setup, embedded migrations, and the
 //! queries every API layer shares.
 
+mod ai;
 mod categories;
 mod changes;
 mod entries;
@@ -14,6 +15,10 @@ mod store_tests;
 mod tokens;
 mod users;
 
+pub use ai::{
+    AiSettings, DIGEST_FEED_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
+    TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
+};
 pub use categories::{CategoryWithCounts, DEFAULT_CATEGORY};
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use feeds::{FeedUpdate, UnreadCounts};

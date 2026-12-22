@@ -204,13 +204,15 @@ All three are thin layers over the same core, so they cannot drift apart.
 | 2 | Compat APIs (done 2026-12-21) | Miniflux and Google Reader layers. **The server is usable day to day with an existing app from here on** |
 | 3 | Curation basics (done 2026-12-21) | Dedup, rules, full-text extraction, retention, feed catalog and add-by-URL discovery |
 | 4 | Tailrace MVP | Sync, Today, Feeds, Discover, reader, offline, read and star state |
-| 5 | AI | OpenAI-compatible client, triage with filtered bin and feedback, entry summaries, digests, Hacker News adapter |
+| 5 | AI (server side done 2026-12-22) | OpenAI-compatible client, triage with filtered bin and feedback, entry summaries, digests, Hacker News adapter |
 | 6 | Budgets | River budgeter, mix profiles in the app |
 | 7 | Polish | Web admin, widgets, share extension, public image and docs on GitHub |
 
 Catalog notes: 305 feeds in 29 topics, all verified 2026-12-21 (`server/catalog/check.py`; a weekly CI job repeats it). Reddit blocks feed requests from this server's address (429 or an empty 404 for every subreddit), so subreddit feeds were left out of the catalog; drag coverage leans on news sites, YouTube and Bluesky instead. YouTube's feed endpoint returns 503 now and then; Sluice retries and backs off, and the check treats it as flaky, not dead.
 
 Added after phase 3 (2026-12-22): **save for later**, a reading list separate from stars. Saved entries are kept by retention and get their full article fetched; any web page can be saved by URL (`POST /api/v1/saved`), and Miniflux's save button feeds the same list.
+
+Phase 5 server side (2026-12-22): triage, summaries, feed and Hacker News digests, feedback and the connection test are in the native API (see `docs/API.md`). Tested against the local llama-swap: `qwen3.6` spends all its tokens thinking and returns no answer, while the `qwen3.6-fast` alias (thinking off) triages a batch of six entries in a few seconds. On 130 live entries from The Verge, 9to5Mac and Engadget it hid 8: six deal roundups, a gift guide and a sponsored column. That was after the prompt was changed so a sponsor line inside real content counts as keep; the first version also hid sponsored podcast episodes. Still to do: the app's screens for all of it (phase 4), and a cost guard beyond the daily call limit for paid endpoints.
 
 Left out of phase 3, to pick up later: the rule actions *tag* and *notify* (tags need their own model; notifications are postponed), dropping full-text bodies earlier than metadata, and per-host rate limits with adaptive polling intervals.
 

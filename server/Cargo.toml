@@ -14,6 +14,7 @@ sluice-core = { path = "crates/sluice-core" }
 sluice-store = { path = "crates/sluice-store" }
 sluice-api = { path = "crates/sluice-api" }
 sluice-sources = { path = "crates/sluice-sources" }
+sluice-ai = { path = "crates/sluice-ai" }
 
 ammonia = "4"
 anyhow = "1"

@@ -116,15 +116,17 @@ async fn serve() -> anyhow::Result<()> {
         );
     }
 
+    let ai = sluice_ai::Ai::new(store.clone(), config.ai.clone());
     let engine = Engine::new(
         store,
         config.poll_interval_minutes,
         config.fetch_concurrency,
     )?;
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
-    let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx));
+    let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx.clone()));
+    let ai_worker = tokio::spawn(std::sync::Arc::clone(&ai).run(stop_rx));
 
-    let app = sluice_api::router(AppState::new(engine, config.trust_proxy));
+    let app = sluice_api::router(AppState::new(engine, ai, config.trust_proxy));
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("binding {}", config.listen))?;
@@ -133,6 +135,7 @@ async fn serve() -> anyhow::Result<()> {
         listen = %config.listen,
         base_url = config.base_url.as_deref().unwrap_or("(unset)"),
         trust_proxy = config.trust_proxy,
+        ai_endpoint = config.ai.base_url.as_deref().unwrap_or("(per user)"),
         "sluice listening"
     );
 
@@ -144,6 +147,7 @@ async fn serve() -> anyhow::Result<()> {
     .await?;
     let _ = stop_tx.send(true);
     let _ = tokio::time::timeout(Duration::from_secs(10), scheduler).await;
+    let _ = tokio::time::timeout(Duration::from_secs(5), ai_worker).await;
     tracing::info!("shut down cleanly");
     Ok(())
 }

@@ -62,7 +62,20 @@ async fn rescue(
     user: NativeUser,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<EntryJson>> {
+    let before = state.store.entry(user.id(), id).await?;
     state.store.rescue_entry(user.id(), id).await?;
+    // Rescuing something the AI hid teaches it about this feed.
+    if before
+        .filtered_reason
+        .as_deref()
+        .is_some_and(|r| r.starts_with("AI:"))
+    {
+        state.store.add_feedback(user.id(), &before, "keep").await?;
+        state
+            .store
+            .set_ai_verdict(id, "keep", 1.0, "Your verdict", None)
+            .await?;
+    }
     let entry = state.store.entry(user.id(), id).await?;
     let mut list = entries_json(&state, std::slice::from_ref(&entry)).await?;
     Ok(Json(list.remove(0)))

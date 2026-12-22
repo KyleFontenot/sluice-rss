@@ -10,7 +10,8 @@ macro_rules! columns {
         "e.id, e.user_id, e.feed_id, e.guid, e.url, e.title, e.author, e.content, \
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
-     e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at"
+     e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
+     e.ai_confidence, e.ai_reason, e.summary"
     };
 }
 

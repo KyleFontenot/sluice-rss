@@ -8,7 +8,7 @@ macro_rules! columns {
     () => {
         "id, user_id, category_id, feed_url, site_url, title, etag, last_modified, \
      last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
-     full_text, scraper_selector, kind"
+     full_text, scraper_selector, kind, ai_triage"
     };
 }
 
@@ -24,6 +24,8 @@ pub struct FeedUpdate {
     pub full_text: Option<bool>,
     /// `Some(None)` clears the selector.
     pub scraper_selector: Option<Option<String>>,
+    /// `Some(None)` follows the user's setting again.
+    pub ai_triage: Option<Option<String>>,
 }
 
 /// Per-feed entry counts.
@@ -137,7 +139,7 @@ impl Store {
         };
         sqlx::query_as::<_, Feed>(concat!(
             "UPDATE feeds SET title = ?, feed_url = ?, site_url = ?, category_id = ?, disabled = ?,
-                 full_text = ?, scraper_selector = ?
+                 full_text = ?, scraper_selector = ?, ai_triage = ?
              WHERE id = ? AND user_id = ? RETURNING ",
             columns!(),
             ""
@@ -154,6 +156,7 @@ impl Store {
                 .unwrap_or(feed.scraper_selector)
                 .filter(|s| !s.trim().is_empty()),
         )
+        .bind(update.ai_triage.unwrap_or(feed.ai_triage))
         .bind(id)
         .bind(user_id)
         .fetch_one(&self.pool)

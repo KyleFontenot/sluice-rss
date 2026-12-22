@@ -5,6 +5,7 @@
 //! - Miniflux-compatible API at `/v1`,
 //! - Google Reader-compatible API at `/accounts/ClientLogin` and `/reader/api/0`.
 
+mod ai;
 mod auth;
 mod curation;
 mod error;
@@ -21,6 +22,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
+use sluice_ai::Ai;
 use sluice_sources::Engine;
 use sluice_store::Store;
 use tower_http::trace::TraceLayer;
@@ -31,16 +33,18 @@ pub use auth::LoginLimiter;
 pub struct AppState {
     pub store: Store,
     pub engine: Arc<Engine>,
+    pub ai: Arc<Ai>,
     pub limiter: Arc<LoginLimiter>,
     /// Trust `CF-Connecting-IP` / `X-Forwarded-For` for client addresses.
     pub trust_proxy: bool,
 }
 
 impl AppState {
-    pub fn new(engine: Arc<Engine>, trust_proxy: bool) -> Self {
+    pub fn new(engine: Arc<Engine>, ai: Arc<Ai>, trust_proxy: bool) -> Self {
         Self {
             store: engine.store().clone(),
             engine,
+            ai,
             limiter: Arc::new(LoginLimiter::default()),
             trust_proxy,
         }

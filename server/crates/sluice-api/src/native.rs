@@ -48,6 +48,7 @@ pub fn router() -> Router<AppState> {
         .route("/sync", get(sync))
         .route("/opml", get(export_opml).post(import_opml))
         .merge(crate::curation::router())
+        .merge(crate::ai::router())
 }
 
 /// Authenticated user for native routes.
@@ -106,8 +107,10 @@ pub struct FeedJson {
     created_at: String,
     full_text: bool,
     scraper_selector: Option<String>,
-    /// `feed`, or `saved` for the feed holding pages saved by URL.
+    /// `feed`, `saved` (pages saved by URL) or `digest`.
     kind: String,
+    /// off, flag or hide; null follows the AI settings.
+    ai_triage: Option<String>,
 }
 
 fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
@@ -127,6 +130,7 @@ fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
         full_text: f.full_text,
         scraper_selector: f.scraper_selector.clone(),
         kind: f.kind.clone(),
+        ai_triage: f.ai_triage.clone(),
     }
 }
 
@@ -156,6 +160,17 @@ pub(crate) struct EntryJson {
     also_in: Vec<i64>,
     /// When saved for later; null when not on the reading list.
     saved_at: Option<String>,
+    /// AI triage verdict, when the entry has been classified.
+    ai: Option<AiVerdictJson>,
+    /// AI summary, when one was made.
+    summary: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct AiVerdictJson {
+    verdict: String,
+    confidence: f64,
+    reason: Option<String>,
 }
 
 /// Renders entries with the feeds their duplicates came from.
@@ -198,6 +213,12 @@ fn entry_json(e: &Entry) -> EntryJson {
         full_text: e.full_text_at.is_some(),
         also_in: Vec::new(),
         saved_at: e.saved_at.clone(),
+        ai: e.ai_verdict.clone().map(|verdict| AiVerdictJson {
+            verdict,
+            confidence: e.ai_confidence.unwrap_or(0.0),
+            reason: e.ai_reason.clone().filter(|r| !r.is_empty()),
+        }),
+        summary: e.summary.clone(),
     }
 }
 
@@ -409,6 +430,9 @@ struct UpdateFeedBody {
     /// CSS selector for the article body; null clears it.
     #[serde(default, deserialize_with = "double_option")]
     scraper_selector: Option<Option<String>>,
+    /// off, flag or hide; null follows the AI settings.
+    #[serde(default, deserialize_with = "double_option")]
+    ai_triage: Option<Option<String>>,
 }
 
 async fn update_feed(
@@ -428,7 +452,13 @@ async fn update_feed(
         disabled: body.disabled,
         full_text: body.full_text,
         scraper_selector: body.scraper_selector,
+        ai_triage: body.ai_triage,
     };
+    if let Some(Some(mode)) = &update.ai_triage
+        && !sluice_store::TRIAGE_MODES.contains(&mode.as_str())
+    {
+        return Err(ApiError::bad_request("ai_triage must be off, flag or hide"));
+    }
     if let Some(Some(sel)) = &update.scraper_selector
         && !sel.trim().is_empty()
         && !sluice_sources::extract::valid_selector(sel)

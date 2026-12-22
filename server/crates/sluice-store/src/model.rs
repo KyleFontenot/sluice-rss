@@ -48,6 +48,8 @@ pub struct Feed {
     pub scraper_selector: Option<String>,
     /// `feed` (fetched), `saved` (pages saved by URL) or `digest`.
     pub kind: String,
+    /// AI triage for this feed: off, flag or hide; `None` follows the user's setting.
+    pub ai_triage: Option<String>,
 }
 
 /// Kinds of feed. Only [`FEED_KIND`] feeds are fetched.
@@ -134,6 +136,13 @@ pub struct Entry {
     pub pruned_at: Option<String>,
     /// When the entry was saved for later.
     pub saved_at: Option<String>,
+    /// AI triage: `done`, `failed`, `skipped`, or `None` when not looked at.
+    pub ai_state: Option<String>,
+    /// keep, ad or low_value.
+    pub ai_verdict: Option<String>,
+    pub ai_confidence: Option<f64>,
+    pub ai_reason: Option<String>,
+    pub summary: Option<String>,
 }
 
 impl Entry {
@@ -295,6 +304,11 @@ mod tests {
             full_text_at: None,
             pruned_at: None,
             saved_at: None,
+            ai_state: None,
+            ai_verdict: None,
+            ai_confidence: None,
+            ai_reason: None,
+            summary: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

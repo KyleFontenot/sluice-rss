@@ -11,6 +11,7 @@ repository.workspace = true
 sluice-core.workspace = true
 sluice-store.workspace = true
 sluice-sources.workspace = true
+sluice-ai.workspace = true
 axum.workspace = true
 base64.workspace = true
 chrono.workspace = true

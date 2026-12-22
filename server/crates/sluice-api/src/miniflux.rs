@@ -467,6 +467,7 @@ async fn update_feed(
         scraper_selector: body
             .scraper_rules
             .map(|s| Some(s).filter(|s| !s.trim().is_empty())),
+        ai_triage: None,
     };
     if let Some(Some(sel)) = &update.scraper_selector
         && !sluice_sources::extract::valid_selector(sel)
