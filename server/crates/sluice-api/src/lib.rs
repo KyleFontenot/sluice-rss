@@ -112,3 +112,5 @@ async fn healthz(State(state): State<AppState>) -> Response {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_channels;

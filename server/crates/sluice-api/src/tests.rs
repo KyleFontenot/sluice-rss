@@ -38,6 +38,7 @@ pub async fn feed_server() -> String {
 pub struct TestApp {
     pub app: Router,
     pub store: Store,
+    pub engine: std::sync::Arc<Engine>,
     pub ai: std::sync::Arc<sluice_ai::Ai>,
 }
 
@@ -51,7 +52,8 @@ impl TestApp {
         let engine = Engine::new(store.clone(), 30, 2).unwrap();
         let ai = sluice_ai::Ai::new(store.clone(), Default::default());
         Self {
-            app: router(AppState::new(engine, ai.clone(), false)),
+            app: router(AppState::new(engine.clone(), ai.clone(), false)),
+            engine,
             store,
             ai,
         }

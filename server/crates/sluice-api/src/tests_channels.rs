@@ -1,0 +1,750 @@
+//! Typed channels, composed Feed streams, Feed previews and integrations.
+//! Channel types with fixed public endpoints (Hacker News, Reddit...) can't
+//! be pointed at a local server, so their ingest is tested with fetched
+//! posts built here, and lookups with inputs `recognize` handles offline.
+
+use axum::Router;
+use axum::http::{Method, StatusCode, header};
+use axum::routing::get;
+use serde_json::{Value, json};
+use sluice_channels::FetchedPost;
+use sluice_store::{Channel, EntryStatus, NewEntry};
+
+use crate::tests::{TestApp, feed_server};
+
+struct Ctx {
+    t: TestApp,
+    bearer: String,
+}
+
+impl Ctx {
+    async fn new() -> Self {
+        let t = TestApp::new().await;
+        let bearer = format!("Bearer {}", t.token().await);
+        Self { t, bearer }
+    }
+
+    async fn call(&self, method: Method, uri: &str, body: Value) -> (StatusCode, Value) {
+        let auth = [("authorization", self.bearer.as_str())];
+        self.t.json(method, uri, &auth, body).await
+    }
+
+    fn user_id(&self) -> i64 {
+        1
+    }
+
+    async fn hn_channel(&self, min_score: i64) -> Channel {
+        let config = json!({"list": "front", "min_score": min_score}).to_string();
+        self.t
+            .store
+            .create_typed_channel(
+                self.user_id(),
+                &format!(
+                    "https://news.ycombinator.com/#hackernews:list=front&min_score={min_score}"
+                ),
+                Some("Hacker News"),
+                Some("https://news.ycombinator.com/"),
+                "hackernews",
+                Some(&config),
+            )
+            .await
+            .unwrap()
+    }
+}
+
+fn post(guid: &str, title: &str, engagement: f64, published: &str) -> FetchedPost {
+    serde_json::from_value(json!({
+        "guid": guid,
+        "url": format!("https://example.com/{guid}"),
+        "title": title,
+        "author": "pg",
+        "content_html": format!("<p onclick=\"steal()\">{title}<script>alert(1)</script></p>"),
+        "published": published,
+        "engagement": engagement,
+        "score": engagement.ln_1p(),
+        "comments_url": format!("https://news.ycombinator.com/item?id={guid}"),
+        "enclosures": [],
+        "image": null,
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn lookup_recognizes_offline_and_marks_subscribed() {
+    let c = Ctx::new().await;
+    let (status, body) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/lookup",
+            json!({"input": "hn 100"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let first = &body["candidates"][0];
+    assert_eq!(first["kind"], "hackernews");
+    assert_eq!(first["spec"]["config"]["config"]["min_score"], 100);
+    assert_eq!(first["subscribed_channel_id"], Value::Null);
+    // Not a bare name, so no directory search.
+    assert_eq!(body["results"], json!([]));
+
+    let channel = c.hn_channel(100).await;
+    let (_, body) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/lookup",
+            json!({"input": "hn 100"}),
+        )
+        .await;
+    assert_eq!(body["candidates"][0]["subscribed_channel_id"], channel.id);
+
+    let (_, body) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/lookup",
+            json!({"input": "r/woodworking top 500"}),
+        )
+        .await;
+    let first = &body["candidates"][0];
+    assert_eq!(first["kind"], "reddit");
+    assert_eq!(first["spec"]["config"]["config"]["min_score"], 500);
+
+    let (status, _) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/lookup",
+            json!({"input": "  "}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn typed_posts_are_sanitised_and_engagement_refreshes_without_touching_state() {
+    let c = Ctx::new().await;
+    let (_, rule) = c
+        .call(
+            Method::POST,
+            "/api/v1/rules",
+            json!({"name": "No crypto", "field": "title", "match_type": "words",
+                   "pattern": "crypto", "action": "mute"}),
+        )
+        .await;
+    assert!(rule["id"].is_i64(), "{rule}");
+    let channel = c.hn_channel(100).await;
+    let posts = vec![
+        post(
+            "1",
+            "Show HN: a Rust feed reader",
+            150.0,
+            "2026-12-20T10:00:00Z",
+        ),
+        post("2", "Crypto is back", 300.0, "2026-12-20T11:00:00Z"),
+    ];
+    let out =
+        c.t.engine
+            .ingest_typed(&channel, &posts, false)
+            .await
+            .unwrap();
+    assert_eq!(out.inserted, 2);
+
+    let (_, list) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/entries?channel_id={}", channel.id),
+            Value::Null,
+        )
+        .await;
+    let entries = list["entries"].as_array().unwrap();
+    // The rule muted the second post.
+    assert_eq!(entries.len(), 1, "{list}");
+    let e = &entries[0];
+    assert_eq!(e["title"], "Show HN: a Rust feed reader");
+    assert_eq!(e["engagement"], 150.0);
+    let content = e["content"].as_str().unwrap();
+    assert!(
+        !content.contains("script") && !content.contains("onclick"),
+        "{content}"
+    );
+    let id = e["id"].as_i64().unwrap();
+    c.call(
+        Method::POST,
+        "/api/v1/entries/state",
+        json!({"ids": [id], "status": "read", "starred": true}),
+    )
+    .await;
+
+    // The next poll returns the same story with more points, plus a new one.
+    let posts = vec![
+        post(
+            "1",
+            "Show HN: a Rust feed reader",
+            420.0,
+            "2026-12-20T10:00:00Z",
+        ),
+        post("3", "Ask HN: woodworking", 120.0, "2026-12-20T12:00:00Z"),
+    ];
+    let out =
+        c.t.engine
+            .ingest_typed(&channel, &posts, false)
+            .await
+            .unwrap();
+    assert_eq!(out.inserted, 1);
+    let e = c.t.store.entry(1, id).await.unwrap();
+    assert_eq!(e.engagement, Some(420.0));
+    assert_eq!((e.status(), e.starred), (EntryStatus::Read, true));
+    // The muted post stays muted (rules aren't run again).
+    let (_, filtered) = c
+        .call(Method::GET, "/api/v1/entries?filtered=true", Value::Null)
+        .await;
+    assert_eq!(filtered["entries"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn channel_config_patch_and_json() {
+    let c = Ctx::new().await;
+    let channel = c.hn_channel(100).await;
+    let uri = format!("/api/v1/channels/{}", channel.id);
+    let (status, body) = c.call(Method::GET, &uri, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["channel_type"], "hackernews");
+    assert_eq!(body["config"], json!({"list": "front", "min_score": 100}));
+    c.t.store
+        .set_fetch_state(channel.id, Some("{\"etag\":\"x\"}"))
+        .await
+        .unwrap();
+
+    let (status, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": 500}}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["config"], json!({"list": "front", "min_score": 500}));
+    assert_eq!(
+        body["url"],
+        "https://news.ycombinator.com/#hackernews:list=front&min_score=500"
+    );
+    let stored = c.t.store.channel(1, channel.id).await.unwrap();
+    assert_eq!(stored.fetch_state, None);
+
+    // Removing the threshold.
+    let (_, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": null}}))
+        .await;
+    assert_eq!(body["config"], json!({"list": "front"}));
+
+    let (status, _) = c
+        .call(Method::PATCH, &uri, json!({"config": {"list": "nonsense"}}))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Plain feeds have no config.
+    let feed_url = feed_server().await;
+    let (_, rss) = c
+        .call(Method::POST, "/api/v1/channels", json!({"url": feed_url}))
+        .await;
+    assert_eq!(
+        (rss["channel_type"].as_str(), &rss["config"]),
+        (Some("rss"), &Value::Null)
+    );
+    let (status, _) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/channels/{}", rss["id"]),
+            json!({"config": {"min_score": 1}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn subscribe_with_an_rss_spec_and_weight() {
+    let c = Ctx::new().await;
+    let (_, feed) = c
+        .call(Method::POST, "/api/v1/feeds", json!({"title": "Morning"}))
+        .await;
+    let feed_url = feed_server().await;
+    let spec = json!({"config": {"kind": "rss", "config": {"url": feed_url}}});
+    let (status, body) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels",
+            json!({"spec": spec, "feed_ids": [feed["id"]], "weight": 2.5}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["channel_type"], "rss");
+    assert_eq!(body["unread_count"], 3);
+    let (_, members) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{}/channels", feed["id"]),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(members["channels"][0]["weight"], 2.5);
+
+    let (status, _) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels",
+            json!({"url": feed_url, "input": "hn"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = c
+        .call(Method::POST, "/api/v1/channels", json!({"spec": spec}))
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+const ARTICLE_WORDS: &str = "Hand tools reward patience. A sharp chisel, a steady saw and a marking gauge are all a beginner needs to cut a tight joint. ";
+
+/// A site without a feed: a listing page linking to two articles.
+async fn website_server() -> String {
+    let listing = r#"<!doctype html><html><head><title>Sawdust Gazette</title></head><body>
+<div id="masthead"><a href="/">Home</a> <a href="/about">About</a></div>
+<div class="story-list">
+  <div class="story"><h3 class="headline"><a href="/news/2026-12-21-dovetails-by-hand">Cutting dovetails by hand</a></h3></div>
+  <div class="story"><h3 class="headline"><a href="/news/2026-12-20-sharpening-chisels">Sharpening chisels in ten minutes</a></h3></div>
+</div></body></html>"#;
+    let article = move || async move {
+        let body = ARTICLE_WORDS.repeat(30);
+        (
+            [(header::CONTENT_TYPE, "text/html")],
+            format!(
+                "<!doctype html><html><head><title>Article</title></head><body>\
+                 <nav><a href=\"/\">Home</a></nav><article><h1>Article</h1>\
+                 <p>{body}</p><p>{body}</p></article></body></html>"
+            ),
+        )
+    };
+    let app = Router::new()
+        .route(
+            "/",
+            get(move || async move { ([(header::CONTENT_TYPE, "text/html")], listing) }),
+        )
+        .route("/news/{slug}", get(article));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}/")
+}
+
+#[tokio::test]
+async fn website_channels_get_full_text() {
+    let c = Ctx::new().await;
+    let site = website_server().await;
+    let (status, preview) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/preview",
+            json!({"input": site}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["kind"], "website");
+    assert_eq!(preview["posts"].as_array().unwrap().len(), 2, "{preview}");
+    assert!(
+        preview["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w.as_str().unwrap().contains("no feed")),
+        "{preview}"
+    );
+
+    let (status, channel) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels",
+            json!({"spec": preview["spec"]}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{channel}");
+    assert_eq!(channel["channel_type"], "website");
+    let (_, list) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/entries?channel_id={}", channel["id"]),
+            Value::Null,
+        )
+        .await;
+    let entries = list["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2, "{list}");
+    for e in entries {
+        assert_eq!(e["full_text"], true, "{e}");
+        assert!(e["content"].as_str().unwrap().contains("sharp chisel"));
+    }
+}
+
+#[tokio::test]
+async fn integrations_store_only_whether_a_reddit_client_id_is_set() {
+    let c = Ctx::new().await;
+    let (status, body) = c
+        .call(Method::GET, "/api/v1/integrations", Value::Null)
+        .await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({"reddit_client_id_set": false}))
+    );
+    let (status, body) = c
+        .call(
+            Method::PUT,
+            "/api/v1/integrations",
+            json!({"reddit_client_id": "AbC-123_xyzQ"}),
+        )
+        .await;
+    assert_eq!(
+        (status, body),
+        (StatusCode::OK, json!({"reddit_client_id_set": true}))
+    );
+    assert_eq!(
+        c.t.store
+            .integration(1, sluice_store::REDDIT_CLIENT_ID)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("AbC-123_xyzQ")
+    );
+    let (status, _) = c
+        .call(
+            Method::PUT,
+            "/api/v1/integrations",
+            json!({"reddit_client_id": "no spaces allowed"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (_, body) = c
+        .call(
+            Method::PUT,
+            "/api/v1/integrations",
+            json!({"reddit_client_id": null}),
+        )
+        .await;
+    assert_eq!(body, json!({"reddit_client_id_set": false}));
+}
+
+/// A Feed with a busy channel (one post an hour with varying engagement)
+/// and a quiet one (one post a day), over the last `days` days.
+async fn busy_and_quiet(c: &Ctx, days: i64) -> (i64, i64, i64) {
+    let (_, feed) = c
+        .call(Method::POST, "/api/v1/feeds", json!({"title": "Mix"}))
+        .await;
+    let feed_id = feed["id"].as_i64().unwrap();
+    let busy = c.hn_channel(1).await;
+    let quiet =
+        c.t.store
+            .create_channel(1, "https://quiet.example/feed.xml", Some("Quiet"), None)
+            .await
+            .unwrap();
+    let now = chrono::Utc::now();
+    let at = |hours: i64| sluice_core::time::format(now - chrono::Duration::hours(hours));
+    let busy_entries: Vec<NewEntry> = (1..days * 24)
+        .map(|h| NewEntry {
+            guid: format!("b{h}"),
+            url: format!("https://busy.example/{h}"),
+            title: format!("Busy {h}"),
+            content: "x".into(),
+            published_at: Some(at(h)),
+            engagement: Some(((h * 37) % 500) as f64),
+            ..NewEntry::default()
+        })
+        .collect();
+    let quiet_entries: Vec<NewEntry> = (0..days)
+        .map(|d| NewEntry {
+            guid: format!("q{d}"),
+            url: format!("https://quiet.example/{d}"),
+            title: format!("Quiet {d}"),
+            content: "x".into(),
+            published_at: Some(at(d * 24 + 5)),
+            ..NewEntry::default()
+        })
+        .collect();
+    c.t.store
+        .upsert_entries(1, busy.id, &busy_entries)
+        .await
+        .unwrap();
+    c.t.store
+        .upsert_entries(1, quiet.id, &quiet_entries)
+        .await
+        .unwrap();
+    for id in [busy.id, quiet.id] {
+        c.t.store.add_to_feed(1, feed_id, id).await.unwrap();
+    }
+    (feed_id, busy.id, quiet.id)
+}
+
+async fn read_stream(c: &Ctx, feed_id: i64, limit: usize) -> (Vec<i64>, usize) {
+    let mut ids = Vec::new();
+    let mut skipped = 0;
+    let mut cursor: Option<String> = None;
+    loop {
+        let uri = match &cursor {
+            Some(cur) => format!("/api/v1/feeds/{feed_id}/stream?limit={limit}&cursor={cur}"),
+            None => format!("/api/v1/feeds/{feed_id}/stream?limit={limit}"),
+        };
+        let (status, page) = c.call(Method::GET, &uri, Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        ids.extend(
+            page["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["id"].as_i64().unwrap()),
+        );
+        skipped += page["skipped"].as_u64().unwrap() as usize;
+        if page["done"] == true {
+            assert_eq!(page["cursor"], Value::Null);
+            return (ids, skipped);
+        }
+        cursor = Some(page["cursor"].as_str().unwrap().to_owned());
+    }
+}
+
+#[tokio::test]
+async fn feed_stream_pages_concatenate_and_cursors_expire_on_changes() {
+    let c = Ctx::new().await;
+    let (feed_id, busy, quiet) = busy_and_quiet(&c, 5).await;
+    for overflow in [true, false] {
+        c.call(
+            Method::PATCH,
+            &format!("/api/v1/feeds/{feed_id}"),
+            json!({"order": "diverse", "allow_quantity_overflow": overflow}),
+        )
+        .await;
+        let (whole, skipped_whole) = read_stream(&c, feed_id, 200).await;
+        for limit in [1, 7, 50] {
+            let (paged, skipped) = read_stream(&c, feed_id, limit).await;
+            assert_eq!(paged, whole, "overflow {overflow}, limit {limit}");
+            assert_eq!(skipped, skipped_whole);
+        }
+        if overflow {
+            assert_eq!(whole.len(), 5 * 24 - 1 + 5);
+            assert_eq!(skipped_whole, 0);
+        } else {
+            // The busy channel is trimmed to about its share.
+            assert!(skipped_whole > 50, "{skipped_whole}");
+        }
+    }
+
+    // Read entries stay in the stream, marked read.
+    let (_, page) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{feed_id}/stream?limit=3"),
+            Value::Null,
+        )
+        .await;
+    let first = page["entries"][0]["id"].as_i64().unwrap();
+    c.call(
+        Method::POST,
+        "/api/v1/entries/state",
+        json!({"ids": [first], "status": "read"}),
+    )
+    .await;
+    let (_, again) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{feed_id}/stream?limit=3"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(again["entries"][0]["id"], first);
+    assert_eq!(again["entries"][0]["status"], "read");
+    assert!(
+        again["entries"][0]["channel_id"] == busy || again["entries"][0]["channel_id"] == quiet
+    );
+
+    // A weight change invalidates cursors.
+    let cursor = again["cursor"].as_str().unwrap().to_owned();
+    c.call(
+        Method::PUT,
+        &format!("/api/v1/feeds/{feed_id}/channels/{quiet}"),
+        json!({"weight": 3}),
+    )
+    .await;
+    let (status, body) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{feed_id}/stream?cursor={cursor}"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(
+        (status, body),
+        (
+            StatusCode::CONFLICT,
+            json!({"error": "feed changed", "reset": true})
+        )
+    );
+    let (status, _) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{feed_id}/stream?cursor=garbage"),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // An empty Feed.
+    let (_, empty) = c
+        .call(Method::POST, "/api/v1/feeds", json!({"title": "Empty"}))
+        .await;
+    let (_, page) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{}/stream", empty["id"]),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(
+        page,
+        json!({"entries": [], "skipped": 0, "cursor": null, "done": true})
+    );
+}
+
+#[tokio::test]
+async fn feed_preview_shares_follow_weights() {
+    let c = Ctx::new().await;
+    let (feed_id, busy, quiet) = busy_and_quiet(&c, 10).await;
+    let uri = format!("/api/v1/feeds/{feed_id}/preview");
+    let share = |body: &Value, id: i64| {
+        body["per_channel"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["channel_id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let (status, even) = c
+        .call(
+            Method::POST,
+            &uri,
+            json!({"allow_quantity_overflow": false, "weights": {busy.to_string(): 1, quiet.to_string(): 1}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{even}");
+    let (_, favour_quiet) = c
+        .call(
+            Method::POST,
+            &uri,
+            json!({"allow_quantity_overflow": false, "weights": {busy.to_string(): 1, quiet.to_string(): 4}}),
+        )
+        .await;
+    let q_even = share(&even, quiet)["share"].as_f64().unwrap();
+    let q_more = share(&favour_quiet, quiet)["share"].as_f64().unwrap();
+    assert!(q_more > q_even, "{q_even} -> {q_more}");
+    assert_eq!(share(&favour_quiet, quiet)["weight"], 4.0);
+    // The busy channel posts ~24 a day; the composed Feed shows far fewer.
+    let b = share(&even, busy);
+    assert!(b["posts_per_day_raw"].as_f64().unwrap() > 15.0, "{b}");
+    assert!(
+        b["posts_per_day_composed"].as_f64().unwrap() < b["posts_per_day_raw"].as_f64().unwrap()
+    );
+    assert!(even["entries"].as_array().unwrap().len() <= 30);
+    assert!(even["entries"][0]["title"].is_string());
+    // With overflow allowed everything of the last week is shown.
+    let (_, all) = c
+        .call(Method::POST, &uri, json!({"allow_quantity_overflow": true}))
+        .await;
+    let total = all["total_per_day"].as_f64().unwrap();
+    assert!(total > 23.0, "{all}");
+
+    let (status, _) = c
+        .call(Method::POST, &uri, json!({"weights": {"999": 1}}))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = c
+        .call(
+            Method::POST,
+            &uri,
+            json!({"weights": {busy.to_string(): 0}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+/// Timing of the stream and the Feed preview on ~5 000 entries
+/// (`cargo test --release -p sluice-api perf_ -- --ignored --nocapture`).
+#[tokio::test]
+#[ignore = "timing, run by hand"]
+async fn perf_stream_and_preview() {
+    let c = Ctx::new().await;
+    let (_, feed) = c
+        .call(Method::POST, "/api/v1/feeds", json!({"title": "Big"}))
+        .await;
+    let feed_id = feed["id"].as_i64().unwrap();
+    let now = chrono::Utc::now();
+    // Five channels: 2/h, 1/h, 8/day, 2/day, 1 every 3 days, over 60 days.
+    let rates_per_day = [48, 24, 8, 2];
+    let mut total = 0;
+    for (i, per_day) in rates_per_day.iter().chain(&[1]).enumerate() {
+        let channel =
+            c.t.store
+                .create_channel(1, &format!("https://c{i}.example/feed"), None, None)
+                .await
+                .unwrap();
+        let step = 86_400 / per_day;
+        let n = if i == 4 { 20 } else { 60 * per_day };
+        let entries: Vec<NewEntry> = (0..n)
+            .map(|k| NewEntry {
+                guid: format!("{i}-{k}"),
+                url: format!("https://c{i}.example/{k}"),
+                title: format!("Post {k}"),
+                content: "<p>text</p>".into(),
+                published_at: Some(sluice_core::time::format(
+                    now - chrono::Duration::seconds(k * step * if i == 4 { 3 } else { 1 } + 60),
+                )),
+                engagement: Some(((k * 7919) % 1000) as f64),
+                ..NewEntry::default()
+            })
+            .collect();
+        total += entries.len();
+        c.t.store
+            .upsert_entries(1, channel.id, &entries)
+            .await
+            .unwrap();
+        c.t.store.add_to_feed(1, feed_id, channel.id).await.unwrap();
+    }
+    for overflow in [true, false] {
+        c.call(
+            Method::PATCH,
+            &format!("/api/v1/feeds/{feed_id}"),
+            json!({"order": "diverse", "allow_quantity_overflow": overflow}),
+        )
+        .await;
+        let start = std::time::Instant::now();
+        let (_, page) = c
+            .call(
+                Method::GET,
+                &format!("/api/v1/feeds/{feed_id}/stream?limit=50"),
+                Value::Null,
+            )
+            .await;
+        let first = start.elapsed();
+        let cursor = page["cursor"].as_str().unwrap().to_owned();
+        let start = std::time::Instant::now();
+        let (status, _) = c
+            .call(
+                Method::GET,
+                &format!("/api/v1/feeds/{feed_id}/stream?limit=50&cursor={cursor}"),
+                Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let second = start.elapsed();
+        let start = std::time::Instant::now();
+        let (status, _) = c
+            .call(
+                Method::POST,
+                &format!("/api/v1/feeds/{feed_id}/preview"),
+                json!({"allow_quantity_overflow": overflow}),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK);
+        let preview = start.elapsed();
+        println!(
+            "{total} entries, overflow {overflow}: stream page 1 {first:?}, page 2 {second:?}, preview {preview:?}"
+        );
+    }
+}
