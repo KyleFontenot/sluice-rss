@@ -45,6 +45,7 @@ Limits of this check: US App Store search only, top 25 results per term; no trad
 | Runtime | Rootless Podman on this machine, as a systemd user service defined with Quadlet. Public releases are a container image on GitHub (GHCR) |
 | iOS build | On the owner's Mac with Xcode, using free Apple ID signing. No paid Apple Developer membership until the project is a real product contender |
 | Cost | Free wherever possible: no paid services are required to build, run or use any 1.0 feature |
+| Repos and licenses | Two repos. `sluice-rss`: public, `MIT OR Apache-2.0`, never monetised. `tailrace`: private, proprietary (all rights reserved), to keep the option of charging for the app later |
 | Reddit | Postponed until after 1.0, because useful access needs an account and a registered app |
 
 ## Architecture
@@ -197,7 +198,7 @@ All three are thin layers over the same core, so they cannot drift apart.
 
 | # | Milestone | Outcome |
 |---|---|---|
-| 0 | Scaffold (done 2026-12-21) | Monorepo (`server/`, `ios/`, `deploy/`, `docs/`), CI, container build, migrations, Quadlet units, Tailrace connection screen |
+| 0 | Scaffold (done 2026-12-21) | `sluice-rss` repo (`server/`, `deploy/`, `docs/`) and `tailrace` repo, CI, container build, migrations, Quadlet units, Tailrace connection screen |
 | 1 | Core server | Subscribe, fetch, parse, store, native API, OPML import, runs in a container |
 | 2 | Compat APIs | Miniflux and Google Reader layers. **The server is usable day to day with an existing app from here on** |
 | 3 | Curation basics | Dedup, rules, full-text extraction, retention, feed catalog and add-by-URL discovery |
