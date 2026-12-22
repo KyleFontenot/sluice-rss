@@ -19,16 +19,17 @@ const API_PREFIXES: [&str; 5] = ["/api/", "/v1/", "/reader/", "/accounts/", "/he
 
 /// Adds the web app in `dir` as the fallback of `app`.
 pub fn with_web_app(app: Router, dir: &Path) -> Router {
-    let serve = ServeDir::new(dir)
+    let files = ServeDir::new(dir);
+    let routes = ServeDir::new(dir)
         .append_index_html_on_directories(true)
         .fallback(ServeFile::new(dir.join("index.html")));
     app.fallback(move |req: Request| {
-        let serve = serve.clone();
-        async move { serve_web(serve, req).await }
+        let (files, routes) = (files.clone(), routes.clone());
+        async move { serve_web(files, routes, req).await }
     })
 }
 
-async fn serve_web(serve: ServeDir<ServeFile>, req: Request) -> Response {
+async fn serve_web(files: ServeDir, routes: ServeDir<ServeFile>, req: Request) -> Response {
     let path = req.uri().path().to_owned();
     if API_PREFIXES.iter().any(|p| path.starts_with(p)) {
         return StatusCode::NOT_FOUND.into_response();
@@ -36,8 +37,20 @@ async fn serve_web(serve: ServeDir<ServeFile>, req: Request) -> Response {
     if !matches!(req.method().as_str(), "GET" | "HEAD") {
         return StatusCode::METHOD_NOT_ALLOWED.into_response();
     }
-    let mut res = match serve.oneshot(req).await {
-        Ok(res) => res.into_response(),
+    // A path naming a file (`/_app/x.js`) is that file or a 404, so a page
+    // left open across an update never gets HTML in place of a script.
+    // Anything else is a client-side route and gets the app.
+    let is_file = path
+        .rsplit('/')
+        .next()
+        .is_some_and(|last| last.contains('.'));
+    let result = if is_file {
+        files.oneshot(req).await.map(IntoResponse::into_response)
+    } else {
+        routes.oneshot(req).await.map(IntoResponse::into_response)
+    };
+    let mut res = match result {
+        Ok(res) => res,
         Err(never) => match never {},
     };
     let h = res.headers_mut();
@@ -101,6 +114,11 @@ mod tests {
         let (s, body, _) = get_path(&app, "/entry/12").await;
         assert_eq!((s, body.as_str()), (StatusCode::OK, "<!doctype html>app"));
         assert_eq!(get_path(&app, "/robots.txt").await.1, "robots");
+        // A missing asset is a 404, not the app.
+        assert_eq!(
+            get_path(&app, "/_app/immutable/gone.js").await.0,
+            StatusCode::NOT_FOUND
+        );
         let (_, body, cache) = get_path(&app, "/_app/immutable/x.js").await;
         assert_eq!(body, "js");
         assert!(cache.unwrap().contains("immutable"));
