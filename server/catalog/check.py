@@ -188,6 +188,12 @@ def main(argv):
             if flaky:
                 print(f"FLAKY {feed['title']}: {r['error']}  <{r['url']}>")
                 continue
+            # Bot walls answer data-centre addresses (like CI runners) with 401/403
+            # or an empty body while serving home connections normally.
+            blocked = r["error"] in ("HTTP 401", "HTTP 403") or "line 1, column 0" in r["error"]
+            if blocked:
+                print(f"BLOCKED {feed['title']}: {r['error']}  <{r['url']}>")
+                continue
             failures += 1
             print(f"FAIL  {feed['title']}: {r['error']}  <{r['url']}>")
             continue
