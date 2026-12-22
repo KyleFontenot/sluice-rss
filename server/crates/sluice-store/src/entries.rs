@@ -11,7 +11,7 @@ macro_rules! columns {
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
-     e.ai_confidence, e.ai_reason, e.summary, e.engagement"
+     e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts"
     };
 }
 
@@ -276,8 +276,8 @@ impl Store {
                 "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                       comments_url, enclosures, created_at, changed_at, canonical_url,
                                       content_hash, status, starred, score, filtered_reason, duplicate_of,
-                                      skip_ai, engagement)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      skip_ai, engagement, thin)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (channel_id, guid) DO NOTHING
                  RETURNING id",
             )
@@ -302,6 +302,7 @@ impl Store {
             .bind(i.duplicate_of)
             .bind(i.skip_ai)
             .bind(e.engagement)
+            .bind(i.thin)
             .fetch_optional(&mut *tx)
             .await?;
             if let Some((id,)) = inserted {
@@ -313,7 +314,7 @@ impl Store {
                 "UPDATE entries SET url = ?, title = ?, author = ?, comments_url = ?, enclosures = ?,
                         content = CASE WHEN full_text_at IS NULL THEN ? ELSE content END,
                         feed_content = CASE WHEN full_text_at IS NULL THEN feed_content ELSE ? END,
-                        changed_at = ?
+                        thin = COALESCE(?, thin), changed_at = ?
                  WHERE channel_id = ? AND guid = ? AND pruned_at IS NULL
                    AND (url IS NOT ? OR title IS NOT ? OR author IS NOT ?
                         OR (CASE WHEN full_text_at IS NULL THEN content ELSE feed_content END) IS NOT ?
@@ -326,6 +327,7 @@ impl Store {
             .bind(&enclosures)
             .bind(&e.content)
             .bind(&e.content)
+            .bind(i.thin)
             .bind(&now)
             .bind(channel_id)
             .bind(&e.guid)
@@ -444,6 +446,17 @@ impl Store {
         Ok(map)
     }
 
+    /// The channel's own version of an entry whose content was replaced by
+    /// the extracted article; `None` when it never was.
+    pub async fn feed_content(&self, id: i64) -> Result<Option<String>> {
+        let row: Option<(Option<String>,)> =
+            sqlx::query_as("SELECT feed_content FROM entries WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(row.and_then(|(c,)| c))
+    }
+
     /// Stores an extracted article, keeping the channel's version aside.
     pub async fn set_full_content(&self, id: i64, content: &str) -> Result<()> {
         sqlx::query(
@@ -454,6 +467,79 @@ impl Store {
         .bind(content)
         .bind(time::now_string())
         .bind(time::now_string())
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Recent entries nobody has checked for thin content yet (stored before
+    /// Sluice looked), unread or saved, oldest first. Across users.
+    pub async fn entries_to_classify(
+        &self,
+        published_since: &str,
+        limit: i64,
+    ) -> Result<Vec<Entry>> {
+        Ok(sqlx::query_as::<_, Entry>(concat!(
+            "SELECT ",
+            columns!(),
+            " FROM entries e
+             WHERE e.thin IS NULL AND e.full_text_at IS NULL AND e.pruned_at IS NULL
+               AND e.status != 'removed' AND (e.status = 'unread' OR e.saved_at IS NOT NULL)
+               AND COALESCE(e.published_at, e.created_at) >= ?
+             ORDER BY e.id LIMIT ?"
+        ))
+        .bind(published_since)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Records whether an entry is thin, and the discussion link found in
+    /// its content when it had none.
+    pub async fn set_thin(&self, id: i64, thin: bool, comments_url: Option<&str>) -> Result<()> {
+        sqlx::query(
+            "UPDATE entries SET thin = ?, comments_url = COALESCE(comments_url, ?) WHERE id = ?",
+        )
+        .bind(thin)
+        .bind(comments_url)
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Thin entries still waiting for their article: recent, unread or
+    /// saved, tried fewer than `max_attempts` times. Newest first, as
+    /// `(user_id, id)`.
+    pub async fn thin_backlog(
+        &self,
+        published_since: &str,
+        max_attempts: i64,
+        limit: i64,
+    ) -> Result<Vec<(i64, i64)>> {
+        Ok(sqlx::query_as(
+            "SELECT user_id, id FROM entries
+             WHERE thin = 1 AND full_text_at IS NULL AND pruned_at IS NULL
+               AND full_text_attempts < ?
+               AND status != 'removed' AND (status = 'unread' OR saved_at IS NOT NULL)
+               AND COALESCE(published_at, created_at) >= ?
+             ORDER BY COALESCE(published_at, created_at) DESC, id DESC LIMIT ?",
+        )
+        .bind(max_attempts)
+        .bind(published_since)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    /// Counts an automatic full-text attempt; `at_least` raises the count
+    /// straight to that number (to give up on a link that isn't an article).
+    pub async fn count_full_text_attempt(&self, id: i64, at_least: i64) -> Result<()> {
+        sqlx::query(
+            "UPDATE entries SET full_text_attempts = MAX(full_text_attempts + 1, ?) WHERE id = ?",
+        )
+        .bind(at_least)
         .bind(id)
         .execute(&self.pool)
         .await?;

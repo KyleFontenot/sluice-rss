@@ -21,7 +21,7 @@ use crate::discover::{self, Candidate};
 use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
-use crate::{dedup, extract, icon, rules, typed};
+use crate::{dedup, extract, icon, rules, thin, typed};
 
 /// Longest wait between checks of a failing channel.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -39,6 +39,16 @@ const SAVE_FULL_TEXT_MAX: usize = 50;
 const ICON_CONCURRENCY: usize = 3;
 /// Icon links from a site's page tried before falling back to /favicon.ico.
 const ICON_LINKS_TRIED: usize = 4;
+/// Automatic full-text fetches tried for a thin entry before giving up.
+pub const THIN_MAX_ATTEMPTS: i64 = 3;
+/// Thin entries whose article is fetched in one backfill pass.
+pub const THIN_BACKFILL_PER_CYCLE: i64 = 50;
+/// Only thin entries published this recently are backfilled.
+const THIN_BACKFILL_DAYS: i64 = 14;
+/// How often the backfill of thin entries runs (and once at startup).
+const THIN_BACKFILL_EVERY: Duration = Duration::from_secs(15 * 60);
+/// Entries classified per query while backfilling.
+const THIN_CLASSIFY_BATCH: i64 = 500;
 /// Shortest wait after a service refused Sluice (Reddit's network block).
 const BLOCKED_BACKOFF: Duration = Duration::from_secs(6 * 3600);
 /// Why a channel check failed.
@@ -72,8 +82,23 @@ pub enum FullTextError {
     NothingFound,
     #[error("the entry has no web address")]
     NoUrl,
+    #[error("the link is not a web page")]
+    NotAPage,
     #[error(transparent)]
     Store(#[from] StoreError),
+}
+
+/// What a backfill pass of thin entries did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct BackfillReport {
+    /// Entries stored before Sluice looked for thin content, now looked at.
+    pub classified: usize,
+    /// Of those, found thin.
+    pub found_thin: usize,
+    /// Thin entries whose article was fetched.
+    pub fetched: usize,
+    /// Thin entries whose article could not be fetched this time.
+    pub failed: usize,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -159,6 +184,8 @@ pub struct Engine {
     icon_permits: Semaphore,
     /// Channels with an icon lookup queued or running.
     icons_pending: std::sync::Mutex<HashSet<i64>>,
+    /// A backfill of thin entries is running.
+    backfilling: std::sync::atomic::AtomicBool,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
@@ -190,6 +217,7 @@ impl Engine {
             pending_full_text: tokio::sync::Mutex::default(),
             icon_permits: Semaphore::new(ICON_CONCURRENCY),
             icons_pending: std::sync::Mutex::default(),
+            backfilling: std::sync::atomic::AtomicBool::new(false),
         }))
     }
 
@@ -413,10 +441,28 @@ impl Engine {
         // Within one fetch: (canonical URL, fingerprint) already seen.
         let mut batch: HashMap<(Option<String>, Option<String>), ()> = HashMap::new();
         let mut wants_full_text = Vec::new();
+        // Thin entries with an article to fetch, by index.
+        let mut auto_full_text = Vec::new();
+        let style = thin::style_for(&channel.channel_type, &channel.feed_url);
 
         for (index, e) in entries.iter_mut().enumerate() {
+            // Known entries too: a refresh that changes the text updates it.
+            let verdict = thin::assess(
+                style,
+                &e.url,
+                e.comments_url.as_deref(),
+                &e.content,
+                &e.enclosures,
+            );
+            e.ingest.thin = Some(verdict.thin);
+            if e.comments_url.is_none() {
+                e.comments_url = verdict.comments_url;
+            }
             if known.contains(&e.guid) {
                 continue;
+            }
+            if verdict.thin && verdict.article_url.is_some() {
+                auto_full_text.push(index);
             }
             let ingest = &mut e.ingest;
             ingest.canonical_url = dedup::canonical_url(&e.url);
@@ -461,11 +507,17 @@ impl Engine {
         // channels with full text on get it for every new entry.
         let mut pending = self.pending_full_text.lock().await;
         for (index, id) in inserted {
-            let removed = entries[index].ingest.status == Some(EntryStatus::Removed);
+            let status = entries[index].ingest.status;
+            let removed = status == Some(EntryStatus::Removed);
             // Website channels only know a title and an address: their
             // entries need the article to be readable.
             let website = channel.channel_type == ChannelKind::Website.as_str();
-            if !removed && (channel.full_text || website || wants_full_text.contains(&index)) {
+            // Thin entries get their article whatever the channel says,
+            // unless they arrived already read (stale on arrival).
+            let thin = auto_full_text.contains(&index) && status != Some(EntryStatus::Read);
+            if !removed
+                && (channel.full_text || website || thin || wants_full_text.contains(&index))
+            {
                 pending.entry(channel.id).or_default().push(id);
             }
         }
@@ -507,36 +559,228 @@ impl Engine {
             .await
             .remove(&channel.id)
             .unwrap_or_default();
+        // Thin entries past the limit are left to the backfill.
         for id in ids.into_iter().take(FULL_TEXT_PER_REFRESH) {
-            if let Err(e) = self.full_text(channel.user_id, id).await {
+            let thin = matches!(
+                self.store.entry(channel.user_id, id).await,
+                Ok(Entry {
+                    thin: Some(true),
+                    ..
+                })
+            );
+            let result = if thin {
+                self.auto_full_text(channel.user_id, id).await
+            } else {
+                self.full_text(channel.user_id, id).await
+            };
+            if let Err(e) = result {
                 tracing::debug!(entry_id = id, error = %e, "full text extraction failed");
             }
         }
     }
 
     /// Fetches the entry's web page, extracts the article and stores it in
-    /// place of the feed's content when it has more to say.
+    /// place of the feed's content when it has more to say. For a thin
+    /// social post (just a link) the linked article is fetched and added
+    /// below the post.
     pub async fn full_text(&self, user_id: i64, entry_id: i64) -> Result<Entry, FullTextError> {
         let entry = self.store.entry(user_id, entry_id).await?;
         let channel = self.store.channel(user_id, entry.channel_id).await?;
-        let page_url = Url::parse(&entry.url).map_err(|_| FullTextError::NoUrl)?;
+        let original = self.original_content(&entry).await?;
+        let verdict = self.verdict(&channel, &entry, &original);
+        match verdict.article_url {
+            Some(article) if verdict.thin => {
+                self.extract_into(&entry, &channel, &article, verdict.keep_post)
+                    .await
+            }
+            _ => {
+                let url = entry.url.clone();
+                self.extract_into(&entry, &channel, &url, false).await
+            }
+        }
+    }
+
+    /// The thin-content verdict on a stored entry whose content as the
+    /// channel sent it is `content`.
+    fn verdict(&self, channel: &Channel, entry: &Entry, content: &str) -> thin::Verdict {
+        thin::assess(
+            thin::style_for(&channel.channel_type, &channel.feed_url),
+            &entry.url,
+            entry.comments_url.as_deref(),
+            content,
+            &entry.enclosures(),
+        )
+    }
+
+    /// The entry's content as the channel sent it (before any extraction).
+    async fn original_content(&self, entry: &Entry) -> Result<String, StoreError> {
+        if entry.full_text_at.is_none() {
+            return Ok(entry.content.clone());
+        }
+        Ok(self
+            .store
+            .feed_content(entry.id)
+            .await?
+            .unwrap_or_else(|| entry.content.clone()))
+    }
+
+    /// Fetches the article of a thin entry without being asked, counting
+    /// the attempt: after [`THIN_MAX_ATTEMPTS`] it isn't tried again. A
+    /// link that isn't an article (a video, a PDF) is given up on at once.
+    pub async fn auto_full_text(
+        &self,
+        user_id: i64,
+        entry_id: i64,
+    ) -> Result<Entry, FullTextError> {
+        let entry = self.store.entry(user_id, entry_id).await?;
+        if entry.full_text_at.is_some() {
+            return Ok(entry);
+        }
+        let channel = self.store.channel(user_id, entry.channel_id).await?;
+        let verdict = self.verdict(&channel, &entry, &entry.content);
+        let Some(article) = verdict.article_url.filter(|_| verdict.thin) else {
+            self.store
+                .count_full_text_attempt(entry.id, THIN_MAX_ATTEMPTS)
+                .await?;
+            return Err(FullTextError::NotAPage);
+        };
+        self.store.count_full_text_attempt(entry.id, 0).await?;
+        self.extract_into(&entry, &channel, &article, verdict.keep_post)
+            .await
+    }
+
+    /// Fetches `page`, extracts its article and stores it as the entry's
+    /// content (below the entry's own text when `keep_post`).
+    async fn extract_into(
+        &self,
+        entry: &Entry,
+        channel: &Channel,
+        page: &str,
+        keep_post: bool,
+    ) -> Result<Entry, FullTextError> {
+        let page_url = Url::parse(page).map_err(|_| FullTextError::NoUrl)?;
         let response = match self.fetcher.get(page_url.as_str(), None, None).await? {
             Fetched::Body(r) => r,
             Fetched::NotModified => return Err(FullTextError::NothingFound),
         };
+        if !response.looks_like_html() {
+            return Err(FullTextError::NotAPage);
+        }
         let html = String::from_utf8_lossy(&response.body);
-        let article =
-            extract::extract_article(&html, &response.url, channel.scraper_selector.as_deref())
-                .ok_or(FullTextError::NothingFound)?;
+        // The channel's selector is for its own site, not for sites its
+        // posts link to.
+        let selector = if keep_post {
+            None
+        } else {
+            channel.scraper_selector.as_deref()
+        };
+        let article = extract::extract_article(&html, &response.url, selector)
+            .ok_or(FullTextError::NothingFound)?;
         // Keep the channel's own text when the page yields less (a paywall stub,
         // a cookie wall). A second extraction always replaces the first.
+        let own = thin::strip_boilerplate(&entry.content);
         if entry.full_text_at.is_none()
-            && extract::word_count(&article) <= extract::word_count(&entry.content)
+            && extract::word_count(&article) <= extract::word_count(&own)
         {
             return Err(FullTextError::NothingFound);
         }
-        self.store.set_full_content(entry.id, &article).await?;
-        Ok(self.store.entry(user_id, entry_id).await?)
+        let content = if keep_post {
+            // The post as the channel sent it (a second extraction starts
+            // from the stored original).
+            let post = self.original_content(entry).await?;
+            format!("{}<hr>{article}", thin::strip_boilerplate(&post))
+        } else {
+            article
+        };
+        self.store.set_full_content(entry.id, &content).await?;
+        Ok(self.store.entry(entry.user_id, entry.id).await?)
+    }
+
+    /// Looks at recent entries stored before Sluice checked for thin
+    /// content, then fetches the article of up to
+    /// [`THIN_BACKFILL_PER_CYCLE`] thin entries (unread or saved, published
+    /// in the last two weeks, without full text, tried fewer than
+    /// [`THIN_MAX_ATTEMPTS`] times), newest first, one at a time.
+    pub async fn backfill_thin(&self) -> Result<BackfillReport, StoreError> {
+        let mut report = BackfillReport::default();
+        let since = time::format(time::now() - chrono::Duration::days(THIN_BACKFILL_DAYS));
+        let mut channels: HashMap<i64, Option<Channel>> = HashMap::new();
+        loop {
+            let batch = self
+                .store
+                .entries_to_classify(&since, THIN_CLASSIFY_BATCH)
+                .await?;
+            for entry in &batch {
+                if let std::collections::hash_map::Entry::Vacant(slot) =
+                    channels.entry(entry.channel_id)
+                {
+                    slot.insert(match self.store.channel_any_user(entry.channel_id).await {
+                        Ok(channel) => Some(channel),
+                        Err(StoreError::NotFound) => None,
+                        Err(e) => return Err(e),
+                    });
+                }
+                let verdict = match &channels[&entry.channel_id] {
+                    Some(channel) if channel.is_fetched() => {
+                        self.verdict(channel, entry, &entry.content)
+                    }
+                    // Saved pages and digests are never thin.
+                    _ => thin::Verdict::default(),
+                };
+                let comments = entry
+                    .comments_url
+                    .is_none()
+                    .then_some(verdict.comments_url.as_deref())
+                    .flatten();
+                self.store
+                    .set_thin(entry.id, verdict.thin, comments)
+                    .await?;
+                report.classified += 1;
+                report.found_thin += usize::from(verdict.thin);
+            }
+            if batch.len() < usize::try_from(THIN_CLASSIFY_BATCH).unwrap_or(usize::MAX) {
+                break;
+            }
+        }
+        let backlog = self
+            .store
+            .thin_backlog(&since, THIN_MAX_ATTEMPTS, THIN_BACKFILL_PER_CYCLE)
+            .await?;
+        for (user_id, id) in backlog {
+            match self.auto_full_text(user_id, id).await {
+                Ok(_) => report.fetched += 1,
+                Err(FullTextError::Store(e)) => return Err(e),
+                Err(e) => {
+                    tracing::debug!(entry_id = id, error = %e, "full text for thin entry failed");
+                    report.failed += 1;
+                }
+            }
+        }
+        Ok(report)
+    }
+
+    /// Runs [`Engine::backfill_thin`] in the background unless a pass is
+    /// already running.
+    fn spawn_backfill(self: &Arc<Self>) {
+        use std::sync::atomic::Ordering;
+        if self.backfilling.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let engine = Arc::clone(self);
+        tokio::spawn(async move {
+            match engine.backfill_thin().await {
+                Ok(r) if r.classified + r.fetched + r.failed > 0 => tracing::info!(
+                    classified = r.classified,
+                    found_thin = r.found_thin,
+                    fetched = r.fetched,
+                    failed = r.failed,
+                    "thin entries backfilled"
+                ),
+                Ok(_) => {}
+                Err(e) => tracing::warn!(error = %e, "thin entry backfill failed"),
+            }
+            engine.backfilling.store(false, Ordering::Release);
+        });
     }
 
     /// Saves `ids` for later, or takes them off the list. Newly saved entries
@@ -1515,9 +1759,15 @@ impl Engine {
         let permits = Arc::new(Semaphore::new(self.concurrency));
         // First pass a minute after startup, then every few hours.
         let mut next_maintenance = tokio::time::Instant::now() + Duration::from_secs(60);
+        // Thin entries: once at startup, then every few minutes.
+        let mut next_backfill = tokio::time::Instant::now();
         loop {
             if *shutdown.borrow() {
                 break;
+            }
+            if tokio::time::Instant::now() >= next_backfill {
+                next_backfill = tokio::time::Instant::now() + THIN_BACKFILL_EVERY;
+                self.spawn_backfill();
             }
             if tokio::time::Instant::now() >= next_maintenance {
                 next_maintenance = tokio::time::Instant::now() + MAINTENANCE_EVERY;
@@ -1542,8 +1792,9 @@ impl Engine {
             };
 
             if due.is_empty() {
-                let until_maintenance =
-                    next_maintenance.saturating_duration_since(tokio::time::Instant::now());
+                let until_maintenance = next_maintenance
+                    .min(next_backfill)
+                    .saturating_duration_since(tokio::time::Instant::now());
                 tokio::select! {
                     () = tokio::time::sleep(IDLE_TICK.min(until_maintenance)) => {}
                     () = self.wake.notified() => {}

@@ -230,6 +230,9 @@ pub(crate) struct EntryJson {
     score: i64,
     /// Whether `content` is the extracted article rather than the feed's text.
     full_text: bool,
+    /// The feed's text is next to nothing (a link aggregator's "Comments"
+    /// link, a one-line teaser) and no article has been extracted yet.
+    thin: bool,
     /// Other channels that carried the same story.
     also_in: Vec<i64>,
     /// When saved for later; null when not on the reading list.
@@ -275,7 +278,12 @@ fn entry_json(e: &Entry) -> EntryJson {
         url: e.url.clone(),
         title: e.title.clone(),
         author: e.author.clone(),
-        content: e.content.clone(),
+        // Aggregator boilerplate (a lone "Comments" link) isn't worth showing.
+        content: if e.full_text_at.is_none() {
+            sluice_sources::thin::strip_boilerplate(&e.content)
+        } else {
+            e.content.clone()
+        },
         published_at: e.published_at.clone(),
         created_at: e.created_at.clone(),
         changed_at: e.changed_at.clone(),
@@ -287,6 +295,7 @@ fn entry_json(e: &Entry) -> EntryJson {
         filtered_reason: e.filtered_reason.clone(),
         score: e.score,
         full_text: e.full_text_at.is_some(),
+        thin: e.thin == Some(true) && e.full_text_at.is_none(),
         also_in: Vec::new(),
         saved_at: e.saved_at.clone(),
         ai: e.ai_verdict.clone().map(|verdict| AiVerdictJson {

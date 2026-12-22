@@ -144,6 +144,26 @@ websites). Engagement is refreshed on every poll that still returns the
 post, without a sync change (it would change on every poll); a client sees
 the new value next time it loads the entry.
 
+`thin` is true when the feed's text is next to nothing and no article has
+been extracted yet: a link aggregator's item (Lobsters, Hacker News, Reddit
+link posts) whose description is only a "Comments" link, or a teaser under
+about 280 characters with no real media. Social posts (Mastodon, Bluesky,
+Reddit self posts) are their own content: only one that is essentially a
+link (under about 40 characters of its own text) is thin. YouTube and
+GitHub channels never are. The server fetches the article of thin entries
+by itself, whatever the channel's `full_text` setting (a few at once after
+each refresh, and up to 50 a pass, every 15 minutes, for unread or saved
+entries of the last 14 days; at most 3 tries an entry; links to videos,
+images and PDFs aren't tried). For a social post the article goes below the
+post's own text. A client showing a `thin` entry can call
+`POST /entries/{id}/fetch-content` itself, and show a link to the article
+(and `comments_url`) when that fails. When the content's only discussion
+link is a Lobsters, Hacker News or Reddit comments page, it becomes the
+entry's `comments_url` if it had none, and the native API leaves that
+boilerplate (a lone "Comments" link, hnrss's "Article URL / Comments URL /
+Points" lines) out of `content` until the article replaces it. The Miniflux
+and Google Reader APIs send the content as stored.
+
 ### Channel types
 
 `channel_type` and `config` per type. A `spec`, as `/channels/lookup` and

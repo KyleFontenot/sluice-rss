@@ -231,6 +231,11 @@ pub struct Entry {
     pub summary: Option<String>,
     /// Raw engagement the source reports (points, upvotes, likes...).
     pub engagement: Option<f64>,
+    /// Whether the feed's text is next to nothing (a "Comments" link, a
+    /// one-line teaser); `None` when not looked at.
+    pub thin: Option<bool>,
+    /// Automatic full-text fetches tried (for thin entries).
+    pub full_text_attempts: i64,
 }
 
 impl Entry {
@@ -300,6 +305,9 @@ pub struct Ingest {
     pub filtered_reason: Option<String>,
     pub duplicate_of: Option<i64>,
     pub skip_ai: bool,
+    /// Whether the content is thin (see [`Entry::thin`]). Also refreshed
+    /// when a refresh changes the content.
+    pub thin: Option<bool>,
 }
 
 /// A rule as stored. Matching lives in sluice-sources.
@@ -405,6 +413,8 @@ mod tests {
             ai_reason: None,
             summary: None,
             engagement: None,
+            thin: None,
+            full_text_attempts: 0,
         };
         assert_eq!(entry.reading_time(), 2);
     }
