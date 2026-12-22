@@ -271,7 +271,7 @@ impl Store {
         hide: Option<&str>,
     ) -> Result<bool> {
         let now = time::now_string();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         sqlx::query(
             "UPDATE entries SET ai_state = 'done', ai_verdict = ?, ai_confidence = ?, ai_reason = ?,
                     changed_at = ?

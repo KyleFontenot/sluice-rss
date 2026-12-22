@@ -185,7 +185,7 @@ impl Store {
     /// Keeps the change log small: only the latest change per object stays,
     /// and tombstones older than 30 days go. Returns rows deleted.
     pub async fn compact_changes(&self) -> Result<u64> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         let superseded = sqlx::query(
             "DELETE FROM changes WHERE seq NOT IN
                 (SELECT max(seq) FROM changes GROUP BY user_id, object_type, object_id, object_id2)",

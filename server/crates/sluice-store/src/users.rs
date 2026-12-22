@@ -13,7 +13,7 @@ impl Store {
         password_hash: &str,
         is_admin: bool,
     ) -> Result<User> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         let user = sqlx::query_as::<_, User>(concat!(
             "INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?) RETURNING ",
             columns!(),

@@ -313,6 +313,17 @@ impl Store {
         Ok(())
     }
 
+    /// Moves a channel's next check without recording anything else (for
+    /// failures that aren't the channel's, like a busy database).
+    pub async fn postpone_check(&self, channel_id: i64, next_check_at: &str) -> Result<()> {
+        sqlx::query("UPDATE channels SET next_check_at = ? WHERE id = ?")
+            .bind(next_check_at)
+            .bind(channel_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn record_fetch_error(
         &self,
         channel_id: i64,

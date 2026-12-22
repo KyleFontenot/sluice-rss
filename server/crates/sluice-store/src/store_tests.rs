@@ -1077,3 +1077,60 @@ async fn integrations_and_reddit_device_id() {
         None
     );
 }
+
+/// Regression: several channels stored at once on a fresh pool (as right
+/// after startup) failed with "database is locked" at once, whatever the
+/// busy timeout, when a write transaction began with a read lock.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_writes_wait_for_each_other() {
+    let dir = std::env::temp_dir().join(format!(
+        "sluice-busy-{}-{}",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("sluice.db");
+    let store = Store::open(&path).await.unwrap();
+    let user = store.create_user("kyle", "hash", true).await.unwrap();
+    let mut channels = Vec::new();
+    for i in 0..8 {
+        let url = format!("https://example.com/{i}.xml");
+        channels.push(
+            store
+                .create_channel(user.id, &url, None, None)
+                .await
+                .unwrap(),
+        );
+    }
+    drop(store);
+    for round in 0..3 {
+        // A fresh pool each round: new connections prepare statements anew.
+        let store = Store::open(&path).await.unwrap();
+        let mut tasks = tokio::task::JoinSet::new();
+        for c in &channels {
+            let (store, channel_id) = (store.clone(), c.id);
+            tasks.spawn(async move {
+                let entries: Vec<NewEntry> = (0..40)
+                    .map(|j| {
+                        let guid = format!("{round}-{j}");
+                        entry(&guid, "Title", &"text ".repeat(500), "2026-01-01T00:00:00Z")
+                    })
+                    .collect();
+                store.upsert_entries(1, channel_id, &entries).await?;
+                store
+                    .record_fetch_ok(channel_id, None, None, None, None, "2030-01-01T00:00:00Z")
+                    .await
+            });
+        }
+        while let Some(done) = tasks.join_next().await {
+            done.unwrap().unwrap();
+        }
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn busy_errors_are_recognised() {
+    assert!(!StoreError::NotFound.is_busy());
+    assert!(StoreError::Database(sqlx::Error::PoolTimedOut).is_busy());
+}

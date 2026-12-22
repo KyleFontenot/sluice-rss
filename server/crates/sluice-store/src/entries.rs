@@ -264,7 +264,7 @@ impl Store {
         let mut outcome = UpsertOutcome::default();
         let mut ids = Vec::new();
         let now = time::now_string();
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         for (index, e) in entries.iter().enumerate() {
             let enclosures = if e.enclosures.is_empty() {
                 None
@@ -349,7 +349,7 @@ impl Store {
     /// Returns how many entries changed.
     pub async fn update_engagement(&self, channel_id: i64, items: &[(&str, f64)]) -> Result<u64> {
         let mut changed = 0;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         for (guid, engagement) in items {
             changed += sqlx::query(
                 "UPDATE entries SET engagement = ?

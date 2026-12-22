@@ -251,7 +251,7 @@ impl Store {
     /// Deletes a Feed. Its channels are kept (they just leave this Feed). A
     /// user's last Feed can't be deleted.
     pub async fn delete_feed(&self, user_id: i64, id: i64) -> Result<()> {
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM feeds WHERE user_id = ?")
             .bind(user_id)
             .fetch_one(&mut *tx)
@@ -376,7 +376,7 @@ impl Store {
         }
         self.feed(user_id, feed_id).await?;
         self.channel(user_id, channel_id).await?;
-        let mut tx = self.pool.begin().await?;
+        let mut tx = self.begin_write().await?;
         let existing = sqlx::query_as::<_, Membership>(concat!(
             "SELECT ",
             membership_columns!(),

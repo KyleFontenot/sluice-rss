@@ -41,6 +41,24 @@ const ICON_CONCURRENCY: usize = 3;
 const ICON_LINKS_TRIED: usize = 4;
 /// Shortest wait after a service refused Sluice (Reddit's network block).
 const BLOCKED_BACKOFF: Duration = Duration::from_secs(6 * 3600);
+/// Why a channel check failed.
+enum CheckError {
+    /// The source: unreachable, an HTTP error, an unparseable document.
+    /// Recorded as the channel's error.
+    Source(String),
+    /// Sluice's own database. Not the channel's fault.
+    Store(StoreError),
+}
+
+impl From<StoreError> for CheckError {
+    fn from(e: StoreError) -> Self {
+        Self::Store(e)
+    }
+}
+
+/// When to try again after Sluice's own database failed during a check
+/// (e.g. busy): soon, and without counting it as the channel's error.
+const DB_RETRY: Duration = Duration::from_secs(120);
 /// How long a channel preview is kept for a subscribe that follows it.
 const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
 /// Previews kept at most.
@@ -646,7 +664,8 @@ impl Engine {
                     channel.etag.as_deref(),
                     channel.last_modified.as_deref(),
                 )
-                .await?
+                .await
+                .map_err(|e| CheckError::Source(e.to_string()))?
             {
                 Fetched::NotModified => {
                     self.store
@@ -658,19 +677,17 @@ impl Engine {
                             None,
                             &self.next_check(channel, 0),
                         )
-                        .await
-                        .map_err(|e| FetchError::Network(e.to_string()))?;
+                        .await?;
                     Ok(RefreshOutcome::NotModified)
                 }
                 Fetched::Body(response) => {
                     let parsed = parse::parse_feed(&response.body, &response.url)
-                        .map_err(|e| FetchError::Network(e.to_string()))?;
+                        .map_err(|e| CheckError::Source(e.to_string()))?;
                     hint = Some(parsed.icon_url.clone());
                     let first_fetch = channel.last_checked_at.is_none();
                     let outcome = self
                         .ingest(channel, parsed.entries.clone(), first_fetch)
-                        .await
-                        .map_err(|e| FetchError::Network(e.to_string()))?;
+                        .await?;
                     self.store
                         .record_fetch_ok(
                             channel.id,
@@ -680,9 +697,8 @@ impl Engine {
                             parsed.title.as_deref(),
                             &self.next_check(channel, 0),
                         )
-                        .await
-                        .map_err(|e| FetchError::Network(e.to_string()))?;
-                    Ok::<_, FetchError>(RefreshOutcome::Updated {
+                        .await?;
+                    Ok::<_, CheckError>(RefreshOutcome::Updated {
                         inserted: outcome.inserted,
                         updated: outcome.updated,
                     })
@@ -708,8 +724,8 @@ impl Engine {
                 }
                 (outcome, hint)
             }
-            Err(err) => {
-                let message = err.to_string();
+            Err(CheckError::Store(err)) => (self.database_failed(channel, &err).await, None),
+            Err(CheckError::Source(message)) => {
                 tracing::warn!(channel_id = channel.id, url = %channel.feed_url, error = %message, "channel check failed");
                 let next = self.next_check(channel, channel.error_count + 1);
                 if let Err(e) = self
@@ -722,6 +738,19 @@ impl Engine {
                 (RefreshOutcome::Failed(message), None)
             }
         }
+    }
+
+    /// Sluice's own database failed while storing a check's results (most
+    /// likely busy). That says nothing about the channel: it isn't recorded
+    /// as the channel's error, and the channel is tried again soon.
+    async fn database_failed(&self, channel: &Channel, err: &StoreError) -> RefreshOutcome {
+        tracing::warn!(channel_id = channel.id, busy = err.is_busy(), error = %err, "database error during channel check; retrying soon");
+        let next =
+            time::format(time::now() + chrono::Duration::from_std(DB_RETRY).unwrap_or_default());
+        if let Err(e) = self.store.postpone_check(channel.id, &next).await {
+            tracing::warn!(channel_id = channel.id, error = %e, "could not reschedule channel");
+        }
+        RefreshOutcome::Failed("database busy, try again shortly".into())
     }
 
     // ---- typed channels (sluice-channels) -------------------------------------
@@ -762,20 +791,15 @@ impl Engine {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Fetches a typed channel with the user's credentials.
+    /// Fetches a typed channel with the user's credentials (see
+    /// [`Engine::reddit_auth`]).
     async fn fetch_typed(
         &self,
-        user_id: i64,
+        auth: Option<&RedditAuth>,
         spec: &ChannelSpec,
         state: &FetchState,
     ) -> Result<FetchOutcome, ChannelError> {
-        let auth = self
-            .reddit_auth(user_id, spec)
-            .await
-            .map_err(|e| ChannelError::Network(e.to_string()))?;
-        let options = FetchOptions {
-            reddit: auth.as_deref(),
-        };
+        let options = FetchOptions { reddit: auth };
         sluice_channels::fetch_with(spec, &self.http, state, &options).await
     }
 
@@ -846,7 +870,14 @@ impl Engine {
             .as_deref()
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or_default();
-        let fetched = self.fetch_typed(channel.user_id, &spec, &state).await;
+        // Without the stored client id the fetch may be refused and that
+        // recorded as the channel's error: a database failure here is
+        // handled like one while storing.
+        let auth = match self.reddit_auth(channel.user_id, &spec).await {
+            Ok(auth) => auth,
+            Err(e) => return (self.database_failed(channel, &e).await, None),
+        };
+        let fetched = self.fetch_typed(auth.as_deref(), &spec, &state).await;
         let result = match fetched {
             Ok(outcome) if outcome.not_modified => self
                 .store
@@ -859,8 +890,7 @@ impl Engine {
                     &self.next_check(channel, 0),
                 )
                 .await
-                .map(|()| RefreshOutcome::NotModified)
-                .map_err(|e| e.to_string()),
+                .map(|()| RefreshOutcome::NotModified),
             Ok(outcome) => {
                 let first_fetch = channel.last_checked_at.is_none();
                 async {
@@ -887,7 +917,6 @@ impl Engine {
                     })
                 }
                 .await
-                .map_err(|e| e.to_string())
             }
             Err(err) => {
                 let message = self
@@ -917,17 +946,7 @@ impl Engine {
                 // the lookup goes straight to the site.
                 (outcome, Some(None))
             }
-            Err(message) => {
-                let next = self.next_check(channel, channel.error_count + 1);
-                if let Err(e) = self
-                    .store
-                    .record_fetch_error(channel.id, &message, &next)
-                    .await
-                {
-                    tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
-                }
-                (RefreshOutcome::Failed(message), None)
-            }
+            Err(err) => (self.database_failed(channel, &err).await, None),
         }
     }
 
@@ -995,8 +1014,15 @@ impl Engine {
             confidence: sluice_channels::Confidence::High,
         };
         let resolved = sluice_channels::resolve(&candidate, &self.http).await?;
+        let auth = self
+            .reddit_auth(user_id, &resolved)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(user_id, error = %e, "could not read Reddit credentials; previewing without");
+                None
+            });
         let preview = match self
-            .fetch_typed(user_id, &resolved, &FetchState::default())
+            .fetch_typed(auth.as_deref(), &resolved, &FetchState::default())
             .await
         {
             Ok(outcome) => Preview {

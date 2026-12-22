@@ -54,6 +54,20 @@ pub enum StoreError {
 }
 
 impl StoreError {
+    /// The database was busy (locked by another writer): a transient
+    /// condition worth retrying soon, not a problem with what was asked.
+    pub fn is_busy(&self) -> bool {
+        match self {
+            Self::Database(sqlx::Error::Database(db)) => db
+                .code()
+                .and_then(|c| c.parse::<i32>().ok())
+                // SQLITE_BUSY (5) and SQLITE_LOCKED (6), with extended codes
+                .is_some_and(|c| matches!(c & 0xff, 5 | 6)),
+            Self::Database(sqlx::Error::PoolTimedOut) => true,
+            _ => false,
+        }
+    }
+
     /// Turns a UNIQUE constraint violation into `Conflict(message)`.
     fn unique(err: sqlx::Error, message: &str) -> Self {
         if let sqlx::Error::Database(db) = &err
@@ -117,6 +131,19 @@ impl Store {
 
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
+    }
+
+    /// Starts a write transaction. `BEGIN IMMEDIATE` takes the write lock
+    /// up front, waiting up to the busy timeout for other writers. A plain
+    /// (deferred) `BEGIN` takes a read lock first (preparing the first
+    /// statement can already read the schema), and SQLite can't wait when
+    /// it then upgrades a read lock to a write lock while another
+    /// connection writes: it fails at once with "database is locked"
+    /// (SQLITE_BUSY, or SQLITE_BUSY_SNAPSHOT when the other write has
+    /// committed), whatever the busy timeout. That happened when several
+    /// channels were fetched at once right after startup.
+    pub(crate) async fn begin_write(&self) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>> {
+        Ok(self.pool.begin_with("BEGIN IMMEDIATE").await?)
     }
 
     /// Cheap liveness check used by `/healthz`.
