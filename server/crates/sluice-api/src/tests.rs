@@ -1678,4 +1678,14 @@ async fn native_api_allows_web_view_origins() {
     let res = t.app.clone().oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(res.headers()["access-control-allow-origin"], "*");
+
+    // Apps probe the health check before signing in.
+    let req = Request::builder()
+        .uri("/healthz")
+        .header("origin", "tauri://localhost")
+        .body(Body::empty())
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["access-control-allow-origin"], "*");
 }

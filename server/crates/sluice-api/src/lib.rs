@@ -53,7 +53,11 @@ impl AppState {
 
 pub fn router(state: AppState) -> Router {
     Router::new()
-        .route("/healthz", get(healthz))
+        // Apps in web views probe this before signing in, cross-origin.
+        .route(
+            "/healthz",
+            get(healthz).layer(axum::middleware::from_fn(miniflux::cors)),
+        )
         // Miniflux serves its health check here; some clients probe it.
         .route("/healthcheck", get(|| async { "OK" }))
         .nest("/api/v1", native::router())
