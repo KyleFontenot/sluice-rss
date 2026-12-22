@@ -37,10 +37,12 @@ static DUMMY_HASH: LazyLock<String> =
 pub struct LoginLimiter {
     failures: Mutex<HashMap<String, (u32, Instant)>>,
     basic_cache: Mutex<HashMap<String, (i64, Instant)>>,
+    /// Inbound emails accepted per user in the current window.
+    inbound: Mutex<HashMap<i64, (u32, Instant)>>,
 }
 
 impl LoginLimiter {
-    fn blocked(&self, keys: &[String]) -> bool {
+    pub(crate) fn blocked(&self, keys: &[String]) -> bool {
         let map = self.failures.lock().unwrap_or_else(|p| p.into_inner());
         keys.iter().any(|k| {
             map.get(k)
@@ -48,7 +50,7 @@ impl LoginLimiter {
         })
     }
 
-    fn record_failure(&self, keys: &[String]) {
+    pub(crate) fn record_failure(&self, keys: &[String]) {
         let mut map = self.failures.lock().unwrap_or_else(|p| p.into_inner());
         if map.len() > 10_000 {
             map.retain(|_, (_, since)| since.elapsed() < WINDOW);
@@ -60,6 +62,21 @@ impl LoginLimiter {
             }
             entry.0 += 1;
         }
+    }
+
+    /// Counts one inbound email for `user_id`; false when the user is over
+    /// `max` emails per `window`.
+    pub(crate) fn allow_inbound(&self, user_id: i64, max: u32, window: Duration) -> bool {
+        let mut map = self.inbound.lock().unwrap_or_else(|p| p.into_inner());
+        let entry = map.entry(user_id).or_insert((0, Instant::now()));
+        if entry.1.elapsed() >= window {
+            *entry = (0, Instant::now());
+        }
+        if entry.0 >= max {
+            return false;
+        }
+        entry.0 += 1;
+        true
     }
 
     fn record_success(&self, username_key: &str) {

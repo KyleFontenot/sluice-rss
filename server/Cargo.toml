@@ -29,6 +29,7 @@ dom_smoothie = "0.20"
 feed-rs = "3"
 getrandom = "0.4"
 hex = "0.4"
+mail-parser = { version = "1", features = ["full_encoding"] }
 opml = "1"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "charset", "http2"] }

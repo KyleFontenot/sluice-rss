@@ -55,12 +55,30 @@ pub struct NewToken {
 }
 
 pub fn new_token() -> Result<NewToken, AuthError> {
-    let plaintext = format!(
-        "{TOKEN_PREFIX}{}",
-        URL_SAFE_NO_PAD.encode(random_bytes::<32>()?)
-    );
+    new_prefixed_token(TOKEN_PREFIX)
+}
+
+/// Prefix of newsletter inbound secrets (see [`new_inbound_secret`]).
+pub const INBOUND_SECRET_PREFIX: &str = "sli_";
+
+/// A secret for the inbound email endpoint. Same strength and storage as an
+/// API token, but a different prefix (and table): it can't be used as one.
+pub fn new_inbound_secret() -> Result<NewToken, AuthError> {
+    new_prefixed_token(INBOUND_SECRET_PREFIX)
+}
+
+fn new_prefixed_token(prefix: &str) -> Result<NewToken, AuthError> {
+    let plaintext = format!("{prefix}{}", URL_SAFE_NO_PAD.encode(random_bytes::<32>()?));
     let hash = hash_token(&plaintext);
     Ok(NewToken { plaintext, hash })
+}
+
+/// Compares two byte strings in time that depends only on their lengths.
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 pub fn hash_token(plaintext: &str) -> String {

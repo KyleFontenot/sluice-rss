@@ -124,6 +124,8 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `GET /feeds/{id}/stream` | `cursor?`, `limit?` (1–200, default 50) | `{entries, skipped, cursor, done}`: the Feed's composed timeline, one page (see [Composed Feed stream](#composed-feed-stream)) |
 | `POST /feeds/{id}/preview` | `{use_proportions?, order?, allow_quantity_overflow?, weights?}` | the last 7 days composed with these hypothetical settings (see [Feed preview](#feed-preview)) |
 | `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}` (see [Reddit](#reddit)) |
+| `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
+| `POST /inbound/email` | raw message, `Authorization: Bearer <inbound secret>` | 201/200 `{status, ...}` (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `channel_id`, `feed_id` (the Feed's channels), `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
 | `GET /entries/{id}` | | entry |
@@ -194,6 +196,7 @@ always act on the config.
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
 | `mastodon` | `{instance, target: {type: "account", username, id?} or {type: "hashtag", tag}, min_score?}` | engagement is favourites + 2 × boosts |
 | `bluesky` | `{target: {type: "account", actor, handle?} or {type: "hashtag", tag}, min_score?}` | engagement is likes + 2 × (reposts + quotes) |
+| `newsletter` | `{sender, list_id, from}` | received by email, never fetched; created by the first email from a sender (see [Newsletters by email](#newsletters-by-email)); `url` and `config` can't be changed |
 
 Posts of every type go through the same pipeline as feed entries: their
 HTML is sanitised, then dedup, rules, full text, AI triage. Reddit, Hacker
@@ -308,6 +311,83 @@ requests and renews itself. `GET /integrations` only says whether one is
 set: `{"reddit_client_id_set": true}`. Without a client id Sluice tries
 Reddit's public JSON and RSS and usually gets the "Reddit is refusing
 requests from this server" error.
+
+Reddit's own rules decide whether a client id works: since its Responsible
+Builder Policy (November 2025) new apps need approved access, Reddit
+stopped taking new public API access requests on October 31, 2026, and it
+has announced the end of public API access for unregistered apps from
+January 2027 (RSS feeds ended November 13, 2026). Tailrace's Settings >
+Integrations > Reddit explains what this means for a self-hosted reader.
+
+### Newsletters by email
+
+Newsletters can be received by email (paid Substack posts arrive in full
+only that way). A transport (the Cloudflare Email Worker in
+[deploy/cloudflare-email-worker](../deploy/cloudflare-email-worker/README.md))
+POSTs each raw message to Sluice.
+
+| Route | |
+|---|---|
+| `POST /inbound/email` | one raw RFC 822 message. Auth: `Authorization: Bearer <inbound secret>` (not an API token). Optional `X-Sluice-Recipient: <address it was sent to>` |
+| `GET /newsletters` | `{configured, address_hint, inbound_url, secret_created_at, last_received_at, channels: [channel...], recent_notices: [{id, kind, subject, from_name, from_address, received_at}]}` |
+| `POST /newsletters/secret` | creates or replaces the inbound secret: `201 {"secret": "sli_...", "inbound_url"}`. Shown once; the old secret stops working |
+| `GET /newsletters/notices/{id}` | one notice with its `content` (sanitised HTML) and `message_id` |
+| `DELETE /newsletters/notices/{id}` | 204 |
+
+**Inbound.** The body is the message as received (`Content-Type:
+message/rfc822`; `application/octet-stream`, `text/plain` or none are
+accepted too, anything else is 415), at most 10 MB (413 beyond, checked
+from `Content-Length` and while reading). The secret is looked up by its
+SHA-256 (stored like API tokens) and compared in constant time; a missing
+or wrong secret is 401, and ten failures from one client address within
+15 minutes block it for 15 minutes (429). A user can receive 300 messages
+an hour (429 beyond). Answers:
+
+- `201 {"status": "stored", "channel_id", "entry_id", "new_channel"}`
+- `200 {"status": "duplicate", "channel_id", "entry_id"}`: that channel already has this Message-ID (retries are harmless)
+- `200 {"status": "notice", "notice_id"}`: a confirmation, welcome or sign-in mail (`notice_id` null if already stored)
+- `200 {"status": "ignored", "channel_id"}`: the sender's channel is disabled
+- `400` empty body, `422` not an email message
+
+**Channels.** Each sender is a channel of type `newsletter`, identified by
+the List-Id, else the From address (`url` is
+`sluice:newsletter/<list-id or address>`). The first email from a sender
+creates it, subscribed, in the Feed titled "Newsletters" if there is one,
+else in the first Feed; its title is the List-Id's name, else the From
+name; `site_url` is the post's web host (else the sender's domain), and
+its icon is looked up from there. Deleting the channel doesn't unsubscribe
+you: the next email creates it again (disable it to drop mail, or
+unsubscribe at the sender).
+
+**Entries.** `guid` is the Message-ID (or `sha256:<hash>` of the message
+when it has none), `title` the subject, `author` the From name,
+`published_at` the Date header (never later than now). `url` is the post's
+web address when the email says where: an http `List-Post` header, the
+HTML's canonical link or `og:url`, a "View in browser"/"Read online" link,
+or a post link (`/p/<slug>`, `open.substack.com/pub/<name>/p/<slug>`).
+Otherwise it is `sluice:email/<hash>`, which apps should not try to open.
+The HTML part is used (else the text part, as paragraphs with links), and
+cleaned before the usual sanitiser: tracking pixels are removed (1×1 or
+hidden images, known open trackers), links whose destination is readable
+from the link (Substack's `substack.com/redirect/2/...`, a redirector's
+`url=`) point at the destination, `utm_*` parameters and Substack sign-in
+`token`s are dropped, "Unsubscribe" links are taken out, and a footer
+names the sender, with a "Manage subscription" link (the email's own, else
+the List-Unsubscribe address). Those links are personal to the recipient:
+fine in your own reader, not something to share.
+
+**Dedup.** Entries go through the usual pipeline (rules, AI triage). When
+the same post is already in another channel (same canonical URL, or the
+same title within the dedup window), e.g. the Substack's RSS teaser, the
+email wins: the earlier entry is marked `removed` with `duplicate_of` the
+email's entry, unless it was already read, starred or saved (then both
+stay). A feed item arriving after the email is the duplicate, as usual.
+
+**Notices.** Mails whose subject reads like a subscription confirmation
+("Confirm your subscription", "Please verify your email"), a welcome
+("Welcome to ...", "You're subscribed") or a sign-in code/link are kept in
+a notice list (the newest 50) instead of becoming entries, so the user can
+open them and click the link.
 
 ### Composed Feed stream
 

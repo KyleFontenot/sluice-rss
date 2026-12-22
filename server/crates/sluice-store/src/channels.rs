@@ -289,7 +289,8 @@ impl Store {
             "SELECT ",
             columns!(),
             " FROM channels
-             WHERE disabled = 0 AND kind = 'feed' AND (next_check_at IS NULL OR next_check_at <= ?)
+             WHERE disabled = 0 AND kind = 'feed' AND channel_type != 'newsletter'
+               AND (next_check_at IS NULL OR next_check_at <= ?)
              ORDER BY next_check_at IS NOT NULL, next_check_at LIMIT ?"
         ))
         .bind(time::now_string())
@@ -311,7 +312,7 @@ impl Store {
                     .await?
             }
             None => {
-                sqlx::query("UPDATE channels SET next_check_at = ? WHERE user_id = ? AND disabled = 0 AND kind = 'feed'")
+                sqlx::query("UPDATE channels SET next_check_at = ? WHERE user_id = ? AND disabled = 0 AND kind = 'feed' AND channel_type != 'newsletter'")
                     .bind(now)
                     .bind(user_id)
                     .execute(&self.pool)

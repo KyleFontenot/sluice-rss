@@ -15,6 +15,7 @@ mod error;
 mod greader;
 mod miniflux;
 mod native;
+mod newsletters;
 mod params;
 mod stream;
 mod web;
@@ -118,5 +119,7 @@ async fn healthz(State(state): State<AppState>) -> Response {
 mod tests;
 #[cfg(test)]
 mod tests_channels;
+#[cfg(test)]
+mod tests_newsletters;
 #[cfg(test)]
 mod tests_thin;
