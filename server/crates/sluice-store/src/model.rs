@@ -46,9 +46,21 @@ pub struct Feed {
     pub full_text: bool,
     /// CSS selector for the article body; automatic extraction when unset.
     pub scraper_selector: Option<String>,
+    /// `feed` (fetched), `saved` (pages saved by URL) or `digest`.
+    pub kind: String,
 }
 
+/// Kinds of feed. Only [`FEED_KIND`] feeds are fetched.
+pub const FEED_KIND: &str = "feed";
+pub const SAVED_KIND: &str = "saved";
+pub const DIGEST_KIND: &str = "digest";
+
 impl Feed {
+    /// Whether the scheduler fetches this feed.
+    pub fn is_fetched(&self) -> bool {
+        self.kind == FEED_KIND
+    }
+
     /// The title to show: the stored title, else the site or feed URL.
     pub fn display_title(&self) -> &str {
         self.title
@@ -120,6 +132,8 @@ pub struct Entry {
     pub skip_ai: bool,
     pub full_text_at: Option<String>,
     pub pruned_at: Option<String>,
+    /// When the entry was saved for later.
+    pub saved_at: Option<String>,
 }
 
 impl Entry {
@@ -280,6 +294,7 @@ mod tests {
             skip_ai: false,
             full_text_at: None,
             pruned_at: None,
+            saved_at: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

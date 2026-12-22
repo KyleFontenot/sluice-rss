@@ -1190,3 +1190,186 @@ async fn sync_reports_removed_entries_and_resets_old_cursors() {
     assert_eq!(fresh["reset"], false);
     assert_eq!(fresh["entries"].as_array().unwrap().len(), 2);
 }
+
+const ARTICLE: &str = r#"<!doctype html><html><head><title>Hand planes, explained</title>
+<meta name="author" content="A. Joiner"></head><body><nav>Home Shop</nav>
+<article><h1>Hand planes, explained</h1>
+<p>A jack plane is the first plane most woodworkers should buy. It flattens, it trues edges
+and it removes stock quickly when the iron is cambered. Set the chipbreaker close for
+figured wood and further back for roughing work.</p>
+<p>A smoothing plane comes next. Its short sole follows the board, so it leaves a finished
+surface rather than a flat one. Keep the iron sharp and take thin shavings.</p>
+<p>The jointer plane is long, which is what lets it straighten an edge for glue-ups.</p>
+</article></body></html>"#;
+
+#[tokio::test]
+async fn save_for_later() {
+    let app = Router::new()
+        .route(
+            "/feed.xml",
+            get(|| async { ([(header::CONTENT_TYPE, "application/rss+xml")], RSS) }),
+        )
+        .route(
+            "/planes",
+            get(|| async { ([(header::CONTENT_TYPE, "text/html")], ARTICLE) }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+    let (status, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"url": format!("http://{addr}/feed.xml")}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{feed}");
+    let (_, list) = t
+        .json(Method::GET, "/api/v1/entries?limit=10", &auth, Value::Null)
+        .await;
+    let first = list["entries"][0]["id"].as_i64().unwrap();
+    assert!(list["entries"][0]["saved_at"].is_null());
+
+    // Save an entry: it shows on the reading list and in sync.
+    let (_, sync0) = t
+        .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
+        .await;
+    let cursor = sync0["cursor"].as_i64().unwrap();
+    let (status, body) = t
+        .json(
+            Method::POST,
+            "/api/v1/entries/state",
+            &auth,
+            json!({"ids": [first], "saved": true}),
+        )
+        .await;
+    assert_eq!(
+        (status, body["changed"].as_i64()),
+        (StatusCode::OK, Some(1))
+    );
+    let (_, saved) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?saved=true&order=saved",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(saved["total"], 1);
+    assert!(saved["entries"][0]["saved_at"].is_string());
+    let (_, sync1) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/sync?since={cursor}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(sync1["entries"][0]["id"].as_i64(), Some(first));
+
+    // Retention never removes a saved entry.
+    t.store
+        .set_entries_state(1, &[first], Some(sluice_store::EntryStatus::Read), None)
+        .await
+        .unwrap();
+    let feed_id = feed["id"].as_i64().unwrap();
+    let policy = sluice_store::Retention {
+        keep_last: Some(1),
+        ..sluice_store::Retention::DEFAULT
+    };
+    t.store.prune_feed(feed_id, policy).await.unwrap();
+    let (_, kept) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/entries/{first}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(kept["status"], "read");
+
+    // Save a page from outside any feed; saving it again doesn't duplicate it.
+    let page_url = format!("http://{addr}/planes?utm_source=share");
+    let (status, page) = t
+        .json(
+            Method::POST,
+            "/api/v1/saved",
+            &auth,
+            json!({"url": page_url}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{page}");
+    assert_eq!(page["title"], "Hand planes, explained");
+    assert!(page["content"].as_str().unwrap().contains("jack plane"));
+    assert!(page["full_text"].as_bool().unwrap());
+    assert!(page["saved_at"].is_string());
+    let (_, again) = t
+        .json(
+            Method::POST,
+            "/api/v1/saved",
+            &auth,
+            json!({"url": page_url}),
+        )
+        .await;
+    assert_eq!(again["id"], page["id"]);
+    let (_, feeds) = t
+        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .await;
+    let kinds: Vec<&str> = feeds["feeds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds.iter().filter(|k| **k == "saved").count(), 1);
+    let (status, _) = t
+        .json(
+            Method::POST,
+            "/api/v1/saved",
+            &auth,
+            json!({"url": "not a url"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Unsave; Miniflux's save button saves too.
+    t.json(
+        Method::POST,
+        "/api/v1/entries/state",
+        &auth,
+        json!({"ids": [first], "saved": false}),
+    )
+    .await;
+    let (_, saved) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?saved=true",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(saved["total"], 1);
+    let (status, _) = t
+        .send(
+            Method::POST,
+            &format!("/v1/entries/{first}/save"),
+            &[("authorization", &basic("kyle", PASSWORD))],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let (_, saved) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?saved=true",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(saved["total"], 2);
+}

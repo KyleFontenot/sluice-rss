@@ -65,6 +65,7 @@ pub fn router() -> Router<AppState> {
         .route("/entries/{id}/bookmark", put(toggle_star))
         .route("/entries/{id}/star", put(toggle_star))
         .route("/entries/{id}/fetch-content", get(fetch_content))
+        .route("/entries/{id}/save", post(save_entry))
         .route("/icons/{id}", get(no_icon))
         .route("/discover", post(discover))
         .route("/export", get(export))
@@ -870,6 +871,18 @@ async fn toggle_star(
         .set_entries_state(user.id, &[id], None, Some(!entry.starred))
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Miniflux sends the entry to third-party services here; Sluice puts it on
+/// its own reading list instead.
+async fn save_entry(
+    State(state): State<AppState>,
+    MfUser(user): MfUser,
+    Path(id): Path<i64>,
+) -> MfResult<StatusCode> {
+    state.store.entry(user.id, id).await?;
+    state.engine.set_saved(user.id, &[id], true).await?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 /// Fetches the original article. Miniflux only stores it with

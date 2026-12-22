@@ -4,7 +4,7 @@ use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use sluice_sources::rules::RuleError;
-use sluice_sources::{FullTextError, SubscribeError};
+use sluice_sources::{FetchError, FullTextError, SaveError, SubscribeError};
 use sluice_store::StoreError;
 
 #[derive(Debug)]
@@ -67,6 +67,21 @@ impl From<FullTextError> for ApiError {
                 format!("could not fetch the page: {e}"),
             ),
             other => Self::new(StatusCode::UNPROCESSABLE_ENTITY, other.to_string()),
+        }
+    }
+}
+
+impl From<SaveError> for ApiError {
+    fn from(err: SaveError) -> Self {
+        match err {
+            SaveError::Store(e) => e.into(),
+            SaveError::Fetch(FetchError::InvalidUrl(u)) => {
+                Self::bad_request(format!("invalid URL: {u}"))
+            }
+            SaveError::Fetch(e) => Self::new(
+                StatusCode::BAD_GATEWAY,
+                format!("could not fetch the page: {e}"),
+            ),
         }
     }
 }

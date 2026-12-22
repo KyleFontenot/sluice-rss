@@ -8,7 +8,7 @@ macro_rules! columns {
     () => {
         "id, user_id, category_id, feed_url, site_url, title, etag, last_modified, \
      last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
-     full_text, scraper_selector"
+     full_text, scraper_selector, kind"
     };
 }
 
@@ -179,7 +179,7 @@ impl Store {
             "SELECT ",
             columns!(),
             " FROM feeds
-             WHERE disabled = 0 AND (next_check_at IS NULL OR next_check_at <= ?)
+             WHERE disabled = 0 AND kind = 'feed' AND (next_check_at IS NULL OR next_check_at <= ?)
              ORDER BY next_check_at IS NOT NULL, next_check_at LIMIT ?"
         ))
         .bind(time::now_string())
@@ -201,7 +201,7 @@ impl Store {
                     .await?
             }
             None => {
-                sqlx::query("UPDATE feeds SET next_check_at = ? WHERE user_id = ? AND disabled = 0")
+                sqlx::query("UPDATE feeds SET next_check_at = ? WHERE user_id = ? AND disabled = 0 AND kind = 'feed'")
                     .bind(now)
                     .bind(user_id)
                     .execute(&self.pool)

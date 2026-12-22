@@ -8,6 +8,7 @@ mod feeds;
 pub mod model;
 mod retention;
 mod rules;
+mod saved;
 #[cfg(test)]
 mod store_tests;
 mod tokens;
@@ -19,6 +20,7 @@ pub use feeds::{FeedUpdate, UnreadCounts};
 pub use model::*;
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
+pub use saved::{NewPage, SAVED_FEED_URL};
 
 use std::path::Path;
 use std::str::FromStr;

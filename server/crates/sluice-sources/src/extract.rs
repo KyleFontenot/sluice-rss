@@ -28,6 +28,54 @@ pub fn extract_article(html: &str, page_url: &Url, selector: Option<&str>) -> Op
     (word_count(&clean) > 0).then_some(clean)
 }
 
+/// A whole page read for saving: its article plus what it says about itself.
+#[derive(Debug, Clone, Default)]
+pub struct Page {
+    pub title: String,
+    pub byline: Option<String>,
+    pub published: Option<String>,
+    /// Sanitised article HTML, when one was found.
+    pub content: Option<String>,
+}
+
+/// Reads a page saved by URL. Never fails: a page with no recognisable
+/// article still gets a title (the `<title>`, else the URL).
+pub fn read_page(html: &str, page_url: &Url) -> Page {
+    let mut page = Page::default();
+    if let Ok(mut reader) = dom_smoothie::Readability::new(html, Some(page_url.as_str()), None)
+        && let Ok(article) = reader.parse()
+    {
+        let clean = parse::sanitize(&article.content, page_url);
+        if word_count(&clean) > 0 {
+            page.content = Some(clean);
+        }
+        page.title = article.title.trim().to_owned();
+        page.byline = article
+            .byline
+            .map(|b| b.trim().to_owned())
+            .filter(|b| !b.is_empty());
+        page.published = article
+            .published_time
+            .as_deref()
+            .and_then(sluice_core::time::parse)
+            .map(sluice_core::time::format);
+    }
+    if page.title.is_empty() {
+        let doc = scraper::Html::parse_document(html);
+        if let Ok(sel) = scraper::Selector::parse("title") {
+            page.title = doc
+                .select(&sel)
+                .next()
+                .map(|t| t.text().collect::<String>().trim().to_owned())
+                .unwrap_or_default();
+        }
+    }
+    if page.title.is_empty() {
+        page.title = page_url.to_string();
+    }
+    page
+}
+
 /// Words of visible text in an HTML fragment.
 pub fn word_count(html: &str) -> usize {
     parse::plain_text(html).split_whitespace().count()
@@ -63,6 +111,17 @@ mod tests {
         assert!(!html.contains("<script"));
         assert!(!html.contains("Shop"));
         assert!(html.contains("https://wood.example.com/img/joint.jpg"));
+    }
+
+    #[test]
+    fn read_page_gets_title_and_article() {
+        let url = Url::parse("https://wood.example.com/dovetails").unwrap();
+        let page = read_page(PAGE, &url);
+        assert!(page.title.contains("Dovetails") || page.title.contains("dovetails"));
+        assert!(page.content.unwrap().contains("marking gauge"));
+        let bare = read_page("<html><body></body></html>", &url);
+        assert_eq!(bare.title, "https://wood.example.com/dovetails");
+        assert!(bare.content.is_none());
     }
 
     #[test]

@@ -143,7 +143,7 @@ Policies set globally, per category or per feed; the most specific wins.
 
 - Keep for N days, keep the last N entries, or expire unread after N days
 - **Stale on arrival**: when subscribing to a feed, entries older than a cutoff are archived immediately instead of flooding the unread count
-- Starred entries are never removed; full-text bodies can be dropped earlier than metadata
+- Starred and saved entries are never removed; full-text bodies can be dropped earlier than metadata
 - Deletions leave tombstones for a while so clients sync them, followed by a periodic vacuum
 
 ### APIs
@@ -187,10 +187,11 @@ All three are thin layers over the same core, so they cannot drift apart.
   - Settings are ordinary grouped iOS settings lists, with sensible defaults so most people never open them.
   - Tailrace's own features (river, digests, filtered bin, mix profiles) get their own design and are added without cluttering the list: a small reason label on filtered entries, a digest marked by one glyph, the mix control behind a single toolbar button.
   - Before building, study lire directly on a device; this direction comes from its store listing and reviews, not from screenshots.
-- **Views**: Today (the river), Feeds, Digests, Starred, Filtered bin, Discover (the feed catalog), Search
+- **Views**: Today (the river), Feeds, Saved (read later), Digests, Starred, Filtered bin, Discover (the feed catalog), Search
 - **Reader**: server-extracted full text, readable offline, summary on demand, typography settings
 - **Controls**: mix sliders and profiles, rules editor, per-feed settings (triage level, retention, full text)
-- **System integration**: background refresh, share extension to subscribe from Safari; widgets later
+- **Save for later**: a reading list separate from stars, with options in settings: which swipe saves and which stars, whether reading a saved article takes it off the list, and whether saved articles are downloaded for offline reading. The server keeps saved entries out of retention and fetches their full text when saved
+- **System integration**: background refresh, share extension to subscribe from Safari or save any page for later; widgets later
 - **Free signing, accepted as is**: the app is installed from Xcode with a free Apple ID and re-installed every 7 days. No TestFlight or App Store work until the project is a real product. Whether the share extension and widgets work under free signing needs confirming when they are built.
 - **Onboarding**: server URL (for example `sluice.kylefontenot.com`) plus token, or scan a QR code shown by the server
 
@@ -208,6 +209,8 @@ All three are thin layers over the same core, so they cannot drift apart.
 | 7 | Polish | Web admin, widgets, share extension, public image and docs on GitHub |
 
 Catalog notes: 305 feeds in 29 topics, all verified 2026-12-21 (`server/catalog/check.py`; a weekly CI job repeats it). Reddit blocks feed requests from this server's address (429 or an empty 404 for every subreddit), so subreddit feeds were left out of the catalog; drag coverage leans on news sites, YouTube and Bluesky instead. YouTube's feed endpoint returns 503 now and then; Sluice retries and backs off, and the check treats it as flaky, not dead.
+
+Added after phase 3 (2026-12-22): **save for later**, a reading list separate from stars. Saved entries are kept by retention and get their full article fetched; any web page can be saved by URL (`POST /api/v1/saved`), and Miniflux's save button feeds the same list.
 
 Left out of phase 3, to pick up later: the rule actions *tag* and *notify* (tags need their own model; notifications are postponed), dropping full-text bodies earlier than metadata, and per-host rate limits with adaptive polling intervals.
 

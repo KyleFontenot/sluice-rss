@@ -13,6 +13,7 @@ pub mod parse;
 pub mod rules;
 
 pub use engine::{
-    Engine, FullTextError, ImportReport, MaintenanceReport, RefreshOutcome, SubscribeError,
+    Engine, FullTextError, ImportReport, MaintenanceReport, RefreshOutcome, SaveError,
+    SubscribeError,
 };
 pub use fetch::{FetchError, Fetcher};

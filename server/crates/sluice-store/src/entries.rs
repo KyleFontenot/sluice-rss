@@ -10,7 +10,7 @@ macro_rules! columns {
         "e.id, e.user_id, e.feed_id, e.guid, e.url, e.title, e.author, e.content, \
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
-     e.score, e.skip_ai, e.full_text_at, e.pruned_at"
+     e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at"
     };
 }
 
@@ -21,6 +21,8 @@ pub enum EntryOrder {
     Created,
     Changed,
     Id,
+    /// When saved for later (only meaningful with `saved: Some(true)`).
+    Saved,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -37,6 +39,8 @@ pub struct EntryFilter {
     /// Empty means unread and read (never removed).
     pub statuses: Vec<EntryStatus>,
     pub starred: Option<bool>,
+    /// Saved for later.
+    pub saved: Option<bool>,
     /// `Some(true)`: only the Filtered bin (any status unless `statuses` says
     /// otherwise). `Some(false)`: leave filtered entries out.
     pub filtered: Option<bool>,
@@ -113,6 +117,15 @@ fn push_filter(qb: &mut QueryBuilder<Sqlite>, user_id: i64, f: &EntryFilter) {
     if let Some(starred) = f.starred {
         qb.push(" AND e.starred = ").push_bind(starred);
     }
+    match f.saved {
+        Some(true) => {
+            qb.push(" AND e.saved_at IS NOT NULL");
+        }
+        Some(false) => {
+            qb.push(" AND e.saved_at IS NULL");
+        }
+        None => {}
+    }
     if let Some(feed_id) = f.feed_id {
         qb.push(" AND e.feed_id = ").push_bind(feed_id);
     }
@@ -171,6 +184,7 @@ impl Store {
             EntryOrder::Created => "e.created_at",
             EntryOrder::Changed => "e.changed_at",
             EntryOrder::Id => "e.id",
+            EntryOrder::Saved => "COALESCE(e.saved_at, e.created_at)",
         };
         let dir = match filter.direction {
             Direction::Asc => "ASC",
@@ -200,6 +214,7 @@ impl Store {
             EntryOrder::Created => "e.created_at",
             EntryOrder::Changed => "e.changed_at",
             EntryOrder::Id => "e.id",
+            EntryOrder::Saved => "COALESCE(e.saved_at, e.created_at)",
         };
         qb.push(format!(" ORDER BY {column} {dir}, e.id {dir}"));
         qb.push(" LIMIT ").push_bind(filter.limit.unwrap_or(-1));

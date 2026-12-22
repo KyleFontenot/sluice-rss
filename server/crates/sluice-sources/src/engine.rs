@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use sluice_core::time;
 use sluice_store::{
-    Entry, EntryStatus, Feed, NewEntry, Retention, Store, StoreError, UpsertOutcome,
+    Entry, EntryStatus, Feed, NewEntry, NewPage, Retention, Store, StoreError, UpsertOutcome,
 };
 use tokio::sync::{Notify, Semaphore, watch};
 use tokio::task::JoinSet;
@@ -28,6 +28,8 @@ const MAINTENANCE_EVERY: Duration = Duration::from_secs(6 * 3600);
 const FINGERPRINT_DAYS: i64 = 3;
 /// Most articles fetched for full text in one refresh of one feed.
 const FULL_TEXT_PER_REFRESH: usize = 10;
+/// Most entries fetched for full text after one save request.
+const SAVE_FULL_TEXT_MAX: usize = 50;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FullTextError {
@@ -37,6 +39,14 @@ pub enum FullTextError {
     NothingFound,
     #[error("the entry has no web address")]
     NoUrl,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    #[error(transparent)]
+    Fetch(#[from] FetchError),
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -426,6 +436,80 @@ impl Engine {
         Ok(self.store.entry(user_id, entry_id).await?)
     }
 
+    /// Saves `ids` for later, or takes them off the list. Newly saved entries
+    /// get their full article fetched in the background, so they stay
+    /// readable after the site changes or the feed moves on.
+    pub async fn set_saved(
+        self: &Arc<Self>,
+        user_id: i64,
+        ids: &[i64],
+        saved: bool,
+    ) -> Result<u64, StoreError> {
+        let changed = self.store.set_saved(user_id, ids, saved).await?;
+        if saved && changed > 0 {
+            let engine = Arc::clone(self);
+            let ids = ids.to_vec();
+            tokio::spawn(async move {
+                for id in ids.into_iter().take(SAVE_FULL_TEXT_MAX) {
+                    let wanted = match engine.store.entry(user_id, id).await {
+                        Ok(e) => e.saved_at.is_some() && e.full_text_at.is_none(),
+                        Err(_) => false,
+                    };
+                    if wanted && let Err(e) = engine.full_text(user_id, id).await {
+                        tracing::debug!(entry_id = id, error = %e, "full text for saved entry failed");
+                    }
+                }
+            });
+        }
+        Ok(changed)
+    }
+
+    /// Saves any web page for later. A page Sluice already has an entry for
+    /// (by canonical URL) saves that entry; otherwise the page is fetched,
+    /// its article extracted and stored in the "Saved pages" feed.
+    pub async fn save_url(self: &Arc<Self>, user_id: i64, input: &str) -> Result<Entry, SaveError> {
+        let url = Fetcher::parse_url(input)?;
+        let canonical = dedup::canonical_url(url.as_str());
+        if let Some(canonical) = &canonical
+            && let Some(id) = self
+                .store
+                .entry_by_canonical_url(user_id, canonical)
+                .await?
+            && self.store.entry(user_id, id).await?.pruned_at.is_none()
+        {
+            self.set_saved(user_id, &[id], true).await?;
+            return Ok(self.store.entry(user_id, id).await?);
+        }
+        let mut page = NewPage {
+            url: url.to_string(),
+            canonical_url: canonical,
+            title: url.to_string(),
+            author: None,
+            content: String::new(),
+            published_at: None,
+            extracted: false,
+        };
+        match self.fetcher.get(url.as_str(), None, None).await? {
+            Fetched::Body(response) if response.looks_like_html() => {
+                let html = String::from_utf8_lossy(&response.body);
+                let read = extract::read_page(&html, &response.url);
+                page.url = response.url.to_string();
+                page.title = read.title;
+                page.author = read.byline;
+                page.published_at = read.published;
+                if let Some(content) = read.content {
+                    page.content = content;
+                    page.extracted = true;
+                }
+            }
+            // A PDF, an image or a 304: keep the link with its address as title.
+            Fetched::Body(_) | Fetched::NotModified => {}
+        }
+        let entry = self.store.save_page(user_id, &page).await?;
+        tracing::info!(entry_id = entry.id, "page saved");
+        Ok(entry)
+    }
+
     /// Retention for every feed, then change-log compaction.
     pub async fn maintain(&self) -> Result<MaintenanceReport, StoreError> {
         let mut report = MaintenanceReport::default();
@@ -441,6 +525,9 @@ impl Engine {
 
     /// Checks one feed for new entries.
     pub async fn refresh(&self, feed: &Feed) -> RefreshOutcome {
+        if !feed.is_fetched() {
+            return RefreshOutcome::NotModified;
+        }
         let result = async {
             match self
                 .fetcher
@@ -638,6 +725,7 @@ impl Engine {
         let feeds = self.store.feeds(user_id).await?;
         let list: Vec<OpmlFeed> = feeds
             .iter()
+            .filter(|f| f.is_fetched())
             .map(|f| OpmlFeed {
                 feed_url: f.feed_url.clone(),
                 title: Some(f.display_title().to_owned()),

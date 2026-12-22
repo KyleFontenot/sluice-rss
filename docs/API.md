@@ -46,9 +46,10 @@ Times are RFC 3339 UTC.
 | `POST /feeds/{id}/refresh` | | checks now: `{result: updated|not_modified|failed, ...}` |
 | `POST /feeds/refresh` | | 202, queues every feed |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` |
-| `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `feed_id`, `category_id`, `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
+| `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `feed_id`, `category_id`, `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
 | `GET /entries/{id}` | | entry |
-| `POST /entries/state` | `{ids, status?, starred?}` | `{changed}`; for replaying offline changes, ≤5000 ids |
+| `POST /entries/state` | `{ids, status?, starred?, saved?}` | `{changed}`; for replaying offline changes, ≤5000 ids |
+| `POST /saved` | `{url}` | 201 entry: saves any web page for later (see below) |
 | `POST /entries/mark-read` | `{feed_id? or category_id?, before?}` | `{changed}`; `before` limits to entries first seen by then |
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
 | `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}` |
@@ -56,8 +57,28 @@ Times are RFC 3339 UTC.
 Entries also carry `filtered_reason` (why it's in the Filtered bin), `score`
 (raised by boost rules, lowered by demote rules), `full_text` (whether
 `content` is the extracted article) and `also_in` (other feeds that carried
-the same story). Feeds carry `full_text` and `scraper_selector`, settable
-with `PATCH /feeds/{id}`.
+the same story) and `saved_at`. Feeds carry `full_text` and
+`scraper_selector`, settable with `PATCH /feeds/{id}`, and `kind`: `feed`,
+or `saved` for the feed that holds pages saved by URL (never fetched; a
+client may show it as part of the reading list instead of as a feed).
+
+### Save for later
+
+A reading list kept apart from stars: starring says "this is good", saving
+says "read this later". `POST /entries/state {ids, saved: true}` saves
+entries and `saved: false` takes them off the list; reading a saved entry
+leaves it saved. `GET /entries?saved=true&order=saved` lists the reading list,
+most recently saved first.
+
+- Saved entries are never removed by retention, like starred ones.
+- Saving fetches the full article in the background (when the entry
+  doesn't have it yet), so the entry stays readable after the site changes.
+- `POST /saved {url}` saves any web page, from a share sheet or a pasted
+  link. If Sluice already has an entry for that address (tracking
+  parameters ignored), that entry is saved; otherwise the page is fetched,
+  its article extracted, and it is stored in the "Saved pages" feed. Saving
+  the same page twice returns the same entry. 400 for an invalid address,
+  502 when the page can't be fetched.
 
 ### Curation
 
@@ -92,8 +113,8 @@ content, any), `match_type` (contains, or regex; both ignore case),
 **Retention** fields: `keep_read_days`, `expire_unread_days`, `keep_last`
 (per feed), `stale_after_days` (when subscribing, entries published longer
 ago arrive read). `null` inherits (feed, then category, then your defaults,
-then built-in: 60, 180, never, 14); `0` means never. Starred entries are
-never removed. A removed entry keeps a stub (address and title) so it is
+then built-in: 60, 180, never, 14); `0` means never. Starred and saved
+entries are never removed. A removed entry keeps a stub (address and title) so it is
 never delivered again; its body is cleared.
 
 **Dedup** is automatic: the same story from a second feed (same address
@@ -127,6 +148,9 @@ local copy and sync again from 0.
 
 What differs from Miniflux and FreshRSS:
 
+- Miniflux's "save" button (`POST /v1/entries/{id}/save`) puts the entry
+  on Sluice's reading list instead of sending it to a third-party service.
+  Google Reader clients can't see the reading list.
 - Feed icons aren't stored yet: icon endpoints answer 404.
 - Miniflux's `crawler` and `scraper_rules` feed settings map to Sluice's
   full text and CSS selector. `fetch-content` always stores the article it

@@ -43,6 +43,7 @@ pub fn router() -> Router<AppState> {
         .route("/entries", get(list_entries))
         .route("/entries/state", post(set_state))
         .route("/entries/mark-read", post(mark_read))
+        .route("/saved", post(save_url))
         .route("/entries/{id}", get(get_entry))
         .route("/sync", get(sync))
         .route("/opml", get(export_opml).post(import_opml))
@@ -105,6 +106,8 @@ pub struct FeedJson {
     created_at: String,
     full_text: bool,
     scraper_selector: Option<String>,
+    /// `feed`, or `saved` for the feed holding pages saved by URL.
+    kind: String,
 }
 
 fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
@@ -123,6 +126,7 @@ fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
         created_at: f.created_at.clone(),
         full_text: f.full_text,
         scraper_selector: f.scraper_selector.clone(),
+        kind: f.kind.clone(),
     }
 }
 
@@ -150,6 +154,8 @@ pub(crate) struct EntryJson {
     full_text: bool,
     /// Other feeds that carried the same story.
     also_in: Vec<i64>,
+    /// When saved for later; null when not on the reading list.
+    saved_at: Option<String>,
 }
 
 /// Renders entries with the feeds their duplicates came from.
@@ -191,6 +197,7 @@ fn entry_json(e: &Entry) -> EntryJson {
         score: e.score,
         full_text: e.full_text_at.is_some(),
         also_in: Vec::new(),
+        saved_at: e.saved_at.clone(),
     }
 }
 
@@ -493,6 +500,8 @@ struct EntriesQuery {
     /// Comma-separated: unread, read, removed.
     status: Option<String>,
     starred: Option<bool>,
+    /// true: only the reading list; false: leave saved entries out.
+    saved: Option<bool>,
     /// true: only the Filtered bin; false: leave filtered entries out.
     filtered: Option<bool>,
     feed_id: Option<i64>,
@@ -500,7 +509,7 @@ struct EntriesQuery {
     q: Option<String>,
     before_id: Option<i64>,
     after_id: Option<i64>,
-    /// published (default), created, changed or id.
+    /// published (default), created, changed, id or saved.
     order: Option<String>,
     /// desc (default) or asc.
     direction: Option<String>,
@@ -532,6 +541,7 @@ async fn list_entries(
         Some("created") => EntryOrder::Created,
         Some("changed") => EntryOrder::Changed,
         Some("id") => EntryOrder::Id,
+        Some("saved") => EntryOrder::Saved,
         Some(other) => return Err(ApiError::bad_request(format!("unknown order {other:?}"))),
     };
     let direction = match q.direction.as_deref() {
@@ -546,6 +556,7 @@ async fn list_entries(
     let filter = EntryFilter {
         statuses,
         starred: q.starred,
+        saved: q.saved,
         filtered: q.filtered,
         feed_id: q.feed_id,
         category_id: q.category_id,
@@ -578,9 +589,11 @@ struct StateBody {
     ids: Vec<i64>,
     status: Option<EntryStatus>,
     starred: Option<bool>,
+    /// Save for later (true) or take off the reading list (false).
+    saved: Option<bool>,
 }
 
-/// Batch read/star changes; built for replaying an offline queue.
+/// Batch read, star and save changes; built for replaying an offline queue.
 async fn set_state(
     State(state): State<AppState>,
     user: NativeUser,
@@ -589,11 +602,30 @@ async fn set_state(
     if body.ids.len() > 5000 {
         return Err(ApiError::bad_request("at most 5000 ids per request"));
     }
-    let changed = state
+    let mut changed = state
         .store
         .set_entries_state(user.id(), &body.ids, body.status, body.starred)
         .await?;
+    if let Some(saved) = body.saved {
+        changed += state.engine.set_saved(user.id(), &body.ids, saved).await?;
+    }
     Ok(Json(serde_json::json!({ "changed": changed })))
+}
+
+#[derive(Deserialize)]
+struct SaveUrlBody {
+    url: String,
+}
+
+/// Saves any web page for later, from a share sheet or a pasted link.
+async fn save_url(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Json(body): Json<SaveUrlBody>,
+) -> ApiResult<(StatusCode, Json<EntryJson>)> {
+    let entry = state.engine.save_url(user.id(), body.url.trim()).await?;
+    let mut list = entries_json(&state, std::slice::from_ref(&entry)).await?;
+    Ok((StatusCode::CREATED, Json(list.remove(0))))
 }
 
 #[derive(Deserialize, Default)]

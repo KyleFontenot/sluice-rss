@@ -133,14 +133,14 @@ impl Store {
             .or(Retention::DEFAULT))
     }
 
-    /// Applies `policy` to one feed. Starred entries are never touched. Removed
+    /// Applies `policy` to one feed. Starred and saved entries are never touched. Removed
     /// entries keep a stub (guid, url, title) so they are never delivered again.
     pub async fn prune_feed(&self, feed_id: i64, policy: Retention) -> Result<PruneReport> {
         let mut report = PruneReport::default();
         let now = time::now_string();
         let remove = "UPDATE entries SET status = 'removed', content = '', feed_content = NULL,
                           pruned_at = ?, changed_at = ?
-                      WHERE feed_id = ? AND starred = 0 AND status = ? AND created_at < ?";
+                      WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status = ? AND created_at < ?";
         for (status, days) in [
             ("read", Retention::days(policy.keep_read_days)),
             ("unread", Retention::days(policy.expire_unread_days)),
@@ -162,7 +162,7 @@ impl Store {
                 "UPDATE entries SET status = 'removed', content = '', feed_content = NULL,
                         pruned_at = ?, changed_at = ?
                  WHERE id IN (SELECT id FROM entries
-                              WHERE feed_id = ? AND starred = 0 AND status != 'removed'
+                              WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status != 'removed'
                               ORDER BY COALESCE(published_at, created_at) DESC, id DESC
                               LIMIT -1 OFFSET ?)",
             )
@@ -178,7 +178,7 @@ impl Store {
         if let Some(days) = Retention::days(policy.keep_read_days) {
             report.cleared += sqlx::query(
                 "UPDATE entries SET content = '', feed_content = NULL, pruned_at = ?
-                 WHERE feed_id = ? AND starred = 0 AND status = 'removed' AND pruned_at IS NULL
+                 WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status = 'removed' AND pruned_at IS NULL
                    AND created_at < ?",
             )
             .bind(&now)
