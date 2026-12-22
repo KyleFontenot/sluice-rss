@@ -258,7 +258,14 @@ async fn test_rule(
     let hits = matching(&state, user.id(), rule, body.days.unwrap_or(30), 50).await?;
     let list: Vec<Value> = hits
         .iter()
-        .map(|(e, _)| json!({ "id": e.id, "channel_id": e.channel_id, "title": e.title, "published_at": e.published_at }))
+        .map(|(e, _)| {
+            json!({
+                "id": e.id, "channel_id": e.channel_id,
+                // Social posts have no title: the start of their text.
+                "title": sluice_sources::social::title_for_clients(&e.title, &e.content, &e.url),
+                "is_social": e.social, "published_at": e.published_at,
+            })
+        })
         .collect();
     Ok(Json(json!({ "count": list.len(), "entries": list })))
 }

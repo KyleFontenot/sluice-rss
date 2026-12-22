@@ -162,6 +162,9 @@ fn convert_entry(e: model::Entry, base: &Url) -> NewEntry {
         comments_url,
         enclosures,
         engagement: None,
+        author_avatar: None,
+        author_handle: None,
+        social: false,
         ingest: sluice_store::Ingest::default(),
     }
 }

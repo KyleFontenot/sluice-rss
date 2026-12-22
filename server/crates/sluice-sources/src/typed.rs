@@ -99,7 +99,24 @@ pub fn spec_identity(spec: &ChannelSpec) -> String {
 }
 
 /// A fetched post as a new entry. The HTML from `sluice-channels` is
-/// untrusted: it is sanitised exactly like feed content.
+/// untrusted: it is sanitised exactly like feed content. Posts of social
+/// kinds (Mastodon, Bluesky) keep an empty title: clients show the author
+/// and the text instead.
+pub fn to_entry_of(kind: ChannelKind, post: &FetchedPost) -> NewEntry {
+    let mut entry = to_entry(post);
+    if matches!(kind, ChannelKind::Mastodon | ChannelKind::Bluesky) {
+        entry.social = true;
+        entry.title = post
+            .title
+            .as_deref()
+            .map(parse::plain_text)
+            .unwrap_or_default();
+    }
+    entry
+}
+
+/// [`to_entry_of`] for a post of a kind with titles: a post without one gets
+/// its address.
 pub fn to_entry(post: &FetchedPost) -> NewEntry {
     let base = Url::parse(&post.url)
         .ok()
@@ -143,6 +160,12 @@ pub fn to_entry(post: &FetchedPost) -> NewEntry {
             })
             .collect(),
         engagement: post.engagement.filter(|e| e.is_finite()),
+        author_avatar: post
+            .author_avatar
+            .clone()
+            .filter(|a| a.starts_with("https://") || a.starts_with("http://")),
+        author_handle: post.author_handle.clone().filter(|h| !h.trim().is_empty()),
+        social: false,
         ingest: Ingest::default(),
     }
 }
@@ -203,5 +226,31 @@ mod tests {
         );
         assert_eq!(e.engagement, Some(150.0));
         assert_eq!(e.published_at.as_deref(), Some("2026-12-20T10:00:00.000Z"));
+        assert!(!e.social);
+    }
+
+    #[test]
+    fn social_posts_have_no_title() {
+        let post: FetchedPost = serde_json::from_value(serde_json::json!({
+            "guid": "at://x/1", "url": "https://bsky.app/profile/did:plc:x/post/1", "title": null,
+            "author": "Alice", "content_html": "<p>Hello there</p>",
+            "published": null, "engagement": null, "score": null,
+            "comments_url": null, "enclosures": [], "image": null,
+            "author_avatar": "https://cdn.bsky.app/img/avatar/plain/x", "author_handle": "@alice.bsky.social"
+        }))
+        .unwrap();
+        let e = to_entry_of(ChannelKind::Bluesky, &post);
+        assert_eq!(e.title, "");
+        assert!(e.social);
+        assert_eq!(e.author_handle.as_deref(), Some("@alice.bsky.social"));
+        assert_eq!(
+            e.author_avatar.as_deref(),
+            Some("https://cdn.bsky.app/img/avatar/plain/x")
+        );
+        // Other kinds fall back to the address.
+        assert_eq!(
+            to_entry_of(ChannelKind::Rss, &post).title,
+            "https://bsky.app/profile/did:plc:x/post/1"
+        );
     }
 }

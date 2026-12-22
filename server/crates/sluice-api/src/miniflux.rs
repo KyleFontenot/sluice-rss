@@ -305,7 +305,8 @@ impl Lookup {
             // Miniflux has no "removed" state visible to clients.
             "status": if e.status() == EntryStatus::Read { "read" } else { "unread" },
             "hash": sluice_core::auth::sha256_hex(&e.guid),
-            "title": e.title,
+            // Social posts have no title; Miniflux clients need one.
+            "title": sluice_sources::social::title_for_clients(&e.title, &e.content, &e.url),
             "url": e.url,
             "comments_url": e.comments_url.clone().unwrap_or_default(),
             "published_at": e.published_at,

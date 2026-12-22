@@ -11,13 +11,14 @@
 //!   auth, so hashtag channels may stop working without notice — `resolve`
 //!   checks it and says so.
 //!
-//! Posts have no titles; the title is the start of the text.
+//! Posts have no titles: clients show the author (name, handle, avatar) and
+//! the text.
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::feed::parse_time;
-use crate::http::{self, enc, escape_html, text_to_html, title_from_text};
+use crate::http::{self, enc, escape_html, text_to_html};
 use crate::{
     BlueskyConfig, BlueskyTarget, ChannelConfig, ChannelError, ChannelSpec, FetchOutcome,
     FetchState, FetchedPost,
@@ -80,7 +81,12 @@ fn convert(p: &Value) -> Option<FetchedPost> {
     let text = s("/record/text").unwrap_or("");
 
     let mut post = FetchedPost::new(uri, url.clone());
-    post.title = title_from_text(text, 100);
+    post.author_handle = s("/author/handle")
+        .filter(|h| !h.is_empty() && *h != "handle.invalid")
+        .map(|h| format!("@{h}"));
+    post.author_avatar = s("/author/avatar")
+        .filter(|a| a.starts_with("http"))
+        .map(str::to_owned);
     post.author = s("/author/displayName")
         .filter(|n| !n.trim().is_empty())
         .or(s("/author/handle"))

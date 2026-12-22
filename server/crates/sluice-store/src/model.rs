@@ -236,6 +236,13 @@ pub struct Entry {
     pub thin: Option<bool>,
     /// Automatic full-text fetches tried (for thin entries).
     pub full_text_attempts: i64,
+    /// Social posts: the author's avatar URL.
+    pub author_avatar: Option<String>,
+    /// Social posts: the author's handle (`@user@instance`, `@handle`).
+    pub author_handle: Option<String>,
+    /// A social post (Mastodon, Bluesky...): no title; shown by its author
+    /// and text.
+    pub social: bool,
 }
 
 impl Entry {
@@ -289,6 +296,11 @@ pub struct NewEntry {
     pub enclosures: Vec<Enclosure>,
     /// Raw engagement the source reports, for channel types that have one.
     pub engagement: Option<f64>,
+    /// Social posts: the author's avatar URL and handle.
+    pub author_avatar: Option<String>,
+    pub author_handle: Option<String>,
+    /// A social post; its title is empty.
+    pub social: bool,
     /// Decisions made by the ingest pipeline (dedup, rules) before storing.
     pub ingest: Ingest,
 }
@@ -415,6 +427,9 @@ mod tests {
             engagement: None,
             thin: None,
             full_text_attempts: 0,
+            author_avatar: None,
+            author_handle: None,
+            social: false,
         };
         assert_eq!(entry.reading_time(), 2);
     }

@@ -100,7 +100,15 @@ fn mastodon_statuses() {
             p.guid
                 .starts_with("https://mastodon.social/users/Gargron/statuses/")
         );
-        assert!(p.title.is_some());
+        // Statuses have no titles: the author is shown instead.
+        assert_eq!(p.title, None);
+        assert_eq!(p.author_handle.as_deref(), Some("@Gargron@mastodon.social"));
+        assert!(
+            p.author_avatar
+                .as_deref()
+                .unwrap()
+                .starts_with("https://files.mastodon.social/accounts/avatars/")
+        );
         assert!(p.published.is_some());
         assert!(p.engagement.is_some());
     }
@@ -111,6 +119,12 @@ fn mastodon_statuses() {
     let tag = parse::mastodon_statuses(&fixture("mastodon_tag.json"), None).unwrap();
     assert!(!tag.is_empty());
     assert!(tag.iter().all(|p| p.author.is_some()));
+    // Remote accounts keep their own instance in the handle.
+    assert!(
+        tag.iter()
+            .any(|p| p.author_handle.as_deref() == Some("@habr@zhub.link"))
+    );
+    assert!(tag.iter().all(|p| p.author_avatar.is_some()));
 }
 
 #[test]
@@ -122,13 +136,18 @@ fn bluesky_feeds() {
         assert!(p.guid.starts_with("at://did:plc:"));
         assert!(p.url.starts_with("https://bsky.app/profile/did:plc:"));
         assert!(p.url.contains("/post/"));
-        assert!(p.title.is_some());
+        assert_eq!(p.title, None);
+        assert_eq!(p.author_handle.as_deref(), Some("@pfrazee.com"));
+        assert!(
+            p.author_avatar
+                .as_deref()
+                .unwrap()
+                .starts_with("https://cdn.bsky.app/img/avatar/")
+        );
         assert!(p.engagement.unwrap() >= 65.0);
     }
-    let title = posts[0].title.as_deref().unwrap();
-    assert!(title.starts_with("Commenting things out until I find what's"));
-    // Long text is cut on a word boundary.
-    assert!(title.ends_with('…') && title.chars().count() <= 101);
+    let html = posts[0].content_html.as_deref().unwrap();
+    assert!(html.contains("Commenting things out until I find what"));
 
     let search = parse::bluesky_posts(&fixture("bluesky_search.json"), None).unwrap();
     assert_eq!(search.len(), 2);

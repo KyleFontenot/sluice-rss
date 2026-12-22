@@ -257,21 +257,6 @@ pub(crate) fn text_to_html(text: &str) -> String {
         .collect()
 }
 
-/// A short title from free text: the first line, cut at ~`max` chars on a
-/// word boundary.
-pub(crate) fn title_from_text(text: &str, max: usize) -> Option<String> {
-    let line = text.lines().map(str::trim).find(|l| !l.is_empty())?;
-    if line.chars().count() <= max {
-        return Some(line.to_owned());
-    }
-    let cut: String = line.chars().take(max).collect();
-    let cut = match cut.rfind(' ') {
-        Some(i) if i > max / 2 => &cut[..i],
-        _ => &cut,
-    };
-    Some(format!("{}…", cut.trim_end()))
-}
-
 /// Text content of an HTML fragment, whitespace collapsed.
 pub(crate) fn html_to_text(html: &str) -> String {
     let frag = scraper::Html::parse_fragment(html);
@@ -286,19 +271,6 @@ pub(crate) fn html_to_text(html: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn titles_from_text() {
-        assert_eq!(
-            title_from_text("\n  hello world \nmore", 80).unwrap(),
-            "hello world"
-        );
-        assert_eq!(
-            title_from_text("one two three four five six", 12).unwrap(),
-            "one two…"
-        );
-        assert_eq!(title_from_text("   ", 10), None);
-    }
 
     #[test]
     fn html_text() {

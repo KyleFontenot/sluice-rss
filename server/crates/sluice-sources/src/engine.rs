@@ -21,7 +21,7 @@ use crate::discover::{self, Candidate};
 use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
-use crate::{dedup, extract, icon, rules, thin, typed};
+use crate::{dedup, extract, icon, rules, social, thin, typed};
 
 /// Longest wait between checks of a failing channel.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -369,8 +369,9 @@ impl Engine {
             for id in feed_ids {
                 self.store.add_to_feed(user_id, *id, channel.id).await?;
             }
-            self.ingest(&channel, resolved.parsed.entries.clone(), true)
-                .await?;
+            let mut entries = resolved.parsed.entries.clone();
+            social::mark_feed_entries(&channel.feed_url, &resolved.parsed, &mut entries);
+            self.ingest(&channel, entries, true).await?;
             // A site address that led to this feed finds it in lookups too.
             self.store
                 .add_lookup_keys(
@@ -936,9 +937,9 @@ impl Engine {
                         .map_err(|e| CheckError::Source(e.to_string()))?;
                     hint = Some(parsed.icon_url.clone());
                     let first_fetch = channel.last_checked_at.is_none();
-                    let outcome = self
-                        .ingest(channel, parsed.entries.clone(), first_fetch)
-                        .await?;
+                    let mut entries = parsed.entries.clone();
+                    social::mark_feed_entries(&channel.feed_url, &parsed, &mut entries);
+                    let outcome = self.ingest(channel, entries, first_fetch).await?;
                     self.store
                         .record_fetch_ok(
                             channel.id,
@@ -1213,15 +1214,16 @@ impl Engine {
         posts: &[FetchedPost],
         first_fetch: bool,
     ) -> Result<UpsertOutcome, StoreError> {
-        let api = channel
+        let kind = channel
             .channel_type
             .parse::<ChannelKind>()
-            .is_ok_and(typed::is_api_kind);
+            .unwrap_or(ChannelKind::Rss);
+        let api = typed::is_api_kind(kind);
         let mut seen = HashSet::new();
         let entries: Vec<NewEntry> = posts
             .iter()
             .filter(|p| !p.guid.is_empty() && seen.insert(p.guid.clone()))
-            .map(typed::to_entry)
+            .map(|p| typed::to_entry_of(kind, p))
             .collect();
         let guids: Vec<&str> = entries.iter().map(|e| e.guid.as_str()).collect();
         let known = self.store.known_guids(channel.id, &guids).await?;
@@ -1231,6 +1233,21 @@ impl Engine {
             .filter_map(|e| Some((e.guid.as_str(), e.engagement?)))
             .collect();
         self.store.update_engagement(channel.id, &refreshed).await?;
+        if api {
+            // Posts stored before authors were kept get theirs; avatars move.
+            let authors: Vec<(&str, Option<&str>, Option<&str>)> = entries
+                .iter()
+                .filter(|e| e.social && known.contains(&e.guid))
+                .map(|e| {
+                    (
+                        e.guid.as_str(),
+                        e.author_avatar.as_deref(),
+                        e.author_handle.as_deref(),
+                    )
+                })
+                .collect();
+            self.store.update_authors(channel.id, &authors).await?;
+        }
         let to_store: Vec<NewEntry> = if api {
             entries
                 .iter()

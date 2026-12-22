@@ -11,7 +11,8 @@ macro_rules! columns {
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
-     e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts"
+     e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts, \
+     e.author_avatar, e.author_handle, e.social"
     };
 }
 
@@ -276,8 +277,8 @@ impl Store {
                 "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                       comments_url, enclosures, created_at, changed_at, canonical_url,
                                       content_hash, status, starred, score, filtered_reason, duplicate_of,
-                                      skip_ai, engagement, thin)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      skip_ai, engagement, thin, author_avatar, author_handle, social)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (channel_id, guid) DO NOTHING
                  RETURNING id",
             )
@@ -303,6 +304,9 @@ impl Store {
             .bind(i.skip_ai)
             .bind(e.engagement)
             .bind(i.thin)
+            .bind(&e.author_avatar)
+            .bind(&e.author_handle)
+            .bind(e.social)
             .fetch_optional(&mut *tx)
             .await?;
             if let Some((id,)) = inserted {
@@ -314,11 +318,16 @@ impl Store {
                 "UPDATE entries SET url = ?, title = ?, author = ?, comments_url = ?, enclosures = ?,
                         content = CASE WHEN full_text_at IS NULL THEN ? ELSE content END,
                         feed_content = CASE WHEN full_text_at IS NULL THEN feed_content ELSE ? END,
-                        thin = COALESCE(?, thin), changed_at = ?
+                        thin = COALESCE(?, thin), changed_at = ?,
+                        author_avatar = COALESCE(?, author_avatar),
+                        author_handle = COALESCE(?, author_handle), social = ?
                  WHERE channel_id = ? AND guid = ? AND pruned_at IS NULL
                    AND (url IS NOT ? OR title IS NOT ? OR author IS NOT ?
                         OR (CASE WHEN full_text_at IS NULL THEN content ELSE feed_content END) IS NOT ?
-                        OR comments_url IS NOT ? OR enclosures IS NOT ?)",
+                        OR comments_url IS NOT ? OR enclosures IS NOT ?
+                        OR social IS NOT ?
+                        OR (? IS NOT NULL AND author_avatar IS NOT ?)
+                        OR (? IS NOT NULL AND author_handle IS NOT ?))",
             )
             .bind(&e.url)
             .bind(&e.title)
@@ -329,6 +338,9 @@ impl Store {
             .bind(&e.content)
             .bind(i.thin)
             .bind(&now)
+            .bind(&e.author_avatar)
+            .bind(&e.author_handle)
+            .bind(e.social)
             .bind(channel_id)
             .bind(&e.guid)
             .bind(&e.url)
@@ -337,6 +349,11 @@ impl Store {
             .bind(&e.content)
             .bind(&e.comments_url)
             .bind(&enclosures)
+            .bind(e.social)
+            .bind(&e.author_avatar)
+            .bind(&e.author_avatar)
+            .bind(&e.author_handle)
+            .bind(&e.author_handle)
             .execute(&mut *tx)
             .await?;
             outcome.updated += updated.rows_affected();
@@ -361,6 +378,43 @@ impl Store {
             .bind(channel_id)
             .bind(guid)
             .bind(engagement)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        }
+        tx.commit().await?;
+        Ok(changed)
+    }
+
+    /// Refreshes who wrote posts the channel already has (by guid): API
+    /// kinds only refresh engagement otherwise, and avatars move. Unknown
+    /// values (`None`) leave what is stored. Returns the entries changed.
+    pub async fn update_authors(
+        &self,
+        channel_id: i64,
+        items: &[(&str, Option<&str>, Option<&str>)],
+    ) -> Result<u64> {
+        let mut changed = 0;
+        let mut tx = self.begin_write().await?;
+        for (guid, avatar, handle) in items {
+            if avatar.is_none() && handle.is_none() {
+                continue;
+            }
+            changed += sqlx::query(
+                "UPDATE entries SET author_avatar = COALESCE(?, author_avatar),
+                                    author_handle = COALESCE(?, author_handle)
+                 WHERE channel_id = ? AND guid = ?
+                   AND ((? IS NOT NULL AND author_avatar IS NOT ?)
+                        OR (? IS NOT NULL AND author_handle IS NOT ?))",
+            )
+            .bind(avatar)
+            .bind(handle)
+            .bind(channel_id)
+            .bind(guid)
+            .bind(avatar)
+            .bind(avatar)
+            .bind(handle)
+            .bind(handle)
             .execute(&mut *tx)
             .await?
             .rows_affected();

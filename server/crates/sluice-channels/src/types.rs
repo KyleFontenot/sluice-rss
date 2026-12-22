@@ -400,6 +400,13 @@ pub struct FetchedPost {
     pub comments_url: Option<String>,
     pub enclosures: Vec<Enclosure>,
     pub image: Option<String>,
+    /// Social posts (Mastodon, Bluesky): the author's avatar URL. For a
+    /// boost or repost, the original author's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_avatar: Option<String>,
+    /// Social posts: the author's handle, `@user@instance` or `@handle`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_handle: Option<String>,
 }
 
 impl FetchedPost {
@@ -416,6 +423,8 @@ impl FetchedPost {
             comments_url: None,
             enclosures: Vec::new(),
             image: None,
+            author_avatar: None,
+            author_handle: None,
         }
     }
 

@@ -17,7 +17,7 @@
 use serde::Deserialize;
 
 use crate::feed::{self, Flavor, parse_time};
-use crate::http::{self, enc, escape_html, html_to_text, title_from_text};
+use crate::http::{self, enc, escape_html};
 use crate::{
     ChannelConfig, ChannelError, ChannelSpec, FetchOutcome, FetchState, FetchedPost,
     MastodonConfig, MastodonTarget,
@@ -76,6 +76,32 @@ struct StatusAccount {
     acct: String,
     #[serde(default)]
     display_name: String,
+    #[serde(default)]
+    avatar: Option<String>,
+    #[serde(default)]
+    url: Option<String>,
+}
+
+impl StatusAccount {
+    /// `@user@instance`: `acct` is only `user` for the server's own accounts,
+    /// whose instance is in the profile (or status) URL.
+    fn handle(&self, status_url: &str) -> Option<String> {
+        let acct = self.acct.trim().trim_start_matches('@');
+        if acct.is_empty() {
+            return None;
+        }
+        if acct.contains('@') {
+            return Some(format!("@{acct}"));
+        }
+        let host = [self.url.as_deref(), Some(status_url)]
+            .into_iter()
+            .flatten()
+            .find_map(|u| url::Url::parse(u).ok()?.host_str().map(str::to_owned));
+        Some(match host {
+            Some(h) => format!("@{acct}@{h}"),
+            None => format!("@{acct}"),
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -131,12 +157,13 @@ fn convert(s: Status) -> FetchedPost {
         .clone()
         .unwrap_or_else(|| format!("mastodon:{}", s.id));
     let mut post = FetchedPost::new(guid, url.clone());
-    let text = html_to_text(&s.content);
-    post.title = if s.spoiler_text.trim().is_empty() {
-        title_from_text(&text, 100)
-    } else {
-        Some(s.spoiler_text.trim().to_owned())
-    };
+    // Statuses have no titles; clients show the author and the text.
+    post.author_handle = s.account.handle(&url);
+    post.author_avatar = s
+        .account
+        .avatar
+        .clone()
+        .filter(|a| a.starts_with("http") && !a.ends_with("/missing.png"));
     post.author = Some(if s.account.display_name.trim().is_empty() {
         s.account.acct.clone()
     } else {
@@ -144,7 +171,15 @@ fn convert(s: Status) -> FetchedPost {
     });
     post.published = parse_time(&s.created_at);
     post.comments_url = Some(url);
-    let mut html = s.content.clone();
+    let mut html = if s.spoiler_text.trim().is_empty() {
+        s.content.clone()
+    } else {
+        format!(
+            "<p><strong>CW: {}</strong></p>{}",
+            escape_html(s.spoiler_text.trim()),
+            s.content
+        )
+    };
     for m in &s.media_attachments {
         let Some(src) = m.url.as_deref() else {
             continue;

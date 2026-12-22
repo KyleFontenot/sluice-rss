@@ -436,7 +436,8 @@ async fn preview(
         .iter()
         .map(|e| {
             serde_json::json!({
-                "id": e.id, "channel_id": e.channel_id, "title": e.title,
+                "id": e.id, "channel_id": e.channel_id, "title": sluice_sources::social::title_for_clients(&e.title, &e.content, &e.url),
+                "is_social": e.social,
                 "published_at": e.published_at,
             })
         })

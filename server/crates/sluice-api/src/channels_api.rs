@@ -164,7 +164,11 @@ struct PreviewBody {
 
 #[derive(Serialize)]
 struct PreviewPostJson {
+    /// Social posts have none: the start of their text stands in.
     title: Option<String>,
+    author: Option<String>,
+    author_avatar: Option<String>,
+    author_handle: Option<String>,
     url: String,
     published: Option<String>,
     image: Option<String>,
@@ -258,7 +262,14 @@ async fn preview(
         .iter()
         .take(PREVIEW_POSTS)
         .map(|p| PreviewPostJson {
-            title: p.title.clone(),
+            title: p.title.clone().or_else(|| {
+                p.content_html.as_deref().and_then(|html| {
+                    sluice_sources::social::excerpt(html, sluice_sources::social::EXCERPT_CHARS)
+                })
+            }),
+            author: p.author.clone(),
+            author_avatar: p.author_avatar.clone(),
+            author_handle: p.author_handle.clone(),
             url: p.url.clone(),
             published: p.published.map(sluice_core::time::format),
             image: p.image.clone(),

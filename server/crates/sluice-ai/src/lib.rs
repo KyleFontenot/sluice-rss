@@ -362,7 +362,7 @@ impl Ai {
             .iter()
             .map(|(c, _)| triage::Item {
                 feed: c.channel_title.clone(),
-                title: c.title.clone(),
+                title: sluice_sources::social::title_for_clients(&c.title, &c.content, &c.url),
                 url: c.url.clone(),
                 content: c.content.clone(),
             })
@@ -467,7 +467,9 @@ impl Ai {
                 let items: Vec<digest::DigestItem> = found
                     .into_iter()
                     .map(|(e, feed)| digest::DigestItem {
-                        title: e.title,
+                        title: sluice_sources::social::title_for_clients(
+                            &e.title, &e.content, &e.url,
+                        ),
                         feed,
                         url: e.url,
                         content: e.content,

@@ -12,6 +12,7 @@ pub mod icon;
 pub mod opml;
 pub mod parse;
 pub mod rules;
+pub mod social;
 pub mod thin;
 pub mod typed;
 

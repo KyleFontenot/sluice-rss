@@ -645,7 +645,8 @@ impl ItemContext {
             "timestampUsec": stored_to_micros(&e.published_at).to_string(),
             "published": published,
             "updated": updated,
-            "title": e.title,
+            // Social posts have no title; Reader clients need one.
+            "title": sluice_sources::social::title_for_clients(&e.title, &e.content, &e.url),
             "author": e.author.clone().unwrap_or_default(),
             "canonical": [{ "href": e.url }],
             "alternate": [{ "href": e.url, "type": "text/html" }],

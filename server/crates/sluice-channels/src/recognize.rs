@@ -586,7 +586,7 @@ pub(crate) fn platform_feed(url: &Url, host: &str, segs: &[&str]) -> Option<(Str
     ))
 }
 
-const KNOWN_MASTODON: &[&str] = &[
+pub(crate) const KNOWN_MASTODON: &[&str] = &[
     "mastodon.social",
     "mastodon.online",
     "mas.to",

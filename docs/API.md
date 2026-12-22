@@ -68,7 +68,8 @@ Channel:
   "disabled": false, "last_checked_at": "...", "next_check_at": "...",
   "last_error": null, "error_count": 0, "unread_count": 4,
   "created_at": "...", "feed_ids": [1, 5],
-  "channel_type": "rss", "config": null
+  "channel_type": "rss", "config": null,
+  "brand": "rss", "is_social": false
 }
 ```
 
@@ -84,6 +85,17 @@ the type and config, e.g.
 `https://news.ycombinator.com/#hackernews:list=front&min_score=100`), which
 Miniflux and Google Reader clients show as the feed address. Don't parse
 it; use `channel_type` and `config`.
+
+`brand` names the service the channel belongs to, for a brand mark next to
+its name: `mastodon`, `bluesky`, `twitter` (a Nitter-style feed),
+`reddit`, `youtube`, `hackernews`, `github`, `substack`, `lobsters` or
+`medium`; `rss` for any other feed and `web` for watched pages and the
+pseudo-channels (show the channel's icon for those). It comes from
+`channel_type`, else the feed's or site's host (`*.substack.com`,
+`lobste.rs`, `medium.com`, `news.ycombinator.com`/`hnrss.org`,
+`github.com`, `youtube.com`, `reddit.com`, `bsky.app`, well-known Mastodon
+servers). `is_social` is true when the channel's posts are social posts
+(see [Social posts](#social-posts)).
 
 Feed:
 
@@ -163,6 +175,54 @@ entry's `comments_url` if it had none, and the native API leaves that
 boilerplate (a lone "Comments" link, hnrss's "Article URL / Comments URL /
 Points" lines) out of `content` until the article replaces it. The Miniflux
 and Google Reader APIs send the content as stored.
+
+#### Social posts
+
+Mastodon statuses, Bluesky posts and tweets have no title, so Sluice
+doesn't make one up: their entries have `"title": ""` and
+`"is_social": true`, and carry who wrote them:
+
+```json
+{
+  "title": "", "is_social": true, "author": "Eugen Rochko",
+  "author_handle": "@Gargron@mastodon.social",
+  "author_avatar": "https://files.mastodon.social/accounts/avatars/.../original/x.png",
+  "content": "<p>Somehow it's been a year since I stepped down...</p>"
+}
+```
+
+Show the author (avatar, name, handle) and the text instead of a title.
+Entries are social posts when their channel is a `mastodon` or `bluesky`
+channel, or a plain feed recognised as one account's posts: a Mastodon
+account's `https://instance/@user.rss` (also GoToSocial's
+`/@user/feed.rss` and `/users/user.rss`, and `/tags/tag.rss` on well-known
+servers), a Bluesky profile's `https://bsky.app/profile/{handle}/rss`, or
+a Nitter-style `https://nitter.../{user}/rss`. For those feeds the handle
+comes from the address, the avatar from the feed's image (Mastodon's; a
+Bluesky profile feed has none, so show the channel icon) and the name from
+the feed's title when items don't name an author.
+
+- `author_handle`: `@user@instance` (Mastodon, remote accounts keep their
+  own instance), `@handle.bsky.social` / `@example.com` (Bluesky),
+  `@user` (Nitter); `null` for hashtag feeds and Bluesky feeds addressed
+  by DID.
+- `author_avatar`: an absolute `https` URL on the service's own media
+  server (Sluice doesn't proxy images); load it with
+  `referrerpolicy="no-referrer"`. Boosts and reposts aren't stored (API
+  channels skip them), so the author is always the post's own. Avatars of
+  posts already stored are refreshed when a poll returns the post again.
+- A Mastodon content warning, which used to be the title, is the first
+  line of `content` (`<p><strong>CW: ...</strong></p>`).
+- Miniflux and Google Reader clients, AI prompts and digests, the Feed
+  preview's and `POST /rules/test`'s `entries` need a title: they get the start of the post's text instead (about 80
+  characters, cut on a word, ending in `…`), or the post's address when it
+  has no text. The same goes for any other entry without a title.
+
+Entries stored before Sluice kept authors (migration 0012) get
+`is_social` and an empty title from their channel; their avatar and handle
+fill in on the channel's next poll that returns them. The upgrade sends
+every channel (for `brand` and `is_social`) and every social post to sync
+clients again, and later avatar or handle changes are sync changes too.
 
 ### Channel types
 
@@ -270,14 +330,16 @@ subscribing to the returned `spec` right after doesn't fetch again.
 {
   "spec": {...}, "kind": "hackernews", "title": "Hacker News front page (100+ points)",
   "site_url": "https://news.ycombinator.com/", "icon_url": "...",
-  "posts": [{"title": "...", "url": "...", "published": "...", "image": null, "engagement": 312}],
+  "posts": [{"title": "...", "url": "...", "published": "...", "image": null, "engagement": 312,
+             "author": "pg", "author_avatar": null, "author_handle": null}],
   "posts_per_week": 140.5, "last_post_at": "...",
   "warnings": ["Only the last 15 videos are available"],
   "subscribed_channel_id": null
 }
 ```
 
-`posts` are the first 5 the channel returns. `posts_per_week` comes from
+`posts` are the first 5 the channel returns; a social post's `title` is the
+start of its text, and its author's avatar and handle are given. `posts_per_week` comes from
 the dates of the posts returned (`null` with fewer than two dated posts).
 `warnings` are sentences to show as they are, e.g. "No posts in 6 months",
 "No posts right now", the YouTube limit, that a page without a feed will
@@ -391,7 +453,7 @@ Answer:
 
 ```json
 {
-  "entries": [{"id": 9001, "channel_id": 12, "title": "...", "published_at": "..."}],
+  "entries": [{"id": 9001, "channel_id": 12, "title": "...", "is_social": false, "published_at": "..."}],
   "per_channel": [
     {"channel_id": 12, "weight": 1.0, "share": 0.25, "share_first_50": 0.3,
      "posts_per_day_raw": 24.1, "posts_per_day_composed": 2.0,
@@ -484,7 +546,7 @@ most recently saved first.
 | `POST /entries/{id}/fetch-content` | | fetches the full article now and stores it; 422 if the page has less than the feed, 502 if the page can't be fetched |
 | `GET /rules` / `POST /rules` | see below | `{rules}` / 201 rule |
 | `PATCH /rules/{id}`, `DELETE /rules/{id}` | any rule fields | rule / 204 |
-| `POST /rules/test` | rule fields, `days?` | `{count, entries}`: recent entries it would match, without saving |
+| `POST /rules/test` | rule fields, `days?` | `{count, entries}`: recent entries it would match (`{id, channel_id, title, is_social, published_at}`; a social post's title is the start of its text), without saving |
 | `POST /rules/{id}/run` | `{days?}` (default 30) | `{matched}`: applies a saved rule to stored entries |
 | `GET /retention`, `PUT /retention` | retention fields | `{policy, effective}` for your defaults |
 | `GET`/`PUT /channels/{id}/retention` | retention fields | `{policy, effective}` for one channel |

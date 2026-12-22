@@ -134,6 +134,12 @@ pub struct ChannelJson {
     channel_type: String,
     /// The type's settings (e.g. `{"target": {...}, "sort": "top", "min_score": 500}`); null for rss.
     config: Option<serde_json::Value>,
+    /// The service the channel belongs to, for a brand mark: mastodon,
+    /// bluesky, twitter, reddit, youtube, hackernews, github, substack,
+    /// lobsters, medium; rss for any other feed, web for watched pages.
+    brand: &'static str,
+    /// Its posts are social posts (no titles; see `is_social` on entries).
+    is_social: bool,
 }
 
 /// What rendering channels needs besides the channels themselves.
@@ -174,6 +180,12 @@ impl ChannelContext {
                 .config
                 .as_deref()
                 .and_then(|json| serde_json::from_str(json).ok()),
+            brand: if c.is_fetched() {
+                sluice_channels::brand(&c.channel_type, &c.feed_url, c.site_url.as_deref())
+            } else {
+                "web"
+            },
+            is_social: c.is_fetched() && sluice_channels::is_social(&c.channel_type, &c.feed_url),
         }
     }
 }
@@ -243,6 +255,14 @@ pub(crate) struct EntryJson {
     summary: Option<String>,
     /// Raw engagement from the source (points, upvotes, likes); null for feeds.
     engagement: Option<f64>,
+    /// A social post (Mastodon, Bluesky, a Nitter-style feed): `title` is
+    /// empty; show the author and the text.
+    is_social: bool,
+    /// Social posts: the author's avatar URL (on the service's own server;
+    /// load it with `referrerpolicy="no-referrer"`).
+    author_avatar: Option<String>,
+    /// Social posts: the author's handle, `@user@instance` or `@handle`.
+    author_handle: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -305,6 +325,9 @@ fn entry_json(e: &Entry) -> EntryJson {
         }),
         summary: e.summary.clone(),
         engagement: e.engagement,
+        is_social: e.social,
+        author_avatar: e.author_avatar.clone(),
+        author_handle: e.author_handle.clone(),
     }
 }
 

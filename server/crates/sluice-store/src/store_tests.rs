@@ -18,6 +18,7 @@ fn entry(guid: &str, title: &str, content: &str, published: &str) -> NewEntry {
         enclosures: vec![],
         engagement: None,
         ingest: Ingest::default(),
+        ..NewEntry::default()
     }
 }
 

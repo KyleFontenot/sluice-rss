@@ -26,6 +26,7 @@
 //! channel's best posts. See [`score`] for what each kind maps.
 
 mod bluesky;
+pub mod brand;
 mod error;
 mod feed;
 mod github;
@@ -41,6 +42,7 @@ mod types;
 pub mod website;
 mod youtube;
 
+pub use brand::{brand, is_social, social_feed};
 pub use error::ChannelError;
 pub use http::{USER_AGENT, default_client};
 pub use identity::{auto_title, canonical, fetch_url, is_auto_title, lookup_keys};
