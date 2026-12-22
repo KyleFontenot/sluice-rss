@@ -93,21 +93,46 @@
 //!   renormalised over the channels that actually have posts nearby.
 //!
 //! The filter works in time, around each post `x` of channel `c` being
-//! decided (`t = x.published`, `W = quantity_window`, default 3 days):
+//! decided (`t = x.published`):
 //!
-//! 1. For every channel `j`, its *nearby mass* `n_j` is the number of its
-//!    posts within `±W/2` of `t`, each weighted by a triangular kernel
-//!    `1 - |Δt| / (W/2)` (so channels fade in and out smoothly instead of
-//!    flipping at the window edge). `n_c ≥ 1` because `x` itself counts 1.
-//! 2. Its *density per unit weight* is `d_j = max(n_j, 1/n_j) / p_j`
-//!    (`∞` if `n_j = 0`). The `1/n_j` branch is **soft presence**: a channel
-//!    with less than one post's worth of mass nearby is only partially
-//!    present, and one with nothing nearby not at all — so a dormant channel
-//!    never makes the busy ones get trimmed to zero.
+//! 1. For every channel `j`, a *neighbourhood half-width* `h_j`: twice the
+//!    distance from `t` to `j`'s `quantity_neighbors`-th nearest post (3 by
+//!    default; `x` itself counts for `c`), clamped to
+//!    `[quantity_window / 2, quantity_window_max / 2]` (±1.5 to ±14 days).
+//!    Busy channels are measured over ±1.5 days, quiet ones over as long as
+//!    it takes to see a few of their posts: a channel posting twice a week is
+//!    as present as one posting hourly.
+//! 2. Its *nearby mass* `n_j` is the number of its posts within `±h_j` of
+//!    `t`, each weighted by a triangular kernel `1 - |Δt| / h_j` (so channels
+//!    fade in and out smoothly), divided by the share of the kernel that
+//!    lies within the source's *coverage* (see below): `m_j = n_j / cover_j`.
+//!    Its *density per unit weight* is `d_j = max(m_j, 1/m_j) / (h_j × p_j)`
+//!    (`∞` if `n_j = 0`). The `1/m_j` branch is **soft presence**: a channel
+//!    with less than one post's worth of mass even at the widest
+//!    neighbourhood is only partially present, and one with nothing within
+//!    ±14 days not at all — so a dormant channel never makes the busy ones
+//!    get trimmed to zero.
 //! 3. The scarcest channel sets the pace: `c` keeps a fraction
 //!    `f_c = min(1, min_j d_j / d_c)`. Every channel thus ends up at
-//!    `p_j × (pace)` posts, i.e. at its proportion among the present
-//!    channels. A Feed with a single active channel gets `f = 1`.
+//!    `p_j × (pace)` posts per unit of time, i.e. at its proportion among the
+//!    present channels. A Feed with a single active channel gets `f = 1`.
+//!    The volume of a trimmed Feed is therefore set by its quietest present
+//!    channel (relative to its weight): a twice-weekly blog at the same
+//!    weight as Hacker News limits HN to about two posts a week. Lowering the
+//!    quiet channel's weight raises everyone else's allowance.
+//!
+//! **Coverage.** A source only has a channel's posts since some instant —
+//! when the channel was added, or the oldest post it still has (an API
+//! channel may come with two days of history, a blog with weeks).
+//! [`ChannelInput::covered_since`] gives that instant; the end of coverage
+//! is the newest post of any channel. The kernel's share outside
+//! `[covered_since, end]` is not counted (`cover_j ∈ (0, 1]` is the share
+//! inside), so a channel isn't diluted near the edges, and at an instant
+//! *before* its coverage starts a channel is measured at its coverage start
+//! instead: it is assumed to have posted then as it does at first. Without
+//! this, a channel added yesterday would be absent from the older part of
+//! the stream and leave a blog with weeks of back catalogue alone, hence
+//! untrimmed, there. The channel being decided is always measured at `t`.
 //!
 //! Which posts fill the kept fraction is decided by score. Each channel has a
 //! *keep credit* `k` (carried between pages). With `m = clamp(⌈score_slots /
@@ -120,6 +145,9 @@
 //! raises it), while the rank condition makes the kept ones the
 //! highest-scoring of their neighbourhood. When `f_c = 1` everything is kept
 //! and `k` resets to 0. Kept posts are still emitted newest first.
+//!
+//! [`Page::expected_kept`] adds up `f_c` over the decided posts: the
+//! expected number kept, which previews use as a smooth measure.
 //!
 //! The filter's decisions depend only on the channel's own sequence and on
 //! the data around each post, never on the ordering stage, so all three
@@ -141,6 +169,12 @@
 //! Channels in the Feed but missing from the state (added mid-scroll) start
 //! at the state's frontier, so their recent posts don't appear deep in the
 //! scroll-back. Channels in the state but not in the Feed are ignored.
+//!
+//! A state only continues the composition it came from: decisions also
+//! depend on the data (new posts, a moved `covered_since`) and on this
+//! crate's version. A state from another version still decodes and never
+//! makes [`compose`] fail, but the continuation may repeat or miss posts;
+//! callers should version their cursors and restart on a mismatch.
 //!
 //! ## Fetching
 //!
@@ -216,6 +250,24 @@ pub struct ChannelInput {
     pub id: i64,
     /// Relative weight.
     pub weight: f64,
+    /// Since when (unix seconds) the source has this channel's posts: e.g.
+    /// the earlier of when it was added and its oldest stored post. Before
+    /// that instant the channel is assumed to have posted at the rate it
+    /// shows at the start of its coverage, instead of not at all (see
+    /// *Coverage* in the crate docs). `None`: covered forever.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covered_since: Option<i64>,
+}
+
+impl ChannelInput {
+    /// A channel covered forever (`covered_since = None`).
+    pub fn new(id: i64, weight: f64) -> Self {
+        Self {
+            id,
+            weight,
+            covered_since: None,
+        }
+    }
 }
 
 /// How kept posts are interleaved.
@@ -256,8 +308,14 @@ pub struct Tuning {
     pub horizon_sample: usize,
     /// Use this horizon (seconds) instead of the adaptive one.
     pub horizon_fixed: Option<i64>,
-    /// Full width of the quantity filter's neighbourhood, seconds.
+    /// Smallest full width of the quantity filter's neighbourhood, seconds.
     pub quantity_window: i64,
+    /// Largest full width of the quantity filter's neighbourhood, seconds:
+    /// a channel with fewer than `quantity_neighbors` posts within half of
+    /// this of an instant is only partially present there.
+    pub quantity_window_max: i64,
+    /// How many of a channel's nearest posts its neighbourhood must reach.
+    pub quantity_neighbors: usize,
     /// About how many kept slots a channel's competing posts are ranked for.
     pub score_slots: f64,
     /// Cap on the number of a channel's posts competing in one ranking.
@@ -286,16 +344,23 @@ impl Default for Tuning {
             horizon_max: 48 * HOUR,
             horizon_sample: 32,
             horizon_fixed: None,
-            // ±1.5 days. This decides which channels count as "present" and
-            // so sets the volume of a trimmed Feed. In the simulator (weights
-            // H3 R2 Y1 G1 B1) a week composed to 100+ items with a 1-day
-            // window (YouTube and the blog flicker in and out, so HN swings
-            // between full and trimmed), ~50 with 3 days and 25 with 7 days
-            // (the twice-weekly blog is then present everywhere and paces
-            // everything to its rate). 3 days matches the time a composed
-            // stretch of ~20–25 items spans at that volume, which is what
-            // "nearby" should mean for the reader.
+            // Busy channels are measured over ±1.5 days, which matches the
+            // time a composed stretch of ~20–25 items spans, i.e. what
+            // "nearby" means for the reader.
             quantity_window: 3 * 24 * HOUR,
+            // A quiet channel's neighbourhood widens until it holds its 3
+            // nearest posts, up to ±14 days, so a weekly channel is fully
+            // present and paces the Feed at its rate. With a fixed ±1.5-day
+            // window (the earlier design), 3/day, 6/day, 0.3/day and
+            // 0.15/day channels at equal weights composed to 43% / 45% / 7%
+            // / 4%: anything quieter than one post per ±1.5 days counted as
+            // barely present and never set the pace (now ≈25% each, see the
+            // `quiet_channels_set_the_pace` test). The price is volume: in
+            // the simulator's week (weights H3 R2 Y1 G1 B1) the twice-weekly
+            // blog now paces everything and the week composes to ~10 items
+            // instead of ~50. Beyond ±14 days a channel counts as dormant.
+            quantity_window_max: 28 * 24 * HOUR,
+            quantity_neighbors: 3,
             score_slots: 4.0,
             score_window_max: 64,
         }
@@ -324,6 +389,13 @@ pub struct Page {
     pub state: State,
     /// No posts remain after this page.
     pub done: bool,
+    /// Per channel id, the sum over the posts decided while composing this
+    /// page (kept or skipped) of the fraction the quantity filter aimed to
+    /// keep around each (1 per post when nothing is trimmed). It is the
+    /// expected number of kept posts: a smooth measure of a channel's
+    /// contribution where the actual count is a small integer (previews).
+    /// Channels with nothing decided are left out.
+    pub expected_kept: Vec<(i64, f64)>,
 }
 
 /// Opaque continuation state; serialise it into an API cursor.
@@ -423,6 +495,28 @@ struct Chan {
     id: i64,
     /// Normalised proportion (1/n when proportions are off).
     p: f64,
+    covered_since: Option<i64>,
+}
+
+/// A channel's posting density around an instant (posts per second).
+#[derive(Clone, Copy)]
+struct Density {
+    /// The estimate itself (0 if the channel has nothing nearby).
+    rate: f64,
+    /// With soft presence applied: what the channel counts as when the
+    /// scarcest channel is looked for (`∞` if absent).
+    pace: f64,
+}
+
+/// Smallest share of the kernel a coverage interval is credited with, so
+/// that a channel covered for an instant doesn't divide by zero.
+const MIN_COVER: f64 = 0.05;
+
+/// Area of one half of the unit triangular kernel within `u` (a fraction
+/// of the half-width, clamped to `[0, 1]`) of its centre: `0.5` for all of it.
+fn half_kernel_area(u: f64) -> f64 {
+    let u = u.clamp(0.0, 1.0);
+    u - u * u / 2.0
 }
 
 struct Run<'a, S: PostSource> {
@@ -437,6 +531,11 @@ struct Run<'a, S: PostSource> {
     skipped: Vec<Item>,
     /// Frontier of the incoming state.
     frontier: Option<Key>,
+    /// Newest post of all channels (computed on first use): where the
+    /// source's coverage ends.
+    end: Option<Option<i64>>,
+    /// Per channel, Σ keep fraction over the posts decided in this call.
+    expected: Vec<f64>,
 }
 
 fn normalize_channels(channels: &[ChannelInput], use_proportions: bool) -> Vec<Chan> {
@@ -454,7 +553,11 @@ fn normalize_channels(channels: &[ChannelInput], use_proportions: bool) -> Vec<C
         } else {
             1.0
         };
-        out.push(Chan { id: c.id, p: w });
+        out.push(Chan {
+            id: c.id,
+            p: w,
+            covered_since: c.covered_since,
+        });
     }
     out.sort_by_key(|c| c.id);
     let total: f64 = out.iter().map(|c| c.p).sum();
@@ -495,8 +598,10 @@ impl<'a, S: PostSource> Run<'a, S> {
             .last
             .and_then(|id| chans.iter().position(|c| c.id == id));
         let ids = chans.iter().map(|c| c.id).collect();
+        let n = chans.len();
         let mut tuning = *tuning;
         tuning.quantity_window = tuning.quantity_window.max(2);
+        tuning.quantity_window_max = tuning.quantity_window_max.max(tuning.quantity_window);
         tuning.horizon_min = tuning.horizon_min.max(0);
         tuning.horizon_max = tuning.horizon_max.max(tuning.horizon_min);
         tuning.horizon_sample = tuning.horizon_sample.max(2);
@@ -518,6 +623,8 @@ impl<'a, S: PostSource> Run<'a, S> {
             filtering: settings.use_proportions && !settings.allow_quantity_overflow,
             skipped: Vec::new(),
             frontier: state.frontier,
+            end: None,
+            expected: vec![0.0; n],
         }
     }
 
@@ -559,9 +666,17 @@ impl<'a, S: PostSource> Run<'a, S> {
             .max()
             .or_else(|| items.last().map(|i: &Item| (i.published, i.post_id)))
             .or(self.frontier);
+        let expected_kept = self
+            .chans
+            .iter()
+            .zip(&self.expected)
+            .filter(|(_, e)| **e > 0.0)
+            .map(|(c, e)| (c.id, *e))
+            .collect();
         Page {
             items,
             skipped: std::mem::take(&mut self.skipped),
+            expected_kept,
             state: State {
                 channels: self.cs.clone(),
                 last: self.last.map(|ci| self.chans[ci].id),
@@ -576,7 +691,16 @@ impl<'a, S: PostSource> Run<'a, S> {
     fn resolve(&mut self, ci: usize) -> Option<Post> {
         loop {
             let next = self.cache.next(ci, self.cs[ci].cursor)?;
-            if self.cs[ci].head_kept || !self.filtering || self.decide(ci, &next) {
+            if self.cs[ci].head_kept {
+                return Some(next);
+            }
+            let keep = if self.filtering {
+                self.decide(ci, &next)
+            } else {
+                self.expected[ci] += 1.0;
+                true
+            };
+            if keep {
                 self.cs[ci].head_kept = true;
                 return Some(next);
             }
@@ -589,30 +713,78 @@ impl<'a, S: PostSource> Run<'a, S> {
         }
     }
 
-    fn masses(&mut self, t: i64) -> Vec<f64> {
-        let half = self.tuning.quantity_window / 2;
+    /// Where the source's coverage ends: the newest post of any channel.
+    fn end(&mut self) -> Option<i64> {
+        if let Some(end) = self.end {
+            return end;
+        }
+        let end = (0..self.chans.len())
+            .filter_map(|ci| self.cache.newest(ci))
+            .max();
+        self.end = Some(end);
+        end
+    }
+
+    /// Channel `j`'s posting density around instant `t` (see *Quantity* in
+    /// the crate docs). `own`: `t` is one of `j`'s posts.
+    fn density(&mut self, j: usize, t: i64, own: bool) -> Density {
+        let w_min = (self.tuning.quantity_window / 2).max(1);
+        let w_max = (self.tuning.quantity_window_max / 2).max(w_min);
+        let k = self.tuning.quantity_neighbors.max(1);
+        let end = self.end();
+        // Before its coverage starts a channel is measured at the start.
+        let (t, lo) = match self.chans[j].covered_since {
+            Some(cs) if own => (t, Some(cs.min(t))),
+            Some(cs) => (t.max(cs), Some(cs)),
+            None => (t, None),
+        };
+        let hi = end.map(|e| e.max(t));
+        // Neighbourhood half-width: twice the distance to the k-th nearest
+        // post, within [w_min, w_max]. Dense channels are settled by a
+        // short probe; only sparse ones read up to w_max away.
+        let half = match self.cache.kth_distance(j, t, k, w_min / 2, w_min) {
+            Some(_) => w_min,
+            None => match self.cache.kth_distance(j, t, k, w_max / 2, w_max) {
+                Some(d) => d.saturating_mul(2).clamp(w_min, w_max),
+                None => w_max,
+            },
+        };
+        let top_reach = if half == w_min { w_min } else { w_max };
+        let n = self.cache.mass(j, t, half, top_reach);
+        if n <= EPS {
+            return Density {
+                rate: 0.0,
+                pace: f64::INFINITY,
+            };
+        }
+        let h = half as f64;
+        let side = |len: Option<i64>| len.map_or(0.5, |l| half_kernel_area(l as f64 / h));
+        let cover =
+            (side(lo.map(|lo| t.saturating_sub(lo))) + side(hi.map(|hi| hi - t))).max(MIN_COVER);
+        let m = n / cover;
+        Density {
+            rate: m / h,
+            pace: m.max(1.0 / m) / h,
+        }
+    }
+
+    fn densities(&mut self, t: i64, own: Option<usize>) -> Vec<Density> {
         (0..self.chans.len())
-            .map(|j| self.cache.mass(j, t, half))
+            .map(|j| self.density(j, t, own == Some(j)))
             .collect()
     }
 
-    /// Keep fraction `f_j` of every channel given nearby masses.
-    fn fractions(&self, masses: &[f64]) -> Vec<f64> {
-        let d: Vec<f64> = masses
+    /// Keep fraction `f_j` of every channel given their densities.
+    fn fractions(&self, densities: &[Density]) -> Vec<f64> {
+        let d: Vec<f64> = densities
             .iter()
             .zip(&self.chans)
-            .map(|(&n, c)| {
-                if n > EPS {
-                    n.max(1.0 / n) / c.p
-                } else {
-                    f64::INFINITY
-                }
-            })
+            .map(|(x, c)| x.pace / c.p)
             .collect();
         let pace = d.iter().copied().fold(f64::INFINITY, f64::min);
         d.iter()
             .map(|&dj| {
-                if dj.is_finite() {
+                if dj.is_finite() && dj > 0.0 {
                     (pace / dj).min(1.0)
                 } else {
                     1.0
@@ -623,8 +795,9 @@ impl<'a, S: PostSource> Run<'a, S> {
 
     /// Quantity filter: keep or skip channel `ci`'s next post `x`.
     fn decide(&mut self, ci: usize, x: &Post) -> bool {
-        let masses = self.masses(x.published);
-        let f = self.fractions(&masses)[ci];
+        let densities = self.densities(x.published, Some(ci));
+        let f = self.fractions(&densities)[ci];
+        self.expected[ci] += f;
         if f >= 1.0 - EPS {
             self.cs[ci].keep = 0;
             return true;
@@ -740,11 +913,16 @@ impl<'a, S: PostSource> Run<'a, S> {
         gaps.sort_unstable();
         let median = gaps[(gaps.len() - 1) / 2] as f64;
         let kept = if self.filtering {
-            let masses = self.masses(frontier);
-            let f = self.fractions(&masses);
-            let total: f64 = masses.iter().sum();
-            if total > EPS {
-                masses.iter().zip(&f).map(|(n, f)| n * f).sum::<f64>() / total
+            let densities = self.densities(frontier, None);
+            let f = self.fractions(&densities);
+            let total: f64 = densities.iter().map(|d| d.rate).sum();
+            if total > 0.0 {
+                densities
+                    .iter()
+                    .zip(&f)
+                    .map(|(d, f)| d.rate * f)
+                    .sum::<f64>()
+                    / total
             } else {
                 1.0
             }

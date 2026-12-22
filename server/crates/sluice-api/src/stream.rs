@@ -43,12 +43,21 @@ use crate::native::{NativeUser, entries_json};
 
 /// How much the engagement term weighs against rule boosts (see the module docs).
 pub const ENGAGEMENT_WEIGHT: f64 = 3.0;
-/// Cursor format version (the first byte).
-const CURSOR_VERSION: u8 = 1;
+/// Cursor format version (the first byte). Bumped whenever the composer's
+/// decisions change, so that older cursors restart (409 reset) instead of
+/// continuing a different composition. 2: coverage and adaptive presence.
+const CURSOR_VERSION: u8 = 2;
 const DEFAULT_LIMIT: usize = 50;
 const MAX_LIMIT: usize = 200;
 /// Entries listed by a Feed preview.
 const PREVIEW_ENTRIES: usize = 30;
+/// The period a Feed preview composes.
+const PREVIEW_DAYS: i64 = 7;
+/// Shortest coverage a preview divides by, in days: a channel added a few
+/// minutes ago with one post shouldn't show hundreds of posts a day.
+const PREVIEW_MIN_COVERED_DAYS: f64 = 0.25;
+/// Composed items `share_first_50` looks at.
+const PREVIEW_FIRST: usize = 50;
 const DAY: i64 = 86_400;
 
 pub fn router() -> Router<AppState> {
@@ -92,7 +101,7 @@ struct Composition {
 impl Composition {
     async fn load(state: &AppState, user_id: i64, feed: &Feed) -> ApiResult<Self> {
         let memberships = state.store.feed_memberships(user_id, feed.id).await?;
-        let channels: HashMap<i64, Option<String>> = state
+        let triage: HashMap<i64, Option<String>> = state
             .store
             .channels_in_feed(user_id, feed.id)
             .await?
@@ -100,6 +109,15 @@ impl Composition {
             .map(|c| (c.id, c.ai_triage))
             .collect();
         let ai = state.store.ai_settings(user_id).await?;
+        let mut inputs = Vec::with_capacity(memberships.len());
+        for m in &memberships {
+            inputs.push(ChannelInput {
+                id: m.channel_id,
+                weight: m.weight,
+                covered_since: state.store.channel_covered_since(m.channel_id).await?,
+            });
+        }
+        let channels = inputs;
         let filters = memberships
             .iter()
             .map(|m: &Membership| {
@@ -107,7 +125,7 @@ impl Composition {
                 let mode = m
                     .ai_triage
                     .clone()
-                    .or_else(|| channels.get(&m.channel_id).cloned().flatten())
+                    .or_else(|| triage.get(&m.channel_id).cloned().flatten())
                     .unwrap_or_else(|| ai.triage_mode.clone());
                 let filter = StreamFilter {
                     hide_confidence: (mode == "hide").then_some(ai.hide_confidence),
@@ -121,19 +139,15 @@ impl Composition {
                 order: parse_order(&feed.order),
                 allow_quantity_overflow: feed.allow_quantity_overflow,
             },
-            channels: memberships
-                .iter()
-                .map(|m| ChannelInput {
-                    id: m.channel_id,
-                    weight: m.weight,
-                })
-                .collect(),
+            channels,
             filters,
         })
     }
 
     /// FNV-1a over the settings, the channels with their weights and the
     /// hiding each applies: a cursor is only valid while this stays the same.
+    /// (`covered_since` is left out: it moves when retention prunes a
+    /// channel's oldest entries, which shouldn't reset everyone's scroll.)
     fn fingerprint(&self) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         let mut eat = |bytes: &[u8]| {
@@ -171,16 +185,25 @@ fn encode_cursor(fingerprint: u64, state: &ComposeState) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
-fn decode_cursor(cursor: &str) -> Option<(u64, ComposeState)> {
+enum Cursor {
+    Valid(u64, ComposeState),
+    /// Made by an earlier version of the composer: start over.
+    Stale,
+}
+
+fn decode_cursor(cursor: &str) -> Option<Cursor> {
     let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .decode(cursor.trim())
         .ok()?;
-    if bytes.len() < 9 || bytes[0] != CURSOR_VERSION {
+    if bytes.len() < 9 {
         return None;
+    }
+    if bytes[0] != CURSOR_VERSION {
+        return (bytes[0] < CURSOR_VERSION && bytes[0] > 0).then_some(Cursor::Stale);
     }
     let fingerprint = u64::from_be_bytes(bytes[1..9].try_into().ok()?);
     let state = serde_json::from_slice(&bytes[9..]).ok()?;
-    Some((fingerprint, state))
+    Some(Cursor::Valid(fingerprint, state))
 }
 
 /// Reads posts from SQLite for the composer, which runs on a blocking
@@ -249,16 +272,18 @@ async fn stream(
     let resume = match q.cursor.as_deref().filter(|c| !c.is_empty()) {
         None => None,
         Some(cursor) => {
-            let (fp, saved) =
-                decode_cursor(cursor).ok_or_else(|| ApiError::bad_request("invalid cursor"))?;
-            if fp != fingerprint {
-                return Ok((
+            let reset = |error: &str| {
+                (
                     StatusCode::CONFLICT,
-                    Json(serde_json::json!({ "error": "feed changed", "reset": true })),
+                    Json(serde_json::json!({ "error": error, "reset": true })),
                 )
-                    .into_response());
+                    .into_response()
+            };
+            match decode_cursor(cursor).ok_or_else(|| ApiError::bad_request("invalid cursor"))? {
+                Cursor::Stale => return Ok(reset("cursor from an older version")),
+                Cursor::Valid(fp, _) if fp != fingerprint => return Ok(reset("feed changed")),
+                Cursor::Valid(_, saved) => Some(saved),
             }
-            Some(saved)
         }
     };
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
@@ -308,6 +333,15 @@ struct PreviewBody {
 }
 
 /// Composes the last 7 days with hypothetical settings, for the sliders.
+///
+/// Channels added recently have less than 7 days of posts (an API channel
+/// may come with two days of history). Each channel's rates are therefore
+/// taken over the part of the window Sluice covered it (`covered_days`, at
+/// least six hours), and its `share` is its composed rate's share of the
+/// total, i.e. what the Feed settles to rather than what happens to be in
+/// the window. The composed rate counts the composer's expected kept posts
+/// (`Page::expected_kept`), which moves smoothly with the sliders where the
+/// actual count would jump between small integers.
 async fn preview(
     State(state): State<AppState>,
     user: NativeUser,
@@ -348,26 +382,29 @@ async fn preview(
     }
 
     let now = chrono::Utc::now().timestamp();
-    let week_ago = now - 7 * DAY;
-    let since = sluice_core::time::format(
-        chrono::DateTime::from_timestamp(now - 14 * DAY, 0).unwrap_or_default(),
-    );
-    // Each channel's posts of the last 14 days, read once for the request.
+    let start = now - PREVIEW_DAYS * DAY;
+    let since =
+        sluice_core::time::format(chrono::DateTime::from_timestamp(start, 0).unwrap_or_default());
+    // Each channel's posts of the window, read once for the request. The
+    // composer only sees the window, so coverage starts at its start at the
+    // earliest.
     let mut raw = HashMap::new();
+    let mut covered_days = HashMap::new();
     let mut recent = Vec::new();
-    for c in &composition.channels {
+    for c in &mut composition.channels {
         let filter = composition.filters.get(&c.id).copied().unwrap_or_default();
         let posts = state
             .store
             .channel_posts_since(c.id, &since, filter)
             .await?;
         raw.insert(c.id, posts.len());
-        recent.extend(
-            posts
-                .iter()
-                .filter(|p| p.published >= week_ago)
-                .map(|p| (c.id, to_post(p))),
+        let from = c.covered_since.unwrap_or(start).max(start);
+        c.covered_since = Some(from);
+        covered_days.insert(
+            c.id,
+            ((now - from) as f64 / DAY as f64).clamp(PREVIEW_MIN_COVERED_DAYS, PREVIEW_DAYS as f64),
         );
+        recent.extend(posts.iter().map(|p| (c.id, to_post(p))));
     }
     let channels = composition.channels.clone();
     let settings = composition.settings;
@@ -378,11 +415,16 @@ async fn preview(
     .await
     .map_err(ApiError::internal)?;
 
-    let total = page.items.len();
     let mut composed: HashMap<i64, usize> = HashMap::new();
     for item in &page.items {
         *composed.entry(item.channel_id).or_default() += 1;
     }
+    let first = &page.items[..page.items.len().min(PREVIEW_FIRST)];
+    let mut in_first: HashMap<i64, usize> = HashMap::new();
+    for item in first {
+        *in_first.entry(item.channel_id).or_default() += 1;
+    }
+    let expected: HashMap<i64, f64> = page.expected_kept.iter().copied().collect();
     let ids: Vec<i64> = page
         .items
         .iter()
@@ -400,25 +442,42 @@ async fn preview(
         })
         .collect();
     let round = |x: f64| (x * 100.0).round() / 100.0;
+    let days = |c: i64| covered_days.get(&c).copied().unwrap_or(PREVIEW_DAYS as f64);
+    let rate = |c: i64| expected.get(&c).copied().unwrap_or(0.0) / days(c);
+    let total_rate: f64 = composition.channels.iter().map(|c| rate(c.id)).sum();
     let per_channel: Vec<serde_json::Value> = composition
         .channels
         .iter()
         .map(|c| {
-            let n = composed.get(&c.id).copied().unwrap_or(0);
+            let share = if total_rate > 0.0 { rate(c.id) / total_rate } else { 0.0 };
+            let first_share = if first.is_empty() {
+                0.0
+            } else {
+                in_first.get(&c.id).copied().unwrap_or(0) as f64 / first.len() as f64
+            };
             serde_json::json!({
                 "channel_id": c.id,
                 "weight": c.weight,
-                "share": if total == 0 { 0.0 } else { round(n as f64 / total as f64) },
-                "posts_per_day_raw": round(raw.get(&c.id).copied().unwrap_or(0) as f64 / 14.0),
-                "posts_per_day_composed": round(n as f64 / 7.0),
+                "share": round(share),
+                "share_first_50": round(first_share),
+                "posts_per_day_raw": round(raw.get(&c.id).copied().unwrap_or(0) as f64 / days(c.id)),
+                "posts_per_day_composed": round(rate(c.id)),
+                "posts_composed": composed.get(&c.id).copied().unwrap_or(0),
+                "covered_days": round(days(c.id)),
             })
         })
         .collect();
+    let window_days = composition
+        .channels
+        .iter()
+        .map(|c| days(c.id))
+        .fold(PREVIEW_DAYS as f64, f64::min);
     Ok(Json(serde_json::json!({
         "entries": entries,
         "per_channel": per_channel,
-        "total_per_day": round(total as f64 / 7.0),
+        "total_per_day": round(total_rate),
         "skipped": page.skipped.len(),
+        "window_days": round(window_days),
     })))
 }
 
@@ -430,8 +489,17 @@ mod tests {
     fn cursor_round_trip_and_rejects_garbage() {
         let state = ComposeState::default();
         let c = encode_cursor(42, &state);
-        let (fp, back) = decode_cursor(&c).unwrap();
+        let Some(Cursor::Valid(fp, back)) = decode_cursor(&c) else {
+            panic!("not decoded");
+        };
         assert_eq!((fp, back), (42, state));
+        // a cursor of an earlier version is stale, a later one garbage
+        let mut old = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(&c)
+            .unwrap();
+        old[0] = CURSOR_VERSION - 1;
+        let old = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(old);
+        assert!(matches!(decode_cursor(&old), Some(Cursor::Stale)));
         assert!(decode_cursor("not a cursor").is_none());
         assert!(decode_cursor("").is_none());
     }

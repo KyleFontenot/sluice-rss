@@ -42,26 +42,39 @@ fn score() -> impl Strategy<Value = f64> {
     ]
 }
 
-/// One channel: weight, then `(offset into its span, score)` per post.
-fn channel(max_posts: usize) -> impl Strategy<Value = (f64, Vec<(i64, f64)>)> {
-    (weight(), 60i64..30 * DAY, 0i64..5 * DAY).prop_flat_map(move |(w, span, start)| {
-        (
-            Just(w),
-            prop::collection::vec(
-                ((0..span).prop_map(move |x| start + x), score()),
-                0..max_posts,
-            ),
-        )
-    })
+/// Coverage start as an offset back from `BASE` (anywhere, including after
+/// some of the channel's posts), or none.
+fn covered() -> impl Strategy<Value = Option<i64>> {
+    prop_oneof![2 => Just(None), 1 => (0i64..40 * DAY).prop_map(Some)]
 }
 
-fn build(chans: Vec<(f64, Vec<(i64, f64)>)>) -> Case {
+/// One channel: weight, coverage, then `(offset into its span, score)` per post.
+type Chan = ((f64, Option<i64>), Vec<(i64, f64)>);
+
+fn channel(max_posts: usize) -> impl Strategy<Value = Chan> {
+    (weight(), covered(), 60i64..30 * DAY, 0i64..5 * DAY).prop_flat_map(
+        move |(w, cov, span, start)| {
+            (
+                Just((w, cov)),
+                prop::collection::vec(
+                    ((0..span).prop_map(move |x| start + x), score()),
+                    0..max_posts,
+                ),
+            )
+        },
+    )
+}
+
+fn build(chans: Vec<Chan>) -> Case {
     let mut id = 0;
     let mut posts = Vec::new();
     let mut inputs = Vec::new();
-    for (ci, (w, ps)) in chans.into_iter().enumerate() {
+    for (ci, ((w, cov), ps)) in chans.into_iter().enumerate() {
         let cid = ci as i64 + 1;
-        inputs.push(ChannelInput { id: cid, weight: w });
+        inputs.push(ChannelInput {
+            covered_since: cov.map(|c| BASE - c),
+            ..ChannelInput::new(cid, w)
+        });
         for (off, score) in ps {
             id += 1;
             posts.push((
@@ -162,6 +175,22 @@ fn check_basic(case: &Case, s: &Settings, t: &Tuning) -> Result<(), TestCaseErro
     prop_assert_eq!(&seen, &expected);
     if !s.use_proportions || s.allow_quantity_overflow {
         prop_assert!(skipped.is_empty());
+    }
+    // expected_kept: one per post when nothing is trimmed, else between 0
+    // and the channel's post count
+    for &(c, e) in &whole.expected_kept {
+        let n = items
+            .iter()
+            .chain(skipped)
+            .filter(|i| i.channel_id == c)
+            .count() as f64;
+        prop_assert!(
+            e.is_finite() && e > 0.0 && e <= n + 1e-6,
+            "channel {c}: {e} of {n}"
+        );
+        if !s.use_proportions || s.allow_quantity_overflow {
+            prop_assert!((e - n).abs() < 1e-6);
+        }
     }
     if !s.use_proportions {
         let mut all: Vec<Item> = case
@@ -268,7 +297,7 @@ fn steady_case() -> impl Strategy<Value = Case> {
     (2usize..=4, 2i64..20).prop_flat_map(|(n, days)| {
         prop::collection::vec(
             (
-                weight(),
+                weight().prop_map(|w| (w, None)),
                 (5usize..150).prop_flat_map(move |count| {
                     prop::collection::vec((0..days * DAY, score()), count)
                 }),

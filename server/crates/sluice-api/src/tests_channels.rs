@@ -584,6 +584,20 @@ async fn feed_stream_pages_concatenate_and_cursors_expire_on_changes() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+    // A cursor from an earlier composer version restarts too.
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let mut old = b64.decode(&cursor).unwrap();
+    old[0] = 1;
+    let (status, body) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/feeds/{feed_id}/stream?cursor={}", b64.encode(old)),
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["reset"], true);
 
     // An empty Feed.
     let (_, empty) = c
@@ -662,6 +676,94 @@ async fn feed_preview_shares_follow_weights() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+/// Regression: a channel added a day ago (so with a day of posts) next to a
+/// blog with a week of back catalogue. The blog used to be alone, hence
+/// untrimmed, over the six older days and took most of the preview.
+#[tokio::test]
+async fn feed_preview_measures_new_channels_over_their_coverage() {
+    let c = Ctx::new().await;
+    let (_, feed) = c
+        .call(
+            Method::POST,
+            "/api/v1/feeds",
+            json!({"title": "New", "allow_quantity_overflow": false}),
+        )
+        .await;
+    let feed_id = feed["id"].as_i64().unwrap();
+    let busy = c.hn_channel(1).await;
+    let blog =
+        c.t.store
+            .create_channel(1, "https://blog.example/feed.xml", Some("Blog"), None)
+            .await
+            .unwrap();
+    let now = chrono::Utc::now();
+    let at = |minutes: i64| sluice_core::time::format(now - chrono::Duration::minutes(minutes));
+    let entries = |prefix: &str, every: i64, span: i64| -> Vec<NewEntry> {
+        (1..span / every)
+            .map(|i| NewEntry {
+                guid: format!("{prefix}{i}"),
+                url: format!("https://{prefix}.example/{i}"),
+                title: format!("{prefix} {i}"),
+                content: "x".into(),
+                published_at: Some(at(i * every)),
+                engagement: Some(((i * 37) % 500) as f64),
+                ..NewEntry::default()
+            })
+            .collect()
+    };
+    // 40 a day for the last day; 3 a day for the last week
+    c.t.store
+        .upsert_entries(1, busy.id, &entries("hn", 36, 24 * 60))
+        .await
+        .unwrap();
+    c.t.store
+        .upsert_entries(1, blog.id, &entries("blog", 8 * 60, 7 * 24 * 60))
+        .await
+        .unwrap();
+    for id in [busy.id, blog.id] {
+        c.t.store.add_to_feed(1, feed_id, id).await.unwrap();
+    }
+    let (status, body) = c
+        .call(
+            Method::POST,
+            &format!("/api/v1/feeds/{feed_id}/preview"),
+            json!({"allow_quantity_overflow": false}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let get = |id: i64| {
+        body["per_channel"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["channel_id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let (b, l) = (get(busy.id), get(blog.id));
+    let f = |v: &Value, k: &str| v[k].as_f64().unwrap();
+    assert!((0.35..=0.65).contains(&f(&b, "share")), "{body}");
+    assert!((0.9..=1.1).contains(&f(&b, "covered_days")), "{body}");
+    assert!((6.5..=7.0).contains(&f(&l, "covered_days")), "{body}");
+    assert!((0.9..=1.1).contains(&f(&body, "window_days")), "{body}");
+    // rates over each channel's coverage, with the same window: composed
+    // never exceeds raw
+    assert!(
+        (35.0..=45.0).contains(&f(&b, "posts_per_day_raw")),
+        "{body}"
+    );
+    assert!((2.5..=3.5).contains(&f(&l, "posts_per_day_raw")), "{body}");
+    for v in [&b, &l] {
+        assert!(f(v, "posts_per_day_composed") <= f(v, "posts_per_day_raw") + 1e-9);
+        assert!(f(v, "posts_per_day_composed") > 1.5, "{body}");
+    }
+
+    // The stream itself: the blog's older posts are trimmed to the pace too.
+    let (ids, skipped) = read_stream(&c, feed_id, 50).await;
+    assert!(skipped > 20, "{skipped}");
+    assert!(ids.len() < 25, "{}", ids.len());
 }
 
 /// Timing of the stream and the Feed preview on ~5 000 entries

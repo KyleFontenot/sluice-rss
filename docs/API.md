@@ -290,6 +290,29 @@ Feed's timeline, composed from its settings and memberships:
   highest-scoring posts. `skipped` counts the posts trimmed while
   composing this page (they are still in the channel and in
   `GET /entries`).
+- **Overflow off: the quietest channel sets the pace.** Around every post,
+  each channel's posting rate is measured (busy channels over ±1.5 days,
+  quiet ones over as long as it takes to see their 3 nearest posts, up to
+  ±14 days), and every channel is trimmed to `weight × pace`, where the
+  pace is the lowest `rate / weight` of the channels present. With equal
+  weights, a channel posting twice a week next to Hacker News limits HN to
+  about two posts a week: the Feed's volume is set by its quietest channel
+  relative to its weight. Lower that channel's weight to give the others
+  more. A channel with nothing within ±14 days is dormant and constrains
+  nobody (it only partially counts with less than one post's worth nearby).
+- **Coverage**: Sluice only has a channel's posts since it was added, or
+  since its oldest stored post if that is earlier (an API channel such as
+  Hacker News comes with about two days of history, a blog with weeks).
+  For older stretches the channel is assumed to have posted as it does at
+  the start of its coverage, so a newly added channel paces the others'
+  back catalogue right away instead of leaving them untrimmed there.
+- **Overflow on: weights only interleave.** Nothing is trimmed, so over
+  time each channel contributes all its posts and its share of the stream
+  is its share of the posts, whatever the weights. Weights decide the
+  rotation (`diverse` and `strictly_diverse`): which channel takes the next
+  slot while several have posts to show, so they shape the top of the
+  stream (see `share_first_50` in the [Feed preview](#feed-preview)), not
+  the totals. With `chronological` they have no effect at all.
 - Within the Feed, AI triage `hide` (the membership's `ai_triage`, else
   the channel's, else your setting) leaves out entries the AI judged an ad
   or low value at or above your `hide_confidence`.
@@ -304,8 +327,10 @@ Feed's timeline, composed from its settings and memberships:
   in later pages. A cursor stays valid as long as the Feed's settings,
   channels, weights and hiding stay the same; after any of those change
   the answer is **409 `{"error": "feed changed", "reset": true}`** and the
-  client should start again without a cursor. 400 for a cursor that isn't
-  one.
+  client should start again without a cursor. A cursor made by an earlier
+  Sluice version whose composition differs gets **409 `{"error": "cursor
+  from an older version", "reset": true}`**: handle every 409 with `reset:
+  true` the same way. 400 for a cursor that isn't one.
 - A Feed with no channels: `{"entries": [], "skipped": 0, "cursor": null,
   "done": true}`.
 
@@ -328,18 +353,44 @@ Answer:
 {
   "entries": [{"id": 9001, "channel_id": 12, "title": "...", "published_at": "..."}],
   "per_channel": [
-    {"channel_id": 12, "weight": 1.0, "share": 0.25, "posts_per_day_raw": 24.1, "posts_per_day_composed": 2.0}
+    {"channel_id": 12, "weight": 1.0, "share": 0.25, "share_first_50": 0.3,
+     "posts_per_day_raw": 24.1, "posts_per_day_composed": 2.0,
+     "posts_composed": 14, "covered_days": 7.0}
   ],
   "total_per_day": 8.0,
-  "skipped": 155
+  "skipped": 155,
+  "window_days": 1.9
 }
 ```
 
-`entries` are the first 30 composed (newest first). Per channel, `share`
-is its fraction of the composed items, `posts_per_day_raw` its own rate
-over the last 14 days and `posts_per_day_composed` how many a day it
-contributes to this Feed; `total_per_day` is the Feed's composed volume
-and `skipped` the week's trimmed posts. 400 for an unknown order, a weight
+`entries` are the first 30 composed (newest first). Per channel:
+
+- `covered_days`: how much of the 7-day window Sluice has the channel's
+  posts for (since it was added, or its oldest stored post if earlier;
+  at least 0.25). A channel added yesterday has about 1.
+- `posts_per_day_raw`: the channel's own posts in the window ÷
+  `covered_days`.
+- `posts_per_day_composed`: how many a day it contributes to this Feed,
+  over the same window and days. It counts the composer's *expected* kept
+  posts (the keep fraction summed over the channel's posts), so it moves
+  smoothly with the sliders even where only one or two posts would
+  actually be shown; it never exceeds `posts_per_day_raw`.
+- `share`: its `posts_per_day_composed` ÷ `total_per_day`, i.e. its share
+  of the Feed once settled, independent of how long each channel has been
+  covered. With overflow off this follows the weights (among channels that
+  post enough to fill their share); with overflow on it is the share of
+  the channel's posts and does **not** follow the weights (see *Overflow
+  on* above).
+- `share_first_50`: its fraction of the first 50 composed items (of all
+  of them if fewer). With overflow on this is where the weights show: they
+  decide who gets the top slots.
+- `posts_composed`: how many of its posts the composed window actually
+  holds (an integer; small and jumpy for quiet Feeds).
+
+`total_per_day` is the sum of `posts_per_day_composed`, `skipped` the
+window's trimmed posts and `window_days` the shortest `covered_days` of
+the Feed's channels: the period every channel has been covered, for
+wording like "based on the last day". 400 for an unknown order, a weight
 ≤ 0 or a channel not in the Feed.
 
 ### Channel icons

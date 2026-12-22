@@ -178,10 +178,7 @@ fn main() {
     let by_id: HashMap<i64, (i64, Post)> = posts.iter().map(|&(c, p)| (p.id, (c, p))).collect();
     let channels: Vec<ChannelInput> = SPECS
         .iter()
-        .map(|s| ChannelInput {
-            id: s.id,
-            weight: s.weight,
-        })
+        .map(|s| ChannelInput::new(s.id, s.weight))
         .collect();
     let total_w: f64 = SPECS.iter().map(|s| s.weight).sum();
 

@@ -186,4 +186,30 @@ impl Store {
         posts.sort_unstable_by_key(|p| std::cmp::Reverse((p.published, p.id)));
         Ok(posts)
     }
+
+    /// Since when Sluice has a channel's posts (unix seconds): the earlier
+    /// of when the channel was added and its oldest entry (whatever its
+    /// status: a filtered or pruned entry still shows the channel was
+    /// covered then). `None` for an unknown channel.
+    pub async fn channel_covered_since(&self, channel_id: i64) -> Result<Option<i64>> {
+        let row: Option<(String, Option<String>)> = sqlx::query_as(
+            "SELECT created_at,
+                    (SELECT min(published_at) FROM entries WHERE channel_id = channels.id)
+             FROM channels WHERE id = ?",
+        )
+        .bind(channel_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.and_then(|(created, oldest)| {
+            let created = time::parse(&created).map(|t| t.timestamp());
+            let oldest = oldest
+                .as_deref()
+                .and_then(time::parse)
+                .map(|t| t.timestamp());
+            match (created, oldest) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            }
+        }))
+    }
 }

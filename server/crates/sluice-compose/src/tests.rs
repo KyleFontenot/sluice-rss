@@ -7,7 +7,7 @@ const DAY: i64 = 24 * HOUR;
 const NOW: i64 = 1_800_000_000;
 
 fn ch(id: i64, weight: f64) -> ChannelInput {
-    ChannelInput { id, weight }
+    ChannelInput::new(id, weight)
 }
 
 fn settings(order: Order, overflow: bool) -> Settings {
@@ -433,7 +433,7 @@ fn deterministic() {
 
 #[test]
 fn large_channels_are_read_lazily() {
-    // 50k HN-like posts plus a weekly blog going back four years
+    // 50k HN-like posts (a year and a half) plus a weekly blog going back four years
     let mut posts = series(1, NOW, DAY / 100, 50_000);
     posts.extend(series(2, NOW - 3 * HOUR, 7 * DAY, 200));
     let chans = [ch(1, 3.0), ch(2, 1.0)];
@@ -441,17 +441,150 @@ fn large_channels_are_read_lazily() {
         for overflow in [true, false] {
             let mut src = source(&posts);
             let mut state = None;
+            let mut consumed = 0;
             for _ in 0..3 {
                 let p = compose(&chans, &settings(order, overflow), &mut src, state, 20);
                 assert_eq!(p.items.len(), 20);
+                consumed += p.items.len() + p.skipped.len();
                 state = Some(p.state);
             }
-            // a few thousand posts at most, never whole channels
+            // Reads stay proportional to what was consumed (with overflow
+            // off, the weekly blog paces HN to 3 posts a week, so 60 items
+            // take ~15 weeks of HN), never whole channels.
             assert!(
-                src.calls() < 120,
-                "{order:?} {overflow}: {} calls",
+                src.calls() * 128 < 2 * consumed + 20 * 128,
+                "{order:?} {overflow}: {} calls for {consumed} posts",
                 src.calls()
             );
         }
     }
+}
+
+/// `per_day` posts a day of channel `c` from `newest` back to `oldest`,
+/// with varied scores.
+fn steady(c: i64, per_day: f64, newest: i64, oldest: i64) -> Vec<(i64, i64, f64)> {
+    let gap = (DAY as f64 / per_day) as i64;
+    let mut out = Vec::new();
+    let mut t = newest;
+    while t > oldest {
+        out.push((c, t, ((t / 7) % 97) as f64));
+        t -= gap;
+    }
+    out
+}
+
+fn kept_between(items: &[Item], c: i64, from: i64, to: i64) -> usize {
+    items
+        .iter()
+        .filter(|i| i.channel_id == c && i.published > from && i.published <= to)
+        .count()
+}
+
+#[test]
+fn quiet_channels_set_the_pace() {
+    // Regression: 3/day, 6/day, 0.3/day and 0.15/day at equal weights used
+    // to compose to 43% / 45% / 7% / 4%: a channel with less than one post
+    // per ±1.5 days counted as barely present, so it never set the pace.
+    let mut posts = steady(1, 3.0, NOW - 100, NOW - 200 * DAY);
+    posts.extend(steady(2, 6.0, NOW - 200, NOW - 200 * DAY));
+    posts.extend(steady(3, 0.3, NOW - 300, NOW - 200 * DAY));
+    posts.extend(steady(4, 0.15, NOW - 400, NOW - 200 * DAY));
+    let chans = [ch(1, 1.0), ch(2, 1.0), ch(3, 1.0), ch(4, 1.0)];
+    for order in [Order::Chronological, Order::Diverse, Order::StrictlyDiverse] {
+        let (_, items) = run(&chans, settings(order, false), &posts);
+        // 160 days away from both ends: 0.15/day ≈ 24 posts each
+        let (from, to) = (NOW - 180 * DAY, NOW - 20 * DAY);
+        let n: Vec<usize> = (1..=4).map(|c| kept_between(&items, c, from, to)).collect();
+        let total: usize = n.iter().sum();
+        for (c, &k) in n.iter().enumerate() {
+            let share = k as f64 / total as f64;
+            assert!(
+                (0.17..=0.33).contains(&share),
+                "{order:?}: channel {} {n:?}",
+                c + 1
+            );
+        }
+        assert!((70..=130).contains(&total), "{order:?}: {n:?}");
+    }
+    // weights still apply: at a quarter of the weight the quietest channel
+    // gets a quarter of the 0.3/day channel's pace (half its own posts)
+    let chans = [ch(1, 1.0), ch(2, 1.0), ch(3, 1.0), ch(4, 0.25)];
+    let (_, items) = run(&chans, settings(Order::Diverse, false), &posts);
+    let (from, to) = (NOW - 180 * DAY, NOW - 20 * DAY);
+    let quiet = kept_between(&items, 4, from, to);
+    let busy = kept_between(&items, 2, from, to);
+    assert!(
+        (8..=16).contains(&quiet) && (36..=60).contains(&busy),
+        "{quiet} {busy}"
+    );
+}
+
+#[test]
+fn coverage_start_counts_as_presence() {
+    // A blog with a month of back catalogue, and a channel added five days
+    // ago that posts once a day. Without coverage the blog is alone (and so
+    // untrimmed) before then; with it, the new channel paces the whole month.
+    let mut posts = steady(1, 10.0, NOW - 100, NOW - 30 * DAY);
+    posts.extend(steady(2, 1.0, NOW - 200, NOW - 5 * DAY));
+    let settings = settings(Order::Diverse, false);
+    let old = |items: &[Item]| kept_between(items, 1, NOW - 30 * DAY, NOW - 20 * DAY);
+
+    let (_, items) = run(&[ch(1, 1.0), ch(2, 1.0)], settings, &posts);
+    assert!(old(&items) > 90, "{}", old(&items));
+
+    let covered = ChannelInput {
+        covered_since: Some(NOW - 5 * DAY),
+        ..ch(2, 1.0)
+    };
+    let (_, items) = run(&[ch(1, 1.0), covered], settings, &posts);
+    assert!((5..=20).contains(&old(&items)), "{}", old(&items));
+    let recent = kept_between(&items, 1, NOW - 5 * DAY, NOW);
+    assert!((3..=9).contains(&recent), "{recent}");
+
+    // coverage that starts after a channel's own post changes nothing for it
+    let late = ChannelInput {
+        covered_since: Some(NOW),
+        ..ch(1, 1.0)
+    };
+    let (l, _) = run(&[late], settings, &posts[..10]);
+    assert_eq!(l, "AAAAAAAAAA");
+}
+
+#[test]
+fn expected_kept_tracks_the_keep_fraction() {
+    let mut posts = steady(1, 20.0, NOW - 100, NOW - 20 * DAY);
+    posts.extend(steady(2, 2.0, NOW - 200, NOW - 20 * DAY));
+    let chans = [ch(1, 1.0), ch(2, 1.0)];
+    let p = compose(
+        &chans,
+        &settings(Order::Diverse, false),
+        &mut source(&posts),
+        None,
+        usize::MAX,
+    );
+    let get = |c| {
+        p.expected_kept
+            .iter()
+            .find(|e| e.0 == c)
+            .map_or(0.0, |e| e.1)
+    };
+    let kept = |c| p.items.iter().filter(|i| i.channel_id == c).count() as f64;
+    assert!((get(1) - kept(1)).abs() <= 3.0, "{} {}", get(1), kept(1));
+    assert!((get(2) - kept(2)).abs() < 1e-6);
+    // nothing trimmed: one per post
+    let p = compose(
+        &chans,
+        &settings(Order::Diverse, true),
+        &mut source(&posts),
+        None,
+        usize::MAX,
+    );
+    assert_eq!(get_of(&p, 1), 400.0);
+}
+
+fn get_of(p: &Page, c: i64) -> f64 {
+    p.expected_kept
+        .iter()
+        .find(|e| e.0 == c)
+        .map_or(0.0, |e| e.1)
 }

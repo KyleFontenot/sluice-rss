@@ -25,7 +25,7 @@ use crate::{Key, Post, PostSource};
 /// Posts requested from the source per fetch.
 const BATCH: usize = 128;
 /// Segments kept per channel.
-const MAX_SEGMENTS: usize = 4;
+const MAX_SEGMENTS: usize = 6;
 
 struct Segment {
     /// Exclusive upper bound of the covered key range; `None` = unbounded.
@@ -186,22 +186,99 @@ impl<'a, S: PostSource> Cache<'a, S> {
         }
     }
 
+    /// Publication time of the channel's newest post.
+    pub(crate) fn newest(&mut self, ci: usize) -> Option<i64> {
+        self.next(ci, None).map(|p| p.published)
+    }
+
     /// The channel's next post strictly older than `before`.
     pub(crate) fn next(&mut self, ci: usize, before: Option<Key>) -> Option<Post> {
         self.below(ci, before, 1, i64::MIN).into_iter().next()
     }
 
+    /// Distance (seconds) from `t` to the `k`-th nearest post of channel
+    /// `ci` on either side (a post at `t` itself is at distance 0), looking
+    /// no further than `reach`; `None` if fewer than `k` posts are that
+    /// close. The posts are read from a segment starting `top_reach ≥
+    /// reach` above `t`, so that probes with the same `top_reach` share it.
+    pub(crate) fn kth_distance(
+        &mut self,
+        ci: usize,
+        t: i64,
+        k: usize,
+        reach: i64,
+        top_reach: i64,
+    ) -> Option<i64> {
+        if k == 0 {
+            return Some(0);
+        }
+        let top = t.saturating_add(top_reach.max(reach));
+        let lo = t.saturating_sub(reach);
+        let si = self.segment_for(ci, Some((top, i64::MIN)));
+        loop {
+            let seg = &self.segs[ci][si];
+            let mid = seg.posts.partition_point(|p| p.published > t);
+            if seg.bottom
+                || seg.posts.len() - mid >= k
+                || seg.posts.last().is_some_and(|p| p.published < lo)
+            {
+                break;
+            }
+            if !self.extend(ci, si) {
+                break;
+            }
+        }
+        let seg = &self.segs[ci][si];
+        let mid = seg.posts.partition_point(|p| p.published > t);
+        // Newer side nearest first (walking up from `mid`), older side
+        // nearest first (walking down from `mid`); merge the two.
+        let mut newer = seg.posts[..mid]
+            .iter()
+            .rev()
+            .map(|p| p.published.saturating_sub(t));
+        let mut older = seg.posts[mid..]
+            .iter()
+            .map(|p| t.saturating_sub(p.published));
+        let (mut a, mut b) = (newer.next(), older.next());
+        let mut found = 0;
+        loop {
+            let d = match (a, b) {
+                (Some(x), Some(y)) if x <= y => {
+                    a = newer.next();
+                    x
+                }
+                (_, Some(y)) => {
+                    b = older.next();
+                    y
+                }
+                (Some(x), None) => {
+                    a = newer.next();
+                    x
+                }
+                (None, None) => return None,
+            };
+            if d > reach {
+                return None;
+            }
+            found += 1;
+            if found == k {
+                return Some(d);
+            }
+        }
+    }
+
     /// Triangular-kernel mass of channel `ci` around instant `t`: every post
     /// published within `half` seconds of `t` counts `1 - |Δt| / half`.
     /// Computed with prefix sums, so it costs two binary searches once the
-    /// range is loaded.
-    pub(crate) fn mass(&mut self, ci: usize, t: i64, half: i64) -> f64 {
+    /// range is loaded. Reads from a segment starting `top_reach ≥ half`
+    /// above `t` (see [`Cache::kth_distance`]).
+    pub(crate) fn mass(&mut self, ci: usize, t: i64, half: i64, top_reach: i64) -> f64 {
         if half <= 0 {
             return 0.0;
         }
         let top = t.saturating_add(half);
         let lo = t.saturating_sub(half);
-        let before = Some((top, i64::MIN));
+        let before = Some((t.saturating_add(top_reach.max(half)), i64::MIN));
         let si = self.segment_for(ci, before);
         loop {
             let seg = &self.segs[ci][si];
