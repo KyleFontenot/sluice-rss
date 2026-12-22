@@ -1654,3 +1654,28 @@ async fn ai_triage_summaries_feedback_and_digests() {
         .await;
     assert!(usage["days"][0]["calls"].as_i64().unwrap() >= 5);
 }
+
+#[tokio::test]
+async fn native_api_allows_web_view_origins() {
+    let t = TestApp::new().await;
+    let (status, _) = t
+        .send(
+            Method::OPTIONS,
+            "/api/v1/entries/state",
+            &[
+                ("origin", "tauri://localhost"),
+                ("access-control-request-method", "POST"),
+            ],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let req = Request::builder()
+        .uri("/api/v1/me")
+        .header("origin", "http://tauri.localhost")
+        .body(Body::empty())
+        .unwrap();
+    let res = t.app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(res.headers()["access-control-allow-origin"], "*");
+}

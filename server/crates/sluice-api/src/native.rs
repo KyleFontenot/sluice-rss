@@ -49,6 +49,8 @@ pub fn router() -> Router<AppState> {
         .route("/opml", get(export_opml).post(import_opml))
         .merge(crate::curation::router())
         .merge(crate::ai::router())
+        // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
+        .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }
 
 /// Authenticated user for native routes.

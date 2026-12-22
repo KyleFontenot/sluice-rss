@@ -128,8 +128,9 @@ impl FromRequestParts<AppState> for MfUser {
     }
 }
 
-/// Miniflux allows browser clients from any origin.
-async fn cors(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+/// Browser clients from any origin may call the API: it authenticates with
+/// headers, never cookies, so allowing every origin exposes nothing.
+pub(crate) async fn cors(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let preflight = req.method() == Method::OPTIONS;
     let mut res = if preflight {
         StatusCode::NO_CONTENT.into_response()
@@ -143,7 +144,7 @@ async fn cors(req: axum::extract::Request, next: axum::middleware::Next) -> Resp
     );
     h.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+        HeaderValue::from_static("GET, POST, PUT, PATCH, DELETE, OPTIONS"),
     );
     h.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
