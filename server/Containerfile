@@ -17,12 +17,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # Empty data directory owned by the runtime user; Podman copies this ownership
 # into a fresh named volume mounted at /data.
-RUN mkdir -p /rootfs/data && chown 65532:65532 /rootfs/data
+RUN mkdir -p /rootfs/data /rootfs/tmp && chown 65532:65532 /rootfs/data && chmod 1777 /rootfs/tmp
 
 # ---- runtime: nothing but the binary and CA roots -------------------------
 FROM scratch
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build --chown=65532:65532 /rootfs/data /data
+COPY --from=build /rootfs/tmp /tmp
 COPY --from=build /sluice /sluice
 
 USER 65532:65532

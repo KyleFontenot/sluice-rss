@@ -81,7 +81,10 @@ impl Store {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Normal)
             .foreign_keys(true)
-            .busy_timeout(Duration::from_secs(5));
+            .busy_timeout(Duration::from_secs(5))
+            // Sorts and large transactions use temp storage; the container
+            // image may have no writable temp directory.
+            .pragma("temp_store", "memory");
 
         let pool = SqlitePoolOptions::new()
             .max_connections(max_connections)

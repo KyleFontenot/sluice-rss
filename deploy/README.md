@@ -23,6 +23,19 @@ make start      # start Sluice; the tunnel starts once tunnel.env has a token
 curl http://127.0.0.1:8090/healthz
 ```
 
+Create your account, either by setting `SLUICE_ADMIN_USERNAME` and
+`SLUICE_ADMIN_PASSWORD` in `sluice.env` before the first start (then remove
+them), or afterwards with:
+
+```sh
+podman exec -i sluice /sluice user create kyle --admin   # then type the password
+```
+
+Other account commands: `sluice user password <name>` (also signs out every
+device), `sluice token create <name> "<app>"`, `sluice token list <name>`,
+`sluice token revoke <name> <id>`. Connecting reader apps is covered in
+[docs/API.md](../docs/API.md).
+
 Lingering must be on for the services to run without a login session
 (`loginctl enable-linger $USER`; already enabled on this machine).
 

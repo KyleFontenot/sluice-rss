@@ -103,10 +103,23 @@ impl Fetcher {
             request = request.header(IF_MODIFIED_SINCE, lm);
         }
 
+        // One quick retry on a temporary server error: some hosts (YouTube's
+        // feed endpoint among them) answer 5xx intermittently.
+        let retry = request.try_clone();
         let mut response = request
             .send()
             .await
             .map_err(|e| FetchError::Network(describe(&e)))?;
+        if (response.status().is_server_error()
+            || response.status() == StatusCode::TOO_MANY_REQUESTS)
+            && let Some(retry) = retry
+        {
+            tokio::time::sleep(Duration::from_millis(1500)).await;
+            response = retry
+                .send()
+                .await
+                .map_err(|e| FetchError::Network(describe(&e)))?;
+        }
         let status = response.status();
         if status == StatusCode::NOT_MODIFIED {
             return Ok(Fetched::NotModified);

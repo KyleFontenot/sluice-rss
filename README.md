@@ -9,8 +9,12 @@ and Google Reader APIs, so existing reader apps work with it.
 **Tailrace** is the iOS app built for it. It lives in its own repository
 (`tailrace`) under a separate license.
 
-Status: phase 0 (scaffold). The server starts, migrates its database and
-answers `/healthz`; nothing else yet. See [docs/PLAN.md](docs/PLAN.md).
+Status: phases 1 and 2 done. Sluice subscribes to feeds (or finds them from
+a web page address), keeps them fresh in the background, imports and exports
+OPML, and serves its native API plus Miniflux- and Google Reader-compatible
+APIs, so existing reader apps already work with it. Curation (rules,
+full-text, AI triage, budgets) comes next. See [docs/PLAN.md](docs/PLAN.md)
+and [docs/API.md](docs/API.md).
 
 | Path | What |
 |---|---|

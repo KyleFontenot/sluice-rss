@@ -199,8 +199,8 @@ All three are thin layers over the same core, so they cannot drift apart.
 | # | Milestone | Outcome |
 |---|---|---|
 | 0 | Scaffold (done 2026-12-21) | `sluice-rss` repo (`server/`, `deploy/`, `docs/`) and `tailrace` repo, CI, container build, migrations, Quadlet units, Tailrace connection screen |
-| 1 | Core server | Subscribe, fetch, parse, store, native API, OPML import, runs in a container |
-| 2 | Compat APIs | Miniflux and Google Reader layers. **The server is usable day to day with an existing app from here on** |
+| 1 | Core server (done 2026-12-21) | Subscribe, fetch, parse, store, native API, OPML import, runs in a container |
+| 2 | Compat APIs (done 2026-12-21) | Miniflux and Google Reader layers. **The server is usable day to day with an existing app from here on** |
 | 3 | Curation basics | Dedup, rules, full-text extraction, retention, feed catalog and add-by-URL discovery |
 | 4 | Tailrace MVP | Sync, Today, Feeds, Discover, reader, offline, read and star state |
 | 5 | AI | OpenAI-compatible client, triage with filtered bin and feedback, entry summaries, digests, Hacker News adapter |

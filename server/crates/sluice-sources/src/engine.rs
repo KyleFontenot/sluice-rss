@@ -215,19 +215,29 @@ impl Engine {
                 StoreError::Conflict(_) => SubscribeError::AlreadySubscribed(0),
                 other => SubscribeError::Store(other),
             })?;
-        self.store
-            .upsert_entries(user_id, feed.id, &resolved.parsed.entries)
-            .await?;
-        self.store
-            .record_fetch_ok(
-                feed.id,
-                resolved.response.etag.as_deref(),
-                resolved.response.last_modified.as_deref(),
-                resolved.parsed.site_url.as_deref(),
-                None,
-                &self.next_check(&feed, 0),
-            )
-            .await?;
+        // Don't leave a half-created feed behind if storing its entries fails.
+        let stored = async {
+            self.store
+                .upsert_entries(user_id, feed.id, &resolved.parsed.entries)
+                .await?;
+            self.store
+                .record_fetch_ok(
+                    feed.id,
+                    resolved.response.etag.as_deref(),
+                    resolved.response.last_modified.as_deref(),
+                    resolved.parsed.site_url.as_deref(),
+                    None,
+                    &self.next_check(&feed, 0),
+                )
+                .await
+        }
+        .await;
+        if let Err(err) = stored {
+            if let Err(cleanup) = self.store.delete_feed(user_id, feed.id).await {
+                tracing::error!(feed_id = feed.id, error = %cleanup, "could not remove partly created feed");
+            }
+            return Err(err.into());
+        }
         tracing::info!(feed_id = feed.id, url = %feed.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
         Ok(self.store.feed(user_id, feed.id).await?)
     }
