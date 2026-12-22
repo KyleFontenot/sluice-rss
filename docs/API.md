@@ -43,7 +43,7 @@ Times are RFC 3339 UTC.
 | `POST /feeds` | `{url, category_id?, title?}` | 201 feed. `url` may be a web page; Sluice finds its feed. 409 if already subscribed |
 | `PATCH /feeds/{id}` | `{title?, feed_url?, site_url?, category_id?, disabled?}` | feed |
 | `DELETE /feeds/{id}` | | 204 |
-| `POST /feeds/{id}/refresh` | | checks now: `{result: updated|not_modified|failed, ...}` |
+| `POST /feeds/{id}/refresh` | | checks now: `{result: updated|not_modified|failed, ...}`; a feed without an icon also gets another look for one |
 | `POST /feeds/refresh` | | 202, queues every feed |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `feed_id`, `category_id`, `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
@@ -53,6 +53,7 @@ Times are RFC 3339 UTC.
 | `POST /entries/mark-read` | `{feed_id? or category_id?, before?}` | `{changed}`; `before` limits to entries first seen by then |
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
 | `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}` |
+| `GET /icons/{id}` | | the icon's bytes with its `Content-Type`; **no auth needed** (see below) |
 
 Entries also carry `filtered_reason` (why it's in the Filtered bin), `score`
 (raised by boost rules, lowered by demote rules), `full_text` (whether
@@ -61,6 +62,29 @@ the same story) and `saved_at`. Feeds carry `full_text` and
 `scraper_selector`, settable with `PATCH /feeds/{id}`, and `kind`: `feed`,
 or `saved` for the feed that holds pages saved by URL (never fetched; a
 client may show it as part of the reading list instead of as a feed).
+
+### Feed icons
+
+Feeds carry `icon_id` (a number, or null when Sluice has no icon for the
+feed), in `GET /feeds` and in the feed objects of `GET /sync`; a new icon
+counts as a feed change for sync. Load the image from
+`GET /api/v1/icons/{icon_id}`.
+
+Sluice looks for a feed's icon after its first successful fetch and again
+every 30 days: the feed's own icon or logo element, else the best
+`<link rel="icon" | "shortcut icon" | "apple-touch-icon">` on the site's home
+page (largest `sizes` first), else the site's `/favicon.ico`. Icons are PNG,
+JPEG, GIF, ICO, WebP or SVG, at most 256 KiB, and stored once per distinct
+image. Looking for one never affects the feed's refresh or its errors.
+
+`GET /api/v1/icons/{id}` works **without a token**, so web views can load
+icons with a plain `<img src>`, which can't send an `Authorization` header.
+Icons aren't private, and ids are small sequential numbers, so anyone who can
+reach the server can fetch any stored icon by guessing ids; nothing else is
+exposed. An icon's id changes whenever its bytes do, so responses carry
+`Cache-Control: public, max-age=604800, immutable`. They are also served with
+`X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`,
+so an SVG icon can't run scripts on Sluice's origin.
 
 ### Save for later
 
@@ -211,7 +235,12 @@ What differs from Miniflux and FreshRSS:
 - Miniflux's "save" button (`POST /v1/entries/{id}/save`) puts the entry
   on Sluice's reading list instead of sending it to a third-party service.
   Google Reader clients can't see the reading list.
-- Feed icons aren't stored yet: icon endpoints answer 404.
+- Feed icons: Miniflux's `GET /v1/feeds/{id}/icon` and `GET /v1/icons/{id}`
+  answer `{id, mime_type, data}` with `data` as `<mime type>;base64,<bytes>`,
+  and feeds carry `icon: {feed_id, icon_id}` (`icon_id` 0 without an icon),
+  as in Miniflux. Google Reader subscriptions carry `iconUrl`, an absolute
+  link to the native icon route, only when `SLUICE_BASE_URL` is set (empty
+  otherwise).
 - Miniflux's `crawler` and `scraper_rules` feed settings map to Sluice's
   full text and CSS selector. `fetch-content` always stores the article it
   fetches (Miniflux only does with `update_content=true`), and returns the

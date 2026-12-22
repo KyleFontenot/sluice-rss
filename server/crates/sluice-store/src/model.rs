@@ -50,6 +50,21 @@ pub struct Feed {
     pub kind: String,
     /// AI triage for this feed: off, flag or hide; `None` follows the user's setting.
     pub ai_triage: Option<String>,
+    /// The feed's icon, in the `icons` table.
+    pub icon_id: Option<i64>,
+    /// When Sluice last looked for an icon, found or not.
+    pub icon_checked_at: Option<String>,
+}
+
+/// A feed icon. Shared by every feed whose icon has the same bytes.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Icon {
+    pub id: i64,
+    /// Hex SHA-256 of `data`.
+    pub hash: String,
+    pub mime_type: String,
+    pub data: Vec<u8>,
+    pub created_at: String,
 }
 
 /// Kinds of feed. Only [`FEED_KIND`] feeds are fetched.

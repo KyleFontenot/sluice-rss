@@ -131,7 +131,9 @@ async fn serve() -> anyhow::Result<()> {
     let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx.clone()));
     let ai_worker = tokio::spawn(std::sync::Arc::clone(&ai).run(stop_rx));
 
-    let app = sluice_api::router(AppState::new(engine, ai, config.trust_proxy));
+    let app = sluice_api::router(
+        AppState::new(engine, ai, config.trust_proxy).with_base_url(config.base_url.clone()),
+    );
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("binding {}", config.listen))?;

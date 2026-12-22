@@ -37,6 +37,9 @@ pub struct AppState {
     pub limiter: Arc<LoginLimiter>,
     /// Trust `CF-Connecting-IP` / `X-Forwarded-For` for client addresses.
     pub trust_proxy: bool,
+    /// Public base URL without a trailing slash (`SLUICE_BASE_URL`), for
+    /// absolute links in API answers.
+    pub base_url: Option<String>,
 }
 
 impl AppState {
@@ -47,7 +50,15 @@ impl AppState {
             ai,
             limiter: Arc::new(LoginLimiter::default()),
             trust_proxy,
+            base_url: None,
         }
+    }
+
+    /// Sets the public base URL used for absolute links.
+    #[must_use]
+    pub fn with_base_url(mut self, base_url: Option<String>) -> Self {
+        self.base_url = base_url.map(|u| u.trim_end_matches('/').to_owned());
+        self
     }
 }
 

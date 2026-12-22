@@ -8,6 +8,7 @@ pub mod discover;
 mod engine;
 pub mod extract;
 pub mod fetch;
+pub mod icon;
 pub mod opml;
 pub mod parse;
 pub mod rules;

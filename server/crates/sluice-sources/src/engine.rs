@@ -1,6 +1,6 @@
 //! Subscribing, refreshing and the background scheduler.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use crate::discover::{self, Candidate};
 use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
-use crate::{dedup, extract, rules};
+use crate::{dedup, extract, icon, rules};
 
 /// Longest wait between checks of a failing feed.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -30,6 +30,10 @@ const FINGERPRINT_DAYS: i64 = 3;
 const FULL_TEXT_PER_REFRESH: usize = 10;
 /// Most entries fetched for full text after one save request.
 const SAVE_FULL_TEXT_MAX: usize = 50;
+/// Icon lookups running at once in the background.
+const ICON_CONCURRENCY: usize = 3;
+/// Icon links from a site's page tried before falling back to /favicon.ico.
+const ICON_LINKS_TRIED: usize = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FullTextError {
@@ -56,6 +60,8 @@ pub struct MaintenanceReport {
     pub feeds: usize,
     pub prune: sluice_store::PruneReport,
     pub log_rows_compacted: u64,
+    /// Icons no feed uses any more.
+    pub icons_removed: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -92,7 +98,15 @@ pub struct Engine {
     wake: Notify,
     /// Entry ids waiting for full-text extraction, by feed.
     pending_full_text: tokio::sync::Mutex<HashMap<i64, Vec<i64>>>,
+    /// Limits background icon lookups.
+    icon_permits: Semaphore,
+    /// Feeds with an icon lookup queued or running.
+    icons_pending: std::sync::Mutex<HashSet<i64>>,
 }
+
+/// What a check learned about the feed's own icon element: `None` when the
+/// feed wasn't parsed (304 or failure), else the icon URL it gives, if any.
+type IconHint = Option<Option<String>>;
 
 /// A feed resolved from user input: where it lives and what's in it.
 struct Resolved {
@@ -114,6 +128,8 @@ impl Engine {
             concurrency: concurrency.max(1),
             wake: Notify::new(),
             pending_full_text: tokio::sync::Mutex::default(),
+            icon_permits: Semaphore::new(ICON_CONCURRENCY),
+            icons_pending: std::sync::Mutex::default(),
         }))
     }
 
@@ -218,7 +234,7 @@ impl Engine {
     /// Subscribes `user_id` to the feed at (or advertised by) `input`, and
     /// stores its current entries straight away.
     pub async fn subscribe(
-        &self,
+        self: &Arc<Self>,
         user_id: i64,
         input: &str,
         category_id: Option<i64>,
@@ -280,6 +296,7 @@ impl Engine {
             return Err(err.into());
         }
         tracing::info!(feed_id = feed.id, url = %feed.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
+        self.spawn_icon_lookup(feed.id, Some(resolved.parsed.icon_url.clone()));
         self.fetch_full_texts_for(&feed).await;
         Ok(self.store.feed(user_id, feed.id).await?)
     }
@@ -519,15 +536,41 @@ impl Engine {
             report.feeds += 1;
         }
         report.log_rows_compacted = self.store.compact_changes().await?;
+        report.icons_removed = self.store.prune_icons().await?;
         self.store.optimize().await?;
         Ok(report)
     }
 
-    /// Checks one feed for new entries.
-    pub async fn refresh(&self, feed: &Feed) -> RefreshOutcome {
-        if !feed.is_fetched() {
-            return RefreshOutcome::NotModified;
+    /// Checks one feed for new entries. Looks for the feed's icon in the
+    /// background when it's due (never looked for, or not for 30 days).
+    pub async fn refresh(self: &Arc<Self>, feed: &Feed) -> RefreshOutcome {
+        let (outcome, hint) = self.check(feed).await;
+        if !matches!(outcome, RefreshOutcome::Failed(_)) && feed.is_fetched() && icon_due(feed) {
+            self.spawn_icon_lookup(feed.id, hint);
         }
+        outcome
+    }
+
+    /// Checks one feed now, for a user waiting on the answer. A feed without
+    /// an icon gets another try at finding one before this returns.
+    pub async fn refresh_now(self: &Arc<Self>, feed: &Feed) -> RefreshOutcome {
+        let (outcome, hint) = self.check(feed).await;
+        if !matches!(outcome, RefreshOutcome::Failed(_))
+            && feed.is_fetched()
+            && (feed.icon_id.is_none() || icon_due(feed))
+            && self.claim_icon_lookup(feed.id)
+        {
+            self.update_icon(feed.id, hint).await;
+            self.release_icon_lookup(feed.id);
+        }
+        outcome
+    }
+
+    async fn check(&self, feed: &Feed) -> (RefreshOutcome, IconHint) {
+        if !feed.is_fetched() {
+            return (RefreshOutcome::NotModified, None);
+        }
+        let mut hint = None;
         let result = async {
             match self
                 .fetcher
@@ -555,6 +598,7 @@ impl Engine {
                 Fetched::Body(response) => {
                     let parsed = parse::parse_feed(&response.body, &response.url)
                         .map_err(|e| FetchError::Network(e.to_string()))?;
+                    hint = Some(parsed.icon_url.clone());
                     let first_fetch = feed.last_checked_at.is_none();
                     let outcome = self
                         .ingest(feed, parsed.entries.clone(), first_fetch)
@@ -590,7 +634,7 @@ impl Engine {
                         self.fetch_full_texts_for(feed).await;
                     }
                 }
-                outcome
+                (outcome, hint)
             }
             Err(err) => {
                 let message = err.to_string();
@@ -603,7 +647,158 @@ impl Engine {
                 {
                     tracing::error!(feed_id = feed.id, error = %e, "could not record fetch error");
                 }
-                RefreshOutcome::Failed(message)
+                (RefreshOutcome::Failed(message), None)
+            }
+        }
+    }
+
+    /// Marks `feed_id` as having an icon lookup under way; false if it already has.
+    fn claim_icon_lookup(&self, feed_id: i64) -> bool {
+        self.icons_pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(feed_id)
+    }
+
+    fn release_icon_lookup(&self, feed_id: i64) {
+        self.icons_pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&feed_id);
+    }
+
+    /// Looks for the feed's icon in the background, a few feeds at a time.
+    fn spawn_icon_lookup(self: &Arc<Self>, feed_id: i64, hint: IconHint) {
+        if !self.claim_icon_lookup(feed_id) {
+            return;
+        }
+        let engine = Arc::clone(self);
+        tokio::spawn(async move {
+            if let Ok(_permit) = engine.icon_permits.acquire().await {
+                engine.update_icon(feed_id, hint).await;
+            }
+            engine.release_icon_lookup(feed_id);
+        });
+    }
+
+    /// Looks for the feed's icon and stores it. Never fails: when nothing is
+    /// found the feed keeps the icon it had, and the lookup is recorded so it
+    /// isn't repeated for 30 days. Returns the feed's icon id.
+    async fn update_icon(&self, feed_id: i64, hint: IconHint) -> Option<i64> {
+        let feed = match self.store.feed_any_user(feed_id).await {
+            Ok(feed) if feed.is_fetched() => feed,
+            _ => return None,
+        };
+        let mut icon_id = None;
+        if let Some((mime_type, data)) = self.find_icon(&feed, hint).await {
+            let hash = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(&data));
+            match self.store.save_icon(&hash, mime_type, &data).await {
+                Ok(id) => icon_id = Some(id),
+                Err(e) => tracing::debug!(feed_id, error = %e, "could not store icon"),
+            }
+        }
+        if let Err(e) = self.store.record_icon_check(feed.id, icon_id).await {
+            tracing::debug!(feed_id, error = %e, "could not record icon check");
+        }
+        icon_id.or(feed.icon_id)
+    }
+
+    /// The feed's own icon element, else the best icon its site's home page
+    /// links to, else `/favicon.ico`.
+    async fn find_icon(&self, feed: &Feed, hint: IconHint) -> Option<(&'static str, Vec<u8>)> {
+        let feed_icon = match hint {
+            Some(url) => url,
+            None => match self.fetcher.get(&feed.feed_url, None, None).await {
+                Ok(Fetched::Body(r)) => parse::parse_feed(&r.body, &r.url)
+                    .ok()
+                    .and_then(|p| p.icon_url),
+                _ => None,
+            },
+        };
+        let mut tried: Vec<String> = Vec::new();
+        if let Some(url) = feed_icon {
+            if let Some(found) = self.fetch_icon(&url).await {
+                return Some(found);
+            }
+            tried.push(url);
+        }
+
+        let feed_url = Url::parse(&feed.feed_url).ok();
+        let site = feed
+            .site_url
+            .as_deref()
+            .and_then(|s| Url::parse(s).ok())
+            .filter(|u| matches!(u.scheme(), "http" | "https"))
+            .or_else(|| feed_url.as_ref().and_then(|u| u.join("/").ok()))?;
+        match self
+            .fetcher
+            .get_small(
+                site.as_str(),
+                "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+                icon::MAX_PAGE_BYTES,
+                true,
+            )
+            .await
+        {
+            Ok(page) if page.looks_like_html() => {
+                for url in icon::find_icon_links(&page.body, &page.url)
+                    .into_iter()
+                    .take(ICON_LINKS_TRIED)
+                {
+                    if tried.contains(&url) {
+                        continue;
+                    }
+                    if let Some(found) = self.fetch_icon(&url).await {
+                        return Some(found);
+                    }
+                    tried.push(url);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => {
+                tracing::debug!(feed_id = feed.id, url = %site, error = %e, "site page fetch for icon failed")
+            }
+        }
+
+        for base in std::iter::once(&site).chain(feed_url.as_ref()) {
+            let Ok(url) = base.join("/favicon.ico") else {
+                continue;
+            };
+            let url = url.to_string();
+            if tried.contains(&url) {
+                continue;
+            }
+            if let Some(found) = self.fetch_icon(&url).await {
+                return Some(found);
+            }
+            tried.push(url);
+        }
+        tracing::debug!(feed_id = feed.id, "no icon found");
+        None
+    }
+
+    /// Downloads one icon candidate; `None` unless it's an image Sluice accepts.
+    async fn fetch_icon(&self, url: &str) -> Option<(&'static str, Vec<u8>)> {
+        match self
+            .fetcher
+            .get_small(
+                url,
+                "image/avif;q=0.1, image/webp, image/png, image/svg+xml, image/*;q=0.8, */*;q=0.5",
+                icon::MAX_ICON_BYTES,
+                false,
+            )
+            .await
+        {
+            Ok(r) => match icon::icon_type(r.content_type.as_deref(), &r.body) {
+                Some(mime_type) => Some((mime_type, r.body)),
+                None => {
+                    tracing::debug!(url, content_type = ?r.content_type, "icon candidate is not an accepted image");
+                    None
+                }
+            },
+            Err(e) => {
+                tracing::debug!(url, error = %e, "icon fetch failed");
+                None
             }
         }
     }
@@ -631,6 +826,7 @@ impl Engine {
                         removed = r.prune.removed,
                         cleared = r.prune.cleared,
                         log_rows_compacted = r.log_rows_compacted,
+                        icons_removed = r.icons_removed,
                         "maintenance done"
                     ),
                     Err(e) => tracing::error!(error = %e, "maintenance failed"),
@@ -738,4 +934,12 @@ impl Engine {
             .collect();
         Ok(opml::export(&list))
     }
+}
+
+/// Whether the feed's icon is due a look: never looked for, or not for 30 days.
+fn icon_due(feed: &Feed) -> bool {
+    feed.icon_checked_at
+        .as_deref()
+        .and_then(time::parse)
+        .is_none_or(|checked| checked < time::now() - chrono::Duration::days(icon::RECHECK_DAYS))
 }

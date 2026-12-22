@@ -8,6 +8,8 @@ use url::Url;
 
 /// Largest response body accepted, to protect the server from huge or endless responses.
 pub const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
+/// Time limit for [`Fetcher::get_small`].
+const SMALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
 pub enum FetchError {
@@ -19,6 +21,8 @@ pub enum FetchError {
     Network(String),
     #[error("response larger than {} MB", MAX_BODY_BYTES / 1024 / 1024)]
     TooLarge,
+    #[error("response larger than {0} bytes")]
+    LargerThan(usize),
 }
 
 #[derive(Debug)]
@@ -84,6 +88,44 @@ impl Fetcher {
         Ok(url)
     }
 
+    /// GETs a small resource (an icon, the top of a web page) with a short
+    /// timeout and no retry. At most `max` bytes are read: past that,
+    /// `truncate` keeps the first `max` bytes, else the fetch fails.
+    pub async fn get_small(
+        &self,
+        url: &str,
+        accept: &str,
+        max: usize,
+        truncate: bool,
+    ) -> Result<Response, FetchError> {
+        let url = Self::parse_url(url)?;
+        let mut response = self
+            .client
+            .get(url)
+            .header(reqwest::header::ACCEPT, accept)
+            .timeout(SMALL_TIMEOUT)
+            .send()
+            .await
+            .map_err(|e| FetchError::Network(describe(&e)))?;
+        if !response.status().is_success() {
+            return Err(FetchError::Status(response.status().as_u16()));
+        }
+        let content_type = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        let final_url = response.url().clone();
+        let body = read_body(&mut response, max, truncate).await?;
+        Ok(Response {
+            url: final_url,
+            content_type,
+            etag: None,
+            last_modified: None,
+            body,
+        })
+    }
+
     /// GETs `url`, sending the validators from the last fetch.
     pub async fn get(
         &self,
@@ -140,23 +182,7 @@ impl Fetcher {
         let last_modified = header(LAST_MODIFIED);
         let final_url = response.url().clone();
 
-        if response
-            .content_length()
-            .is_some_and(|n| n > MAX_BODY_BYTES as u64)
-        {
-            return Err(FetchError::TooLarge);
-        }
-        let mut body = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|e| FetchError::Network(describe(&e)))?
-        {
-            if body.len() + chunk.len() > MAX_BODY_BYTES {
-                return Err(FetchError::TooLarge);
-            }
-            body.extend_from_slice(&chunk);
-        }
+        let body = read_body(&mut response, MAX_BODY_BYTES, false).await?;
 
         Ok(Fetched::Body(Response {
             url: final_url,
@@ -166,6 +192,41 @@ impl Fetcher {
             body,
         }))
     }
+}
+
+/// Reads a response body of at most `max` bytes. Past that, `truncate`
+/// keeps the first `max` bytes; otherwise it's an error.
+async fn read_body(
+    response: &mut reqwest::Response,
+    max: usize,
+    truncate: bool,
+) -> Result<Vec<u8>, FetchError> {
+    let too_large = || {
+        if max == MAX_BODY_BYTES {
+            FetchError::TooLarge
+        } else {
+            FetchError::LargerThan(max)
+        }
+    };
+    if !truncate && response.content_length().is_some_and(|n| n > max as u64) {
+        return Err(too_large());
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| FetchError::Network(describe(&e)))?
+    {
+        if body.len() + chunk.len() > max {
+            if truncate {
+                body.extend_from_slice(&chunk[..max - body.len()]);
+                break;
+            }
+            return Err(too_large());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// reqwest errors hide the useful part in their source chain.

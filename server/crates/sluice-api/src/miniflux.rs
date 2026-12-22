@@ -45,7 +45,7 @@ pub fn router() -> Router<AppState> {
             get(get_feed).put(update_feed).delete(delete_feed),
         )
         .route("/feeds/{id}/refresh", put(refresh_feed))
-        .route("/feeds/{id}/icon", get(no_icon))
+        .route("/feeds/{id}/icon", get(feed_icon))
         .route("/feeds/{id}/mark-all-as-read", put(mark_feed_read))
         .route("/feeds/{id}/entries", get(feed_entries))
         .route("/feeds/{id}/entries/{entry_id}", get(feed_entry))
@@ -66,7 +66,7 @@ pub fn router() -> Router<AppState> {
         .route("/entries/{id}/star", put(toggle_star))
         .route("/entries/{id}/fetch-content", get(fetch_content))
         .route("/entries/{id}/save", post(save_entry))
-        .route("/icons/{id}", get(no_icon))
+        .route("/icons/{id}", get(icon_by_id))
         .route("/discover", post(discover))
         .route("/export", get(export))
         .route("/import", post(import))
@@ -242,7 +242,7 @@ impl Lookup {
             "crawler": f.full_text,
             "ignore_entry_updates": false,
             "category": self.category(f.category_id, f.user_id),
-            "icon": { "feed_id": f.id, "icon_id": 0, "external_icon_id": "" },
+            "icon": icon_ref(f),
         })
     }
 
@@ -257,7 +257,7 @@ impl Lookup {
                     "feed_url": f.feed_url,
                     "site_url": f.site_url.clone().unwrap_or_default(),
                     "category": self.category(f.category_id, f.user_id),
-                    "icon": { "feed_id": f.id, "icon_id": 0, "external_icon_id": "" },
+                    "icon": icon_ref(f),
                 })
             },
         );
@@ -527,12 +527,49 @@ async fn refresh_category(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Sluice doesn't store feed icons yet.
-async fn no_icon(MfUser(_): MfUser) -> MfError {
+/// A feed's `icon` field; `icon_id` 0 when it has none, as in Miniflux.
+fn icon_ref(f: &Feed) -> Value {
+    json!({ "feed_id": f.id, "icon_id": f.icon_id.unwrap_or(0), "external_icon_id": "" })
+}
+
+/// An icon as Miniflux returns it: `data` is `<mime type>;base64,<bytes>`.
+async fn icon_json(state: &AppState, id: i64) -> MfResult<Json<Value>> {
+    use base64::Engine as _;
+    let icon = state.store.icon(id).await.map_err(|e| match e {
+        sluice_store::StoreError::NotFound => no_icon(),
+        other => other.into(),
+    })?;
+    let data = base64::engine::general_purpose::STANDARD.encode(&icon.data);
+    Ok(Json(json!({
+        "id": icon.id,
+        "mime_type": icon.mime_type,
+        "data": format!("{};base64,{data}", icon.mime_type),
+    })))
+}
+
+fn no_icon() -> MfError {
     MfError(ApiError::new(
         StatusCode::NOT_FOUND,
         "this feed doesn't have any icon",
     ))
+}
+
+async fn feed_icon(
+    State(state): State<AppState>,
+    MfUser(user): MfUser,
+    Path(id): Path<i64>,
+) -> MfResult<Json<Value>> {
+    let feed = state.store.feed(user.id, id).await?;
+    let icon_id = feed.icon_id.ok_or_else(no_icon)?;
+    icon_json(&state, icon_id).await
+}
+
+async fn icon_by_id(
+    State(state): State<AppState>,
+    MfUser(_): MfUser,
+    Path(id): Path<i64>,
+) -> MfResult<Json<Value>> {
+    icon_json(&state, id).await
 }
 
 async fn mark_feed_read(

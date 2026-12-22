@@ -1689,3 +1689,268 @@ async fn native_api_allows_web_view_origins() {
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.headers()["access-control-allow-origin"], "*");
 }
+
+const PNG_ICON: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10sluice";
+const GIF_LOGO: &[u8] = b"GIF89a\x01\0\x01\0logo";
+
+fn rss_for(site: &str, image: &str) -> String {
+    format!(
+        r#"<?xml version="1.0"?><rss version="2.0"><channel>
+<title>Lathe Notes</title><link>{site}</link>{image}
+<item><title>Bowl gouges</title><link>{site}1</link><guid>{site}1</guid>
+  <pubDate>Mon, 14 Dec 2026 10:00:00 GMT</pubDate><description>Sharpen often</description></item>
+</channel></rss>"#
+    )
+}
+
+/// A site whose home page links to its icon, one whose only candidates
+/// are too large or not images, and one whose feed names its own logo.
+async fn icon_site() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let rss = |path: &str, image: &str| {
+        let body = rss_for(&format!("{base}{path}"), image);
+        get(move || async move { ([(header::CONTENT_TYPE, "application/rss+xml")], body) })
+    };
+    let app = Router::new()
+        .route("/a/feed.xml", rss("/a/", ""))
+        .route(
+            "/a/",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/html")],
+                    r#"<html><head><link rel="shortcut icon" href="/missing.ico">
+                    <link rel="icon" sizes="32x32" href="/static/icon.png"></head></html>"#,
+                )
+            }),
+        )
+        .route(
+            "/static/icon.png",
+            get(|| async { ([(header::CONTENT_TYPE, "image/png")], PNG_ICON) }),
+        )
+        .route("/b/feed.xml", rss("/b/", ""))
+        .route(
+            "/b/",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/html")],
+                    r#"<html><head><link rel="icon" href="/big.png"></head></html>"#,
+                )
+            }),
+        )
+        .route(
+            "/big.png",
+            get(|| async {
+                let mut big = PNG_ICON.to_vec();
+                big.resize(300 * 1024, 0);
+                ([(header::CONTENT_TYPE, "image/png")], big)
+            }),
+        )
+        // Some sites answer every path with a page.
+        .route(
+            "/favicon.ico",
+            get(|| async { ([(header::CONTENT_TYPE, "text/html")], "<html>home</html>") }),
+        )
+        .route(
+            "/c/feed.xml",
+            rss(
+                "/c/",
+                "<image><url>/static/logo.gif</url><title>Lathe</title><link>/c/</link></image>",
+            ),
+        )
+        .route(
+            "/static/logo.gif",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "application/octet-stream")],
+                    GIF_LOGO,
+                )
+            }),
+        );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    base
+}
+
+#[tokio::test]
+async fn feed_icons_are_found_stored_and_served() {
+    let base = icon_site().await;
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+
+    // Subscribing looks for the icon in the background.
+    let (status, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"url": format!("{base}/a/feed.xml")}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{feed}");
+    let feed_id = feed["id"].as_i64().unwrap();
+    let mut icon_id = None;
+    for _ in 0..100 {
+        let (_, f) = t
+            .json(
+                Method::GET,
+                &format!("/api/v1/feeds/{feed_id}"),
+                &auth,
+                Value::Null,
+            )
+            .await;
+        if let Some(id) = f["icon_id"].as_i64() {
+            icon_id = Some(id);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let icon_id = icon_id.expect("icon found after subscribing");
+
+    // Served without a token, cacheable for good.
+    let res = t
+        .app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/v1/icons/{icon_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(
+        res.headers()[header::CACHE_CONTROL],
+        "public, max-age=604800, immutable"
+    );
+    let bytes = to_bytes(res.into_body(), 1024 * 1024).await.unwrap();
+    assert_eq!(&bytes[..], PNG_ICON);
+    let (status, _) = t
+        .send(Method::GET, "/api/v1/icons/999", &[], Body::empty())
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // The sync feed objects carry it too.
+    let (_, sync) = t
+        .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
+        .await;
+    assert_eq!(sync["feeds"][0]["icon_id"], icon_id);
+
+    // Miniflux format.
+    let (_, key) = t
+        .json(Method::POST, "/api/v1/tokens", &auth, json!({"name": "mf"}))
+        .await;
+    let key = key["token"].as_str().unwrap().to_owned();
+    let mf = [("x-auth-token", key.as_str())];
+    let (status, icon) = t
+        .send(
+            Method::GET,
+            &format!("/v1/feeds/{feed_id}/icon"),
+            &mf,
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{icon}");
+    let encoded = base64::engine::general_purpose::STANDARD.encode(PNG_ICON);
+    assert_eq!(icon["id"], icon_id);
+    assert_eq!(icon["mime_type"], "image/png");
+    assert_eq!(icon["data"], format!("image/png;base64,{encoded}"));
+    let (_, same) = t
+        .send(
+            Method::GET,
+            &format!("/v1/icons/{icon_id}"),
+            &mf,
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(same, icon);
+    let (_, mf_feed) = t
+        .send(
+            Method::GET,
+            &format!("/v1/feeds/{feed_id}"),
+            &mf,
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(mf_feed["icon"]["icon_id"], icon_id);
+    assert_eq!(mf_feed["icon"]["feed_id"], feed_id);
+
+    // Added without fetching, then refreshed: the refresh finds the icon
+    // before answering. B has only an oversized icon and an HTML favicon;
+    // C names its logo in the feed, served with a generic type.
+    let opml = format!(
+        r#"<?xml version="1.0"?><opml version="2.0"><body>
+        <outline type="rss" text="B" xmlUrl="{base}/b/feed.xml"/>
+        <outline type="rss" text="C" xmlUrl="{base}/c/feed.xml"/>
+        </body></opml>"#
+    );
+    let (status, report) = t
+        .send(Method::POST, "/api/v1/opml", &auth, Body::from(opml))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    let (_, list) = t
+        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .await;
+    let id_of = |text: &str| {
+        list["feeds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["feed_url"].as_str().unwrap().contains(text))
+            .unwrap()["id"]
+            .as_i64()
+            .unwrap()
+    };
+    let (b, c) = (id_of("/b/"), id_of("/c/"));
+
+    let (_, result) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/feeds/{b}/refresh"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(result["result"], "updated", "{result}");
+    let (_, feed_b) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/feeds/{b}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert!(feed_b["icon_id"].is_null(), "{feed_b}");
+    assert!(
+        feed_b["last_error"].is_null(),
+        "icon failures don't touch the feed"
+    );
+    let uid = t.store.user_by_username("kyle").await.unwrap().unwrap().id;
+    let stored = t.store.feed(uid, b).await.unwrap();
+    assert!(stored.icon_checked_at.is_some());
+
+    let (_, result) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/feeds/{c}/refresh"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(result["result"], "updated", "{result}");
+    let (_, feed_c) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/feeds/{c}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    let logo_id = feed_c["icon_id"].as_i64().expect("logo from the feed");
+    assert_ne!(logo_id, icon_id);
+    let logo = t.store.icon(logo_id).await.unwrap();
+    assert_eq!(logo.mime_type, "image/gif");
+    assert_eq!(logo.data, GIF_LOGO);
+}

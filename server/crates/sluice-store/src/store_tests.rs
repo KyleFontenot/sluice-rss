@@ -308,3 +308,39 @@ async fn entry_upsert_filter_state_and_sync() {
         2
     );
 }
+
+#[tokio::test]
+async fn icons_are_shared_by_hash_and_pruned() {
+    let (store, user) = setup().await;
+    let a = store
+        .create_feed(user.id, "https://a.example/feed", None, None, None)
+        .await
+        .unwrap();
+    let b = store
+        .create_feed(user.id, "https://b.example/feed", None, None, None)
+        .await
+        .unwrap();
+    let id = store.save_icon("h1", "image/png", b"png").await.unwrap();
+    assert_eq!(
+        store.save_icon("h1", "image/png", b"png").await.unwrap(),
+        id
+    );
+    store.record_icon_check(a.id, Some(id)).await.unwrap();
+    store.record_icon_check(b.id, Some(id)).await.unwrap();
+    // Not finding an icon later keeps the one the feed has.
+    store.record_icon_check(a.id, None).await.unwrap();
+    let a = store.feed(user.id, a.id).await.unwrap();
+    assert_eq!(a.icon_id, Some(id));
+    assert!(a.icon_checked_at.is_some());
+    let icon = store.icon(id).await.unwrap();
+    assert_eq!(
+        (icon.mime_type.as_str(), icon.data.as_slice()),
+        ("image/png", &b"png"[..])
+    );
+
+    assert_eq!(store.prune_icons().await.unwrap(), 0);
+    store.delete_feed(user.id, a.id).await.unwrap();
+    store.delete_feed(user.id, b.id).await.unwrap();
+    assert_eq!(store.prune_icons().await.unwrap(), 1);
+    assert!(matches!(store.icon(id).await, Err(StoreError::NotFound)));
+}

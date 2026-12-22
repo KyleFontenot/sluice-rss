@@ -12,6 +12,9 @@ use url::Url;
 pub struct ParsedFeed {
     pub title: Option<String>,
     pub site_url: Option<String>,
+    /// The feed's own icon (Atom `icon`, JSON Feed `favicon`) or else its
+    /// logo (RSS `image`, Atom `logo`, JSON Feed `icon`).
+    pub icon_url: Option<String>,
     pub entries: Vec<NewEntry>,
 }
 
@@ -35,6 +38,12 @@ pub fn parse_feed(body: &[u8], base: &Url) -> Result<ParsedFeed, ParseError> {
         .find(|l| l.rel.as_deref().is_none_or(|r| r == "alternate") && l.href != base.as_str())
         .and_then(|l| absolute(&l.href, base));
 
+    let icon_url = feed
+        .icon
+        .iter()
+        .chain(feed.logo.iter())
+        .find_map(|image| absolute(&image.uri, base));
+
     let entries = feed
         .entries
         .into_iter()
@@ -46,6 +55,7 @@ pub fn parse_feed(body: &[u8], base: &Url) -> Result<ParsedFeed, ParseError> {
             .map(|t| plain_text(&t.content))
             .filter(|t| !t.is_empty()),
         site_url,
+        icon_url,
         entries,
     })
 }

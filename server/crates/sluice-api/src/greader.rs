@@ -325,7 +325,11 @@ async fn subscription_list(
                 "categories": cats,
                 "url": f.feed_url,
                 "htmlUrl": f.site_url.clone().unwrap_or_default(),
-                "iconUrl": "",
+                // Absolute, so only when the public base URL is known.
+                "iconUrl": match (&state.base_url, f.icon_id) {
+                    (Some(base), Some(id)) => format!("{base}/api/v1/icons/{id}"),
+                    _ => String::new(),
+                },
             })
         })
         .collect();

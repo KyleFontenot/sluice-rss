@@ -39,6 +39,8 @@ pub fn router() -> Router<AppState> {
             get(get_feed).patch(update_feed).delete(delete_feed),
         )
         .route("/feeds/{id}/refresh", post(refresh_feed))
+        // Unauthenticated: web views load icons with <img>, which can't send a token.
+        .route("/icons/{id}", get(get_icon))
         .route("/discover", post(discover))
         .route("/entries", get(list_entries))
         .route("/entries/state", post(set_state))
@@ -113,6 +115,8 @@ pub struct FeedJson {
     kind: String,
     /// off, flag or hide; null follows the AI settings.
     ai_triage: Option<String>,
+    /// The feed's icon, served at `/api/v1/icons/{icon_id}`.
+    icon_id: Option<i64>,
 }
 
 fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
@@ -133,6 +137,7 @@ fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
         scraper_selector: f.scraper_selector.clone(),
         kind: f.kind.clone(),
         ai_triage: f.ai_triage.clone(),
+        icon_id: f.icon_id,
     }
 }
 
@@ -490,7 +495,7 @@ async fn refresh_feed(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let feed = state.store.feed(user.id(), id).await?;
-    let body = match state.engine.refresh(&feed).await {
+    let body = match state.engine.refresh_now(&feed).await {
         RefreshOutcome::NotModified => serde_json::json!({ "result": "not_modified" }),
         RefreshOutcome::Updated { inserted, updated } => {
             serde_json::json!({ "result": "updated", "inserted": inserted, "updated": updated })
@@ -498,6 +503,30 @@ async fn refresh_feed(
         RefreshOutcome::Failed(error) => serde_json::json!({ "result": "failed", "error": error }),
     };
     Ok(Json(body))
+}
+
+/// A feed icon. Needs no token: icons aren't private and web views load
+/// them with `<img>`. An icon's id changes whenever its bytes do, so it can
+/// be cached for good.
+async fn get_icon(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Response> {
+    let icon = state.store.icon(id).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, icon.mime_type),
+            (
+                header::CACHE_CONTROL,
+                "public, max-age=604800, immutable".to_owned(),
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+            // SVG can carry scripts: never run them on Sluice's origin.
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox".to_owned(),
+            ),
+        ],
+        icon.data,
+    )
+        .into_response())
 }
 
 /// Queues every feed for a check and returns immediately.

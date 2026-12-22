@@ -8,7 +8,7 @@ macro_rules! columns {
     () => {
         "id, user_id, category_id, feed_url, site_url, title, etag, last_modified, \
      last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
-     full_text, scraper_selector, kind, ai_triage"
+     full_text, scraper_selector, kind, ai_triage, icon_id, icon_checked_at"
     };
 }
 

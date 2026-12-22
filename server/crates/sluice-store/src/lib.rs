@@ -6,6 +6,7 @@ mod categories;
 mod changes;
 mod entries;
 mod feeds;
+mod icons;
 pub mod model;
 mod retention;
 mod rules;
