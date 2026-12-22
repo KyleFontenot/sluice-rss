@@ -9,7 +9,7 @@ After=network-online.target
 [Container]
 ContainerName=sluice
 # Locally built image. For a published release use, for example:
-#   Image=ghcr.io/OWNER/sluice-rss:latest
+#   Image=ghcr.io/kylefontenot/sluice-rss:latest
 #   AutoUpdate=registry
 Image=localhost/sluice-rss:latest
 AutoUpdate=local

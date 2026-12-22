@@ -1,6 +1,6 @@
 name: Release image
 
-# Pushing a tag such as v0.2.0 publishes ghcr.io/<owner>/sluice-rss:0.2.0 and :latest.
+# Pushing a tag such as v0.2.0 publishes ghcr.io/kylefontenot/sluice-rss:0.2.0 and :latest.
 on:
   push:
     tags: ["v*"]
@@ -24,7 +24,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/sluice-rss
+          images: ghcr.io/kylefontenot/sluice-rss
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

@@ -54,7 +54,7 @@ make update     # rebuild the image, then `podman auto-update` restarts Sluice o
 ```
 
 Once releases are published to GHCR, switch `sluice.container` to
-`Image=ghcr.io/OWNER/sluice-rss:latest` with `AutoUpdate=registry`, and enable
+`Image=ghcr.io/kylefontenot/sluice-rss:latest` with `AutoUpdate=registry`, and enable
 `podman-auto-update.timer` for unattended updates.
 
 ## Backups
