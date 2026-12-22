@@ -13,7 +13,8 @@ use axum::{Json, Router};
 use serde::{Deserialize, Deserializer, Serialize};
 use sluice_sources::RefreshOutcome;
 use sluice_store::{
-    Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed, FeedUpdate, MarkScope, User,
+    Channel, ChannelUpdate, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, FeedInput,
+    FeedWithCounts, MarkScope, Membership, MembershipUpdate, User,
 };
 
 use crate::AppState;
@@ -28,18 +29,25 @@ pub fn router() -> Router<AppState> {
         .route("/me/password", post(change_password))
         .route("/tokens", get(list_tokens).post(create_token))
         .route("/tokens/{id}", delete(revoke_token))
-        .route("/categories", get(list_categories).post(create_category))
+        .route("/channels", get(list_channels).post(create_channel))
+        .route("/channels/refresh", post(refresh_all))
         .route(
-            "/categories/{id}",
-            axum::routing::patch(rename_category).delete(delete_category),
+            "/channels/{id}",
+            get(get_channel)
+                .patch(update_channel)
+                .delete(delete_channel),
         )
+        .route("/channels/{id}/refresh", post(refresh_channel))
         .route("/feeds", get(list_feeds).post(create_feed))
-        .route("/feeds/refresh", post(refresh_all))
         .route(
             "/feeds/{id}",
             get(get_feed).patch(update_feed).delete(delete_feed),
         )
-        .route("/feeds/{id}/refresh", post(refresh_feed))
+        .route("/feeds/{id}/channels", get(feed_channels))
+        .route(
+            "/feeds/{id}/channels/{channel_id}",
+            axum::routing::put(put_membership).delete(delete_membership),
+        )
         // Unauthenticated: web views load icons with <img>, which can't send a token.
         .route("/icons/{id}", get(get_icon))
         .route("/discover", post(discover))
@@ -97,55 +105,98 @@ impl From<&User> for UserJson {
 }
 
 #[derive(Serialize)]
-pub struct FeedJson {
+pub struct ChannelJson {
     id: i64,
     title: String,
-    feed_url: String,
+    /// Where the channel is fetched from.
+    url: String,
     site_url: Option<String>,
-    category_id: Option<i64>,
-    unread_count: i64,
+    /// `regular`, `saved` (pages saved by URL) or `digest`.
+    kind: String,
+    /// The channel's icon, served at `/api/v1/icons/{icon_id}`.
+    icon_id: Option<i64>,
+    full_text: bool,
+    scraper_selector: Option<String>,
+    /// off, flag or hide; null follows the AI settings.
+    ai_triage: Option<String>,
     disabled: bool,
     last_checked_at: Option<String>,
     next_check_at: Option<String>,
-    error_count: i64,
     last_error: Option<String>,
+    error_count: i64,
+    unread_count: i64,
     created_at: String,
-    full_text: bool,
-    scraper_selector: Option<String>,
-    /// `feed`, `saved` (pages saved by URL) or `digest`.
-    kind: String,
-    /// off, flag or hide; null follows the AI settings.
-    ai_triage: Option<String>,
-    /// The feed's icon, served at `/api/v1/icons/{icon_id}`.
-    icon_id: Option<i64>,
+    /// The Feeds the channel is in, in Feed order.
+    feed_ids: Vec<i64>,
 }
 
-fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
-    FeedJson {
-        id: f.id,
-        title: f.display_title().to_owned(),
-        feed_url: f.feed_url.clone(),
-        site_url: f.site_url.clone(),
-        category_id: f.category_id,
-        unread_count: unread.get(&f.id).copied().unwrap_or(0),
-        disabled: f.disabled,
-        last_checked_at: f.last_checked_at.clone(),
-        next_check_at: f.next_check_at.clone(),
-        error_count: f.error_count,
-        last_error: f.last_error.clone(),
-        created_at: f.created_at.clone(),
-        full_text: f.full_text,
-        scraper_selector: f.scraper_selector.clone(),
-        kind: f.kind.clone(),
-        ai_triage: f.ai_triage.clone(),
-        icon_id: f.icon_id,
+/// What rendering channels needs besides the channels themselves.
+pub(crate) struct ChannelContext {
+    unread: HashMap<i64, i64>,
+    feed_ids: HashMap<i64, Vec<i64>>,
+}
+
+impl ChannelContext {
+    pub(crate) async fn load(state: &AppState, user_id: i64) -> ApiResult<Self> {
+        Ok(Self {
+            unread: state.store.entry_counts(user_id).await?.unread,
+            feed_ids: state.store.feed_ids_by_channel(user_id).await?,
+        })
+    }
+
+    fn json(&self, c: &Channel) -> ChannelJson {
+        ChannelJson {
+            id: c.id,
+            title: c.display_title().to_owned(),
+            url: c.feed_url.clone(),
+            site_url: c.site_url.clone(),
+            kind: c.kind_name().to_owned(),
+            icon_id: c.icon_id,
+            full_text: c.full_text,
+            scraper_selector: c.scraper_selector.clone(),
+            ai_triage: c.ai_triage.clone(),
+            disabled: c.disabled,
+            last_checked_at: c.last_checked_at.clone(),
+            next_check_at: c.next_check_at.clone(),
+            last_error: c.last_error.clone(),
+            error_count: c.error_count,
+            unread_count: self.unread.get(&c.id).copied().unwrap_or(0),
+            created_at: c.created_at.clone(),
+            feed_ids: self.feed_ids.get(&c.id).cloned().unwrap_or_default(),
+        }
+    }
+}
+
+async fn channel_json(state: &AppState, user_id: i64, c: &Channel) -> ApiResult<ChannelJson> {
+    Ok(ChannelContext::load(state, user_id).await?.json(c))
+}
+
+#[derive(Serialize)]
+struct MembershipJson {
+    feed_id: i64,
+    channel_id: i64,
+    weight: f64,
+    /// off, flag or hide in this Feed; null follows the channel.
+    ai_triage: Option<String>,
+    position: i64,
+}
+
+impl From<&Membership> for MembershipJson {
+    fn from(m: &Membership) -> Self {
+        Self {
+            feed_id: m.feed_id,
+            channel_id: m.channel_id,
+            weight: m.weight,
+            ai_triage: m.ai_triage.clone(),
+            position: m.position,
+        }
     }
 }
 
 #[derive(Serialize)]
 pub(crate) struct EntryJson {
     id: i64,
-    feed_id: i64,
+    channel_id: i64,
     url: String,
     title: String,
     author: Option<String>,
@@ -164,7 +215,7 @@ pub(crate) struct EntryJson {
     score: i64,
     /// Whether `content` is the extracted article rather than the feed's text.
     full_text: bool,
-    /// Other feeds that carried the same story.
+    /// Other channels that carried the same story.
     also_in: Vec<i64>,
     /// When saved for later; null when not on the reading list.
     saved_at: Option<String>,
@@ -181,7 +232,7 @@ pub(crate) struct AiVerdictJson {
     reason: Option<String>,
 }
 
-/// Renders entries with the feeds their duplicates came from.
+/// Renders entries with the channels their duplicates came from.
 pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResult<Vec<EntryJson>> {
     let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
     let mut sources = state.store.duplicate_sources(&ids).await?;
@@ -189,11 +240,11 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
         .iter()
         .map(|e| {
             let mut json = entry_json(e);
-            if let Some(mut feeds) = sources.remove(&e.id) {
-                feeds.retain(|f| *f != e.feed_id);
-                feeds.sort_unstable();
-                feeds.dedup();
-                json.also_in = feeds;
+            if let Some(mut channels) = sources.remove(&e.id) {
+                channels.retain(|c| *c != e.channel_id);
+                channels.sort_unstable();
+                channels.dedup();
+                json.also_in = channels;
             }
             json
         })
@@ -203,7 +254,7 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
 fn entry_json(e: &Entry) -> EntryJson {
     EntryJson {
         id: e.id,
-        feed_id: e.feed_id,
+        channel_id: e.channel_id,
         url: e.url.clone(),
         title: e.title.clone(),
         author: e.author.clone(),
@@ -374,115 +425,62 @@ async fn revoke_token(
     Ok(StatusCode::NO_CONTENT)
 }
 
-// ---- categories --------------------------------------------------------------
+// ---- channels ----------------------------------------------------------------
 
-async fn list_categories(
+async fn list_channels(
     State(state): State<AppState>,
     user: NativeUser,
 ) -> ApiResult<Json<serde_json::Value>> {
-    let list = state.store.categories_with_counts(user.id()).await?;
-    Ok(Json(serde_json::json!({ "categories": list })))
+    let channels = state.store.channels(user.id()).await?;
+    let ctx = ChannelContext::load(&state, user.id()).await?;
+    let list: Vec<_> = channels.iter().map(|c| ctx.json(c)).collect();
+    Ok(Json(serde_json::json!({ "channels": list })))
+}
+
+async fn get_channel(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<ChannelJson>> {
+    let channel = state.store.channel(user.id(), id).await?;
+    Ok(Json(channel_json(&state, user.id(), &channel).await?))
 }
 
 #[derive(Deserialize)]
-struct CategoryBody {
-    title: String,
-}
-
-async fn create_category(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Json(body): Json<CategoryBody>,
-) -> ApiResult<Response> {
-    if body.title.trim().is_empty() {
-        return Err(ApiError::bad_request("title is required"));
-    }
-    let category = state.store.create_category(user.id(), &body.title).await?;
-    Ok((StatusCode::CREATED, Json(category)).into_response())
-}
-
-async fn rename_category(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-    Json(body): Json<CategoryBody>,
-) -> ApiResult<Json<sluice_store::Category>> {
-    if body.title.trim().is_empty() {
-        return Err(ApiError::bad_request("title is required"));
-    }
-    Ok(Json(
-        state
-            .store
-            .rename_category(user.id(), id, &body.title)
-            .await?,
-    ))
-}
-
-async fn delete_category(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<StatusCode> {
-    state.store.delete_category(user.id(), id).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-// ---- feeds -------------------------------------------------------------------
-
-async fn list_feeds(
-    State(state): State<AppState>,
-    user: NativeUser,
-) -> ApiResult<Json<serde_json::Value>> {
-    let feeds = state.store.feeds(user.id()).await?;
-    let counts = state.store.entry_counts(user.id()).await?;
-    let list: Vec<_> = feeds.iter().map(|f| feed_json(f, &counts.unread)).collect();
-    Ok(Json(serde_json::json!({ "feeds": list })))
-}
-
-async fn get_feed(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<Json<FeedJson>> {
-    let feed = state.store.feed(user.id(), id).await?;
-    let counts = state.store.entry_counts(user.id()).await?;
-    Ok(Json(feed_json(&feed, &counts.unread)))
-}
-
-#[derive(Deserialize)]
-struct CreateFeedBody {
+struct CreateChannelBody {
     url: String,
+    /// Feeds to add the channel to; none by default.
     #[serde(default)]
-    category_id: Option<i64>,
+    feed_ids: Vec<i64>,
     #[serde(default)]
     title: Option<String>,
 }
 
-async fn create_feed(
+async fn create_channel(
     State(state): State<AppState>,
     user: NativeUser,
-    Json(body): Json<CreateFeedBody>,
+    Json(body): Json<CreateChannelBody>,
 ) -> ApiResult<Response> {
-    let feed = state
+    let mut feed_ids = body.feed_ids;
+    feed_ids.sort_unstable();
+    feed_ids.dedup();
+    let channel = state
         .engine
-        .subscribe(
-            user.id(),
-            &body.url,
-            body.category_id,
-            body.title.as_deref(),
-        )
+        .subscribe(user.id(), &body.url, &feed_ids, body.title.as_deref())
         .await?;
-    let counts = state.store.entry_counts(user.id()).await?;
-    Ok((StatusCode::CREATED, Json(feed_json(&feed, &counts.unread))).into_response())
+    Ok((
+        StatusCode::CREATED,
+        Json(channel_json(&state, user.id(), &channel).await?),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
-struct UpdateFeedBody {
+struct UpdateChannelBody {
     title: Option<String>,
-    feed_url: Option<String>,
+    /// The fetch URL.
+    url: Option<String>,
     site_url: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
-    category_id: Option<Option<i64>>,
     disabled: Option<bool>,
     full_text: Option<bool>,
     /// CSS selector for the article body; null clears it.
@@ -491,22 +489,24 @@ struct UpdateFeedBody {
     /// off, flag or hide; null follows the AI settings.
     #[serde(default, deserialize_with = "double_option")]
     ai_triage: Option<Option<String>>,
+    /// The Feeds the channel should be in: it joins the missing ones (with
+    /// default settings) and leaves the others.
+    feed_ids: Option<Vec<i64>>,
 }
 
-async fn update_feed(
+async fn update_channel(
     State(state): State<AppState>,
     user: NativeUser,
     Path(id): Path<i64>,
-    Json(body): Json<UpdateFeedBody>,
-) -> ApiResult<Json<FeedJson>> {
-    let update = FeedUpdate {
+    Json(body): Json<UpdateChannelBody>,
+) -> ApiResult<Json<ChannelJson>> {
+    let update = ChannelUpdate {
         title: body
             .title
             .map(|t| t.trim().to_owned())
             .filter(|t| !t.is_empty()),
-        feed_url: body.feed_url,
+        feed_url: body.url,
         site_url: body.site_url,
-        category_id: body.category_id,
         disabled: body.disabled,
         full_text: body.full_text,
         scraper_selector: body.scraper_selector,
@@ -525,28 +525,43 @@ async fn update_feed(
             "scraper_selector is not a valid CSS selector",
         ));
     }
-    let feed = state.store.update_feed(user.id(), id, update).await?;
-    let counts = state.store.entry_counts(user.id()).await?;
-    Ok(Json(feed_json(&feed, &counts.unread)))
+    let uid = user.id();
+    state.store.channel(uid, id).await?;
+    if let Some(wanted) = &body.feed_ids {
+        for feed_id in wanted {
+            state.store.feed(uid, *feed_id).await?;
+        }
+        let current = state.store.channel_feed_ids(id).await?;
+        for feed_id in wanted {
+            if !current.contains(feed_id) {
+                state.store.add_to_feed(uid, *feed_id, id).await?;
+            }
+        }
+        for feed_id in current.iter().filter(|f| !wanted.contains(f)) {
+            state.store.remove_from_feed(uid, *feed_id, id).await?;
+        }
+    }
+    let channel = state.store.update_channel(uid, id, update).await?;
+    Ok(Json(channel_json(&state, uid, &channel).await?))
 }
 
-async fn delete_feed(
+async fn delete_channel(
     State(state): State<AppState>,
     user: NativeUser,
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
-    state.store.delete_feed(user.id(), id).await?;
+    state.store.delete_channel(user.id(), id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Checks one feed now and reports what happened.
-async fn refresh_feed(
+/// Checks one channel now and reports what happened.
+async fn refresh_channel(
     State(state): State<AppState>,
     user: NativeUser,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<serde_json::Value>> {
-    let feed = state.store.feed(user.id(), id).await?;
-    let body = match state.engine.refresh_now(&feed).await {
+    let channel = state.store.channel(user.id(), id).await?;
+    let body = match state.engine.refresh_now(&channel).await {
         RefreshOutcome::NotModified => serde_json::json!({ "result": "not_modified" }),
         RefreshOutcome::Updated { inserted, updated } => {
             serde_json::json!({ "result": "updated", "inserted": inserted, "updated": updated })
@@ -556,7 +571,237 @@ async fn refresh_feed(
     Ok(Json(body))
 }
 
-/// A feed icon. Needs no token: icons aren't private and web views load
+// ---- Feeds -------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct FeedJson {
+    id: i64,
+    title: String,
+    position: i64,
+    use_proportions: bool,
+    /// chronological, diverse or strictly_diverse.
+    order: String,
+    allow_quantity_overflow: bool,
+    channel_count: i64,
+    unread_count: i64,
+}
+
+impl From<FeedWithCounts> for FeedJson {
+    fn from(f: FeedWithCounts) -> Self {
+        Self {
+            id: f.id,
+            title: f.title,
+            position: f.position,
+            use_proportions: f.use_proportions,
+            order: f.order,
+            allow_quantity_overflow: f.allow_quantity_overflow,
+            channel_count: f.channel_count,
+            unread_count: f.unread_count,
+        }
+    }
+}
+
+async fn feeds_json(state: &AppState, user_id: i64) -> ApiResult<Vec<FeedJson>> {
+    Ok(state
+        .store
+        .feeds_with_counts(user_id)
+        .await?
+        .into_iter()
+        .map(FeedJson::from)
+        .collect())
+}
+
+async fn one_feed_json(state: &AppState, user_id: i64, id: i64) -> ApiResult<FeedJson> {
+    feeds_json(state, user_id)
+        .await?
+        .into_iter()
+        .find(|f| f.id == id)
+        .ok_or_else(ApiError::not_found)
+}
+
+async fn list_feeds(
+    State(state): State<AppState>,
+    user: NativeUser,
+) -> ApiResult<Json<serde_json::Value>> {
+    Ok(Json(
+        serde_json::json!({ "feeds": feeds_json(&state, user.id()).await? }),
+    ))
+}
+
+async fn get_feed(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<FeedJson>> {
+    Ok(Json(one_feed_json(&state, user.id(), id).await?))
+}
+
+#[derive(Deserialize)]
+struct FeedBody {
+    title: Option<String>,
+    position: Option<i64>,
+    use_proportions: Option<bool>,
+    order: Option<String>,
+    allow_quantity_overflow: Option<bool>,
+}
+
+impl FeedBody {
+    fn input(self) -> ApiResult<FeedInput> {
+        if self.title.as_deref().is_some_and(|t| t.trim().is_empty()) {
+            return Err(ApiError::bad_request("title can't be empty"));
+        }
+        if let Some(order) = &self.order
+            && !sluice_store::FEED_ORDERS.contains(&order.as_str())
+        {
+            return Err(ApiError::bad_request(
+                "order must be chronological, diverse or strictly_diverse",
+            ));
+        }
+        Ok(FeedInput {
+            title: self.title.map(|t| t.trim().to_owned()),
+            position: self.position,
+            use_proportions: self.use_proportions,
+            order: self.order,
+            allow_quantity_overflow: self.allow_quantity_overflow,
+        })
+    }
+}
+
+async fn create_feed(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Json(body): Json<FeedBody>,
+) -> ApiResult<Response> {
+    if body.title.is_none() {
+        return Err(ApiError::bad_request("title is required"));
+    }
+    let feed = state.store.create_feed(user.id(), body.input()?).await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(one_feed_json(&state, user.id(), feed.id).await?),
+    )
+        .into_response())
+}
+
+async fn update_feed(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path(id): Path<i64>,
+    Json(body): Json<FeedBody>,
+) -> ApiResult<Json<FeedJson>> {
+    state
+        .store
+        .update_feed(user.id(), id, body.input()?)
+        .await?;
+    Ok(Json(one_feed_json(&state, user.id(), id).await?))
+}
+
+/// Deletes a Feed; its channels stay. 409 for the user's last Feed.
+async fn delete_feed(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    state.store.delete_feed(user.id(), id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// A Feed's channels with their settings there, in order.
+async fn feed_channels(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let uid = user.id();
+    let memberships = state.store.feed_memberships(uid, id).await?;
+    let channels: HashMap<i64, Channel> = state
+        .store
+        .channels_in_feed(uid, id)
+        .await?
+        .into_iter()
+        .map(|c| (c.id, c))
+        .collect();
+    let ctx = ChannelContext::load(&state, uid).await?;
+    let list: Vec<serde_json::Value> = memberships
+        .iter()
+        .filter_map(|m| {
+            let channel = channels.get(&m.channel_id)?;
+            let mut v = serde_json::to_value(MembershipJson::from(m)).ok()?;
+            v["channel"] = serde_json::to_value(ctx.json(channel)).ok()?;
+            Some(v)
+        })
+        .collect();
+    Ok(Json(serde_json::json!({ "channels": list })))
+}
+
+#[derive(Deserialize, Default)]
+struct MembershipBody {
+    weight: Option<f64>,
+    /// off, flag or hide in this Feed; null follows the channel.
+    #[serde(default, deserialize_with = "double_option")]
+    ai_triage: Option<Option<String>>,
+    position: Option<i64>,
+}
+
+/// Adds a channel to a Feed (201) or changes its settings there (200).
+async fn put_membership(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path((feed_id, channel_id)): Path<(i64, i64)>,
+    body: Option<Json<MembershipBody>>,
+) -> ApiResult<Response> {
+    let body = body.map(|Json(b)| b).unwrap_or_default();
+    if let Some(w) = body.weight
+        && !(w.is_finite() && w > 0.0)
+    {
+        return Err(ApiError::bad_request("weight must be a number above 0"));
+    }
+    if let Some(Some(mode)) = &body.ai_triage
+        && !sluice_store::TRIAGE_MODES.contains(&mode.as_str())
+    {
+        return Err(ApiError::bad_request("ai_triage must be off, flag or hide"));
+    }
+    let uid = user.id();
+    let existed = state
+        .store
+        .membership(uid, feed_id, channel_id)
+        .await
+        .is_ok();
+    let m = state
+        .store
+        .set_membership(
+            uid,
+            feed_id,
+            channel_id,
+            MembershipUpdate {
+                weight: body.weight,
+                ai_triage: body.ai_triage,
+                position: body.position,
+            },
+        )
+        .await?;
+    let status = if existed {
+        StatusCode::OK
+    } else {
+        StatusCode::CREATED
+    };
+    Ok((status, Json(MembershipJson::from(&m))).into_response())
+}
+
+/// Takes a channel out of a Feed; the channel stays.
+async fn delete_membership(
+    State(state): State<AppState>,
+    user: NativeUser,
+    Path((feed_id, channel_id)): Path<(i64, i64)>,
+) -> ApiResult<StatusCode> {
+    state
+        .store
+        .remove_from_feed(user.id(), feed_id, channel_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// A channel icon. Needs no token: icons aren't private and web views load
 /// them with `<img>`. An icon's id changes whenever its bytes do, so it can
 /// be cached for good.
 async fn get_icon(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Response> {
@@ -580,7 +825,7 @@ async fn get_icon(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResu
         .into_response())
 }
 
-/// Queues every feed for a check and returns immediately.
+/// Queues every channel for a check and returns immediately.
 async fn refresh_all(State(state): State<AppState>, user: NativeUser) -> ApiResult<StatusCode> {
     state.store.schedule_now(user.id(), None).await?;
     state.engine.wake();
@@ -616,8 +861,10 @@ struct EntriesQuery {
     saved: Option<bool>,
     /// true: only the Filtered bin; false: leave filtered entries out.
     filtered: Option<bool>,
+    /// One channel.
+    channel_id: Option<i64>,
+    /// The channels of one Feed (plain chronological for now).
     feed_id: Option<i64>,
-    category_id: Option<i64>,
     q: Option<String>,
     before_id: Option<i64>,
     after_id: Option<i64>,
@@ -670,8 +917,8 @@ async fn list_entries(
         starred: q.starred,
         saved: q.saved,
         filtered: q.filtered,
+        channel_id: q.channel_id,
         feed_id: q.feed_id,
-        category_id: q.category_id,
         search: q.q,
         before_id: q.before_id,
         after_id: q.after_id,
@@ -742,8 +989,9 @@ async fn save_url(
 
 #[derive(Deserialize, Default)]
 struct MarkReadBody {
+    channel_id: Option<i64>,
+    /// The channels of a Feed.
     feed_id: Option<i64>,
-    category_id: Option<i64>,
     /// Only entries first seen at or before this time (RFC 3339).
     before: Option<String>,
 }
@@ -753,14 +1001,20 @@ async fn mark_read(
     user: NativeUser,
     Json(body): Json<MarkReadBody>,
 ) -> ApiResult<Json<serde_json::Value>> {
-    let scope = match (body.feed_id, body.category_id) {
+    let scope = match (body.channel_id, body.feed_id) {
         (Some(_), Some(_)) => {
             return Err(ApiError::bad_request(
-                "give feed_id or category_id, not both",
+                "give channel_id or feed_id, not both",
             ));
         }
-        (Some(id), None) => MarkScope::Feed(id),
-        (None, Some(id)) => MarkScope::Category(id),
+        (Some(id), None) => {
+            state.store.channel(user.id(), id).await?;
+            MarkScope::Channel(id)
+        }
+        (None, Some(id)) => {
+            state.store.feed(user.id(), id).await?;
+            MarkScope::Feed(id)
+        }
         (None, None) => MarkScope::All,
     };
     let before = match body.before.as_deref() {
@@ -788,8 +1042,10 @@ struct SyncQuery {
 
 #[derive(Serialize, Default)]
 struct Deleted {
+    channels: Vec<i64>,
     feeds: Vec<i64>,
-    categories: Vec<i64>,
+    /// `[feed_id, channel_id]` pairs.
+    memberships: Vec<[i64; 2]>,
     entries: Vec<i64>,
 }
 
@@ -815,45 +1071,79 @@ async fn sync(
     let cursor = changes.last().map_or(q.since.max(0), |c| c.seq);
 
     // Only the latest change per object matters.
-    let mut latest: HashMap<(String, i64), String> = HashMap::new();
+    let mut latest: HashMap<(String, i64, Option<i64>), String> = HashMap::new();
     for c in &changes {
-        latest.insert((c.object_type.clone(), c.object_id), c.op.clone());
+        latest.insert(
+            (c.object_type.clone(), c.object_id, c.object_id2),
+            c.op.clone(),
+        );
     }
     let mut deleted = Deleted::default();
     let mut upsert: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for ((kind, id), op) in &latest {
-        if op == "delete" {
-            match kind.as_str() {
-                "feed" => deleted.feeds.push(*id),
-                "category" => deleted.categories.push(*id),
-                _ => deleted.entries.push(*id),
+    let mut membership_upserts: HashSet<(i64, i64)> = HashSet::new();
+    for ((kind, id, id2), op) in &latest {
+        match (kind.as_str(), op.as_str()) {
+            ("membership", op) => {
+                let channel = id2.unwrap_or(0);
+                if op == "delete" {
+                    deleted.memberships.push([*id, channel]);
+                } else {
+                    membership_upserts.insert((*id, channel));
+                }
+                // A channel's feed_ids and a Feed's channel_count change with it.
+                upsert.entry("channel").or_default().insert(channel);
+                upsert.entry("feed").or_default().insert(*id);
             }
-        } else {
-            upsert.entry(kind.as_str()).or_default().insert(*id);
+            ("channel", "delete") => deleted.channels.push(*id),
+            ("feed", "delete") => deleted.feeds.push(*id),
+            (_, "delete") => deleted.entries.push(*id),
+            (kind, _) => {
+                upsert.entry(kind).or_default().insert(*id);
+            }
         }
+    }
+    // Objects deleted later in the same window are reported only as deletions.
+    if let Some(ids) = upsert.get_mut("channel") {
+        ids.retain(|id| !deleted.channels.contains(id));
+    }
+    if let Some(ids) = upsert.get_mut("feed") {
+        ids.retain(|id| !deleted.feeds.contains(id));
     }
 
     let uid = user.id();
-    let mut feeds = Vec::new();
-    if let Some(ids) = upsert.get("feed") {
-        let counts = state.store.entry_counts(uid).await?;
-        feeds = state
+    let mut channels = Vec::new();
+    if let Some(ids) = upsert.get("channel")
+        && !ids.is_empty()
+    {
+        let ctx = ChannelContext::load(&state, uid).await?;
+        channels = state
             .store
-            .feeds(uid)
+            .channels(uid)
             .await?
             .iter()
-            .filter(|f| ids.contains(&f.id))
-            .map(|f| feed_json(f, &counts.unread))
+            .filter(|c| ids.contains(&c.id))
+            .map(|c| ctx.json(c))
             .collect();
     }
-    let mut categories = Vec::new();
-    if let Some(ids) = upsert.get("category") {
-        categories = state
-            .store
-            .categories(uid)
+    let mut feeds = Vec::new();
+    if let Some(ids) = upsert.get("feed")
+        && !ids.is_empty()
+    {
+        feeds = feeds_json(&state, uid)
             .await?
             .into_iter()
-            .filter(|c| ids.contains(&c.id))
+            .filter(|f| ids.contains(&f.id))
+            .collect();
+    }
+    let mut memberships = Vec::new();
+    if !membership_upserts.is_empty() {
+        memberships = state
+            .store
+            .memberships(uid)
+            .await?
+            .iter()
+            .filter(|m| membership_upserts.contains(&(m.feed_id, m.channel_id)))
+            .map(MembershipJson::from)
             .collect();
     }
     let mut entries = Vec::new();
@@ -879,19 +1169,22 @@ async fn sync(
         deleted = Deleted::default();
     }
     for list in [
+        &mut deleted.channels,
         &mut deleted.feeds,
-        &mut deleted.categories,
         &mut deleted.entries,
     ] {
         list.sort_unstable();
+        list.dedup();
     }
+    deleted.memberships.sort_unstable();
 
     Ok(Json(serde_json::json!({
         "reset": false,
         "cursor": cursor,
         "has_more": has_more,
-        "categories": categories,
+        "channels": channels,
         "feeds": feeds,
+        "memberships": memberships,
         "entries": entries,
         "deleted": deleted,
     })))

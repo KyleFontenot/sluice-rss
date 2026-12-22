@@ -188,20 +188,21 @@ async fn subscribe_read_star_sync_and_opml() {
     let bearer = format!("Bearer {}", t.token().await);
     let auth = [("authorization", bearer.as_str())];
 
-    let (_, cat) = t
-        .json(
-            Method::POST,
-            "/api/v1/categories",
-            &auth,
-            json!({"title": "Hobbies"}),
-        )
-        .await;
-    let (status, feed) = t
+    let (status, cat) = t
         .json(
             Method::POST,
             "/api/v1/feeds",
             &auth,
-            json!({"url": feed_url, "category_id": cat["id"]}),
+            json!({"title": "Hobbies"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{cat}");
+    let (status, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/channels",
+            &auth,
+            json!({"url": feed_url, "feed_ids": [cat["id"]]}),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{feed}");
@@ -209,10 +210,12 @@ async fn subscribe_read_star_sync_and_opml() {
         (feed["title"].as_str(), feed["unread_count"].as_i64()),
         (Some("Keyboard Weekly"), Some(3))
     );
+    assert_eq!(feed["feed_ids"], json!([cat["id"]]));
+    assert_eq!(feed["kind"], "regular");
     let (status, _) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": feed_url}),
         )
@@ -224,7 +227,13 @@ async fn subscribe_read_star_sync_and_opml() {
         .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
         .await;
     assert_eq!(first["entries"].as_array().unwrap().len(), 3);
-    assert_eq!(first["feeds"].as_array().unwrap().len(), 1);
+    assert_eq!(first["channels"].as_array().unwrap().len(), 1);
+    // The new Feed and the default one, and the membership.
+    assert_eq!(first["feeds"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        first["memberships"],
+        json!([{"feed_id": cat["id"], "channel_id": feed["id"], "weight": 1.0, "ai_triage": null, "position": 0}])
+    );
     assert_eq!(first["has_more"], false);
     let cursor = first["cursor"].as_i64().unwrap();
 
@@ -286,7 +295,7 @@ async fn subscribe_read_star_sync_and_opml() {
             Method::POST,
             "/api/v1/entries/mark-read",
             &auth,
-            json!({"category_id": cat["id"]}),
+            json!({"feed_id": cat["id"]}),
         )
         .await;
     assert_eq!(marked["changed"], 2);
@@ -311,7 +320,7 @@ async fn subscribe_read_star_sync_and_opml() {
     let (status, _) = t
         .json(
             Method::DELETE,
-            &format!("/api/v1/feeds/{feed_id}"),
+            &format!("/api/v1/channels/{feed_id}"),
             &auth,
             Value::Null,
         )
@@ -325,8 +334,15 @@ async fn subscribe_read_star_sync_and_opml() {
             Value::Null,
         )
         .await;
-    assert_eq!(after["deleted"]["feeds"], json!([feed_id]));
+    assert_eq!(after["deleted"]["channels"], json!([feed_id]));
+    assert_eq!(
+        after["deleted"]["memberships"],
+        json!([[cat["id"], feed_id]])
+    );
+    assert_eq!(after["deleted"]["feeds"], json!([]));
     assert_eq!(after["deleted"]["entries"].as_array().unwrap().len(), 3);
+    // The Feed it was in is reported again, now with no channels.
+    assert_eq!(after["feeds"][0]["channel_count"], 0);
 }
 
 #[tokio::test]
@@ -595,10 +611,7 @@ async fn miniflux_client_flow() {
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, feeds) = t.json(Method::GET, "/v1/feeds", &auth, Value::Null).await;
-    assert_eq!(
-        feeds[0]["category"]["title"],
-        sluice_store::DEFAULT_CATEGORY
-    );
+    assert_eq!(feeds[0]["category"]["title"], sluice_store::DEFAULT_FEED);
 }
 
 #[tokio::test]
@@ -898,7 +911,7 @@ async fn rules_filtered_bin_and_rescue() {
     let (_, feed) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": feed_url}),
         )
@@ -954,7 +967,7 @@ async fn rules_filtered_bin_and_rescue() {
             Method::POST,
             "/api/v1/rules",
             &auth,
-            json!({"name": "No split talk", "field": "title", "pattern": "split", "action": "mute", "feed_id": feed_id}),
+            json!({"name": "No split talk", "field": "title", "pattern": "split", "action": "mute", "channel_id": feed_id}),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{rule}");
@@ -1052,7 +1065,7 @@ async fn feed_settings_and_retention() {
     let (_, feed) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": feed_url}),
         )
@@ -1062,7 +1075,7 @@ async fn feed_settings_and_retention() {
     let (status, _) = t
         .json(
             Method::PATCH,
-            &format!("/api/v1/feeds/{id}"),
+            &format!("/api/v1/channels/{id}"),
             &auth,
             json!({"scraper_selector": "[[["}),
         )
@@ -1071,7 +1084,7 @@ async fn feed_settings_and_retention() {
     let (_, feed) = t
         .json(
             Method::PATCH,
-            &format!("/api/v1/feeds/{id}"),
+            &format!("/api/v1/channels/{id}"),
             &auth,
             json!({"full_text": true, "scraper_selector": "article .body"}),
         )
@@ -1116,7 +1129,7 @@ async fn feed_settings_and_retention() {
     let (_, per_feed) = t
         .json(
             Method::PUT,
-            &format!("/api/v1/feeds/{id}/retention"),
+            &format!("/api/v1/channels/{id}/retention"),
             &auth,
             json!({"keep_last": 2, "expire_unread_days": 0}),
         )
@@ -1133,7 +1146,7 @@ async fn feed_settings_and_retention() {
     let (status, _) = t
         .json(
             Method::PUT,
-            &format!("/api/v1/feeds/{id}/retention"),
+            &format!("/api/v1/channels/{id}/retention"),
             &auth,
             json!({"keep_last": -1}),
         )
@@ -1142,7 +1155,7 @@ async fn feed_settings_and_retention() {
     let (status, _) = t
         .json(
             Method::GET,
-            "/api/v1/feeds/999/retention",
+            "/api/v1/channels/999/retention",
             &auth,
             Value::Null,
         )
@@ -1158,7 +1171,7 @@ async fn sync_reports_removed_entries_and_resets_old_cursors() {
     let feed_url = feed_server().await;
     t.json(
         Method::POST,
-        "/api/v1/feeds",
+        "/api/v1/channels",
         &auth,
         json!({"url": feed_url}),
     )
@@ -1244,7 +1257,7 @@ async fn save_for_later() {
     let (status, feed) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": format!("http://{addr}/feed.xml")}),
         )
@@ -1303,7 +1316,7 @@ async fn save_for_later() {
         keep_last: Some(1),
         ..sluice_store::Retention::DEFAULT
     };
-    t.store.prune_feed(feed_id, policy).await.unwrap();
+    t.store.prune_channel(feed_id, policy).await.unwrap();
     let (_, kept) = t
         .json(
             Method::GET,
@@ -1339,9 +1352,9 @@ async fn save_for_later() {
         .await;
     assert_eq!(again["id"], page["id"]);
     let (_, feeds) = t
-        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .json(Method::GET, "/api/v1/channels", &auth, Value::Null)
         .await;
-    let kinds: Vec<&str> = feeds["feeds"]
+    let kinds: Vec<&str> = feeds["channels"]
         .as_array()
         .unwrap()
         .iter()
@@ -1529,7 +1542,7 @@ async fn ai_triage_summaries_feedback_and_digests() {
     let (status, feed) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": format!("{base}/feed.xml")}),
         )
@@ -1629,7 +1642,7 @@ async fn ai_triage_summaries_feedback_and_digests() {
             Method::POST,
             "/api/v1/digests",
             &auth,
-            json!({"name": "Gadgets", "scope": "feed", "feed_id": feed["id"], "hour": 7, "utc_offset_minutes": -360}),
+            json!({"name": "Gadgets", "scope": "channel", "channel_id": feed["id"], "hour": 7, "utc_offset_minutes": -360}),
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{digest}");
@@ -1644,7 +1657,7 @@ async fn ai_triage_summaries_feedback_and_digests() {
             Method::POST,
             "/api/v1/digests",
             &auth,
-            json!({"name": "Bad", "scope": "feed"}),
+            json!({"name": "Bad", "scope": "channel"}),
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -1658,10 +1671,10 @@ async fn ai_triage_summaries_feedback_and_digests() {
     assert!(entry.content.contains("<h3>Audio</h3>"));
     assert!(entry.content.contains("Gadgets were in the news."));
     let (_, feeds) = t
-        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .json(Method::GET, "/api/v1/channels", &auth, Value::Null)
         .await;
     assert!(
-        feeds["feeds"]
+        feeds["channels"]
             .as_array()
             .unwrap()
             .iter()
@@ -1800,7 +1813,7 @@ async fn feed_icons_are_found_stored_and_served() {
     let (status, feed) = t
         .json(
             Method::POST,
-            "/api/v1/feeds",
+            "/api/v1/channels",
             &auth,
             json!({"url": format!("{base}/a/feed.xml")}),
         )
@@ -1812,7 +1825,7 @@ async fn feed_icons_are_found_stored_and_served() {
         let (_, f) = t
             .json(
                 Method::GET,
-                &format!("/api/v1/feeds/{feed_id}"),
+                &format!("/api/v1/channels/{feed_id}"),
                 &auth,
                 Value::Null,
             )
@@ -1854,7 +1867,7 @@ async fn feed_icons_are_found_stored_and_served() {
     let (_, sync) = t
         .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
         .await;
-    assert_eq!(sync["feeds"][0]["icon_id"], icon_id);
+    assert_eq!(sync["channels"][0]["icon_id"], icon_id);
 
     // Miniflux format.
     let (_, key) = t
@@ -1909,14 +1922,14 @@ async fn feed_icons_are_found_stored_and_served() {
         .await;
     assert_eq!(status, StatusCode::OK, "{report}");
     let (_, list) = t
-        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .json(Method::GET, "/api/v1/channels", &auth, Value::Null)
         .await;
     let id_of = |text: &str| {
-        list["feeds"]
+        list["channels"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|f| f["feed_url"].as_str().unwrap().contains(text))
+            .find(|f| f["url"].as_str().unwrap().contains(text))
             .unwrap()["id"]
             .as_i64()
             .unwrap()
@@ -1926,7 +1939,7 @@ async fn feed_icons_are_found_stored_and_served() {
     let (_, result) = t
         .json(
             Method::POST,
-            &format!("/api/v1/feeds/{b}/refresh"),
+            &format!("/api/v1/channels/{b}/refresh"),
             &auth,
             Value::Null,
         )
@@ -1935,7 +1948,7 @@ async fn feed_icons_are_found_stored_and_served() {
     let (_, feed_b) = t
         .json(
             Method::GET,
-            &format!("/api/v1/feeds/{b}"),
+            &format!("/api/v1/channels/{b}"),
             &auth,
             Value::Null,
         )
@@ -1946,13 +1959,13 @@ async fn feed_icons_are_found_stored_and_served() {
         "icon failures don't touch the feed"
     );
     let uid = t.store.user_by_username("kyle").await.unwrap().unwrap().id;
-    let stored = t.store.feed(uid, b).await.unwrap();
+    let stored = t.store.channel(uid, b).await.unwrap();
     assert!(stored.icon_checked_at.is_some());
 
     let (_, result) = t
         .json(
             Method::POST,
-            &format!("/api/v1/feeds/{c}/refresh"),
+            &format!("/api/v1/channels/{c}/refresh"),
             &auth,
             Value::Null,
         )
@@ -1961,7 +1974,7 @@ async fn feed_icons_are_found_stored_and_served() {
     let (_, feed_c) = t
         .json(
             Method::GET,
-            &format!("/api/v1/feeds/{c}"),
+            &format!("/api/v1/channels/{c}"),
             &auth,
             Value::Null,
         )
@@ -2046,4 +2059,689 @@ async fn change_password_keeps_this_device_and_signs_out_others() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED);
+}
+
+/// Feeds and channels on the native API: CRUD, memberships with per-Feed
+/// settings, the last-Feed rule and what sync reports.
+#[tokio::test]
+async fn native_feeds_channels_and_memberships() {
+    let t = TestApp::new().await;
+    let feed_url = feed_server().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+
+    // A new user starts with one Feed.
+    let (_, list) = t
+        .json(Method::GET, "/api/v1/feeds", &auth, Value::Null)
+        .await;
+    let feeds = list["feeds"].as_array().unwrap();
+    assert_eq!(feeds.len(), 1);
+    let default_id = feeds[0]["id"].as_i64().unwrap();
+    assert_eq!(
+        (
+            feeds[0]["title"].as_str(),
+            feeds[0]["use_proportions"].as_bool(),
+            feeds[0]["order"].as_str(),
+            feeds[0]["allow_quantity_overflow"].as_bool(),
+        ),
+        (
+            Some(sluice_store::DEFAULT_FEED),
+            Some(true),
+            Some("diverse"),
+            Some(true)
+        )
+    );
+
+    let (status, tech) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"title": "Tech", "order": "chronological", "use_proportions": false}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{tech}");
+    assert_eq!(
+        (tech["order"].as_str(), tech["position"].as_i64()),
+        (Some("chronological"), Some(1))
+    );
+    let tech_id = tech["id"].as_i64().unwrap();
+    let (_, morning) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"title": "Morning"}),
+        )
+        .await;
+    let morning_id = morning["id"].as_i64().unwrap();
+    for (body, why) in [
+        (json!({"title": "tech"}), "duplicate title"),
+        (json!({"title": "  "}), "empty title"),
+        (json!({"title": "X", "order": "random"}), "bad order"),
+        (json!({}), "no title"),
+    ] {
+        let (status, _) = t.json(Method::POST, "/api/v1/feeds", &auth, body).await;
+        assert!(status.is_client_error(), "{why}: {status}");
+    }
+    let (status, renamed) = t
+        .json(
+            Method::PATCH,
+            &format!("/api/v1/feeds/{morning_id}"),
+            &auth,
+            json!({"title": "Mornings", "allow_quantity_overflow": false, "order": "strictly_diverse"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{renamed}");
+    assert_eq!(
+        (
+            renamed["title"].as_str(),
+            renamed["allow_quantity_overflow"].as_bool(),
+            renamed["order"].as_str()
+        ),
+        (Some("Mornings"), Some(false), Some("strictly_diverse"))
+    );
+
+    // One channel in two Feeds with different weights.
+    let (status, channel) = t
+        .json(
+            Method::POST,
+            "/api/v1/channels",
+            &auth,
+            json!({"url": feed_url, "feed_ids": [tech_id, morning_id]}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{channel}");
+    let channel_id = channel["id"].as_i64().unwrap();
+    assert_eq!(channel["feed_ids"], json!([tech_id, morning_id]));
+    let (_, cursor) = t
+        .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
+        .await;
+    let cursor = cursor["cursor"].as_i64().unwrap();
+
+    let (status, m) = t
+        .json(
+            Method::PUT,
+            &format!("/api/v1/feeds/{tech_id}/channels/{channel_id}"),
+            &auth,
+            json!({"weight": 3.0, "ai_triage": "hide"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{m}");
+    assert_eq!(
+        m,
+        json!({"feed_id": tech_id, "channel_id": channel_id, "weight": 3.0, "ai_triage": "hide", "position": 0})
+    );
+    let (_, m) = t
+        .json(
+            Method::PUT,
+            &format!("/api/v1/feeds/{morning_id}/channels/{channel_id}"),
+            &auth,
+            json!({"weight": 0.5}),
+        )
+        .await;
+    assert_eq!(
+        (m["weight"].as_f64(), m["ai_triage"].clone()),
+        (Some(0.5), Value::Null)
+    );
+    for body in [
+        json!({"weight": 0}),
+        json!({"weight": -1}),
+        json!({"ai_triage": "maybe"}),
+    ] {
+        let (status, _) = t
+            .json(
+                Method::PUT,
+                &format!("/api/v1/feeds/{tech_id}/channels/{channel_id}"),
+                &auth,
+                body,
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    let (_, members) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/feeds/{tech_id}/channels"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    let members = members["channels"].as_array().unwrap();
+    assert_eq!(members.len(), 1);
+    assert_eq!(
+        (
+            members[0]["weight"].as_f64(),
+            members[0]["channel"]["title"].as_str()
+        ),
+        (Some(3.0), Some("Keyboard Weekly"))
+    );
+
+    // Entries by channel and by Feed.
+    for q in [
+        format!("channel_id={channel_id}"),
+        format!("feed_id={tech_id}"),
+    ] {
+        let (_, found) = t
+            .json(
+                Method::GET,
+                &format!("/api/v1/entries?{q}"),
+                &auth,
+                Value::Null,
+            )
+            .await;
+        assert_eq!(found["total"], 3, "{q}");
+        assert_eq!(found["entries"][0]["channel_id"], channel_id);
+    }
+    let (_, none) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/entries?feed_id={default_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(none["total"], 0);
+
+    // Sync carries the changed memberships.
+    let (_, delta) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/sync?since={cursor}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    let mut weights: Vec<(i64, f64)> = delta["memberships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["feed_id"].as_i64().unwrap(),
+                m["weight"].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    weights.sort_by_key(|w| w.0);
+    assert_eq!(weights, vec![(tech_id, 3.0), (morning_id, 0.5)]);
+    let cursor = delta["cursor"].as_i64().unwrap();
+
+    // Leaving a Feed keeps the channel; PATCH feed_ids sets the whole list.
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/feeds/{morning_id}/channels/{channel_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/feeds/{morning_id}/channels/{channel_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, ch) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/channels/{channel_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(ch["feed_ids"], json!([tech_id]));
+    let (status, ch) = t
+        .json(
+            Method::PATCH,
+            &format!("/api/v1/channels/{channel_id}"),
+            &auth,
+            json!({"feed_ids": [default_id], "full_text": true}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{ch}");
+    assert_eq!(
+        (ch["feed_ids"].clone(), ch["full_text"].as_bool()),
+        (json!([default_id]), Some(true))
+    );
+
+    // Deleting a Feed keeps its channels; sync reports the deletions.
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/feeds/{tech_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, delta) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/sync?since={cursor}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(delta["deleted"]["feeds"], json!([tech_id]));
+    assert_eq!(
+        delta["deleted"]["memberships"],
+        json!([[tech_id, channel_id], [morning_id, channel_id]])
+    );
+    assert_eq!(delta["memberships"][0]["feed_id"], default_id);
+    assert_eq!(delta["deleted"]["channels"], json!([]));
+    assert_eq!(delta["channels"][0]["feed_ids"], json!([default_id]));
+
+    // The last Feed can't be deleted.
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/feeds/{morning_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, body) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/feeds/{default_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    let (status, _) = t
+        .json(Method::GET, "/api/v1/feeds/999999", &auth, Value::Null)
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// A Miniflux feed has one category: its home Feed, even when the channel
+/// is in several Feeds.
+#[tokio::test]
+async fn miniflux_categories_with_multi_feed_channels() {
+    let t = TestApp::new().await;
+    let feed_url = feed_server().await;
+    let header = basic("kyle", PASSWORD);
+    let auth = [("authorization", header.as_str())];
+    let bearer = format!("Bearer {}", t.token().await);
+    let native = [("authorization", bearer.as_str())];
+
+    let (_, a) = t
+        .json(Method::POST, "/v1/categories", &auth, json!({"title": "A"}))
+        .await;
+    let (_, b) = t
+        .json(Method::POST, "/v1/categories", &auth, json!({"title": "B"}))
+        .await;
+    let (a, b) = (a["id"].as_i64().unwrap(), b["id"].as_i64().unwrap());
+    let (status, created) = t
+        .json(
+            Method::POST,
+            "/v1/feeds",
+            &auth,
+            json!({"feed_url": feed_url, "category_id": a}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let id = created["feed_id"].as_i64().unwrap();
+    // Also in B, natively: Miniflux still sees one category, A.
+    t.json(
+        Method::PUT,
+        &format!("/api/v1/feeds/{b}/channels/{id}"),
+        &native,
+        json!({"weight": 2.0}),
+    )
+    .await;
+    let category_of = |feed: &Value| feed["category"]["id"].as_i64().unwrap();
+    let (_, feed) = t
+        .json(Method::GET, &format!("/v1/feeds/{id}"), &auth, Value::Null)
+        .await;
+    assert_eq!(category_of(&feed), a);
+    let count = |cats: &Value, id: i64| {
+        let c = cats
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == id)
+            .unwrap();
+        (
+            c["feed_count"].as_i64().unwrap(),
+            c["total_unread"].as_i64().unwrap(),
+        )
+    };
+    let (_, cats) = t
+        .json(
+            Method::GET,
+            "/v1/categories?counts=true",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!((count(&cats, a), count(&cats, b)), ((1, 3), (0, 0)));
+    let (_, in_b) = t
+        .json(
+            Method::GET,
+            &format!("/v1/categories/{b}/entries"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(in_b["total"], 0);
+    let (_, in_a) = t
+        .json(
+            Method::GET,
+            &format!("/v1/categories/{a}/feeds"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(in_a.as_array().unwrap().len(), 1);
+
+    // Changing the category moves the home membership; B stays.
+    let (status, _) = t
+        .json(
+            Method::PUT,
+            &format!("/v1/feeds/{id}"),
+            &auth,
+            json!({"category_id": b}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (_, ch) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/channels/{id}"),
+            &native,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(ch["feed_ids"], json!([b]));
+    let (_, members) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/feeds/{b}/channels"),
+            &native,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(members["channels"][0]["weight"], 2.0, "settings in B kept");
+    let (_, entries) = t
+        .json(
+            Method::GET,
+            &format!("/v1/entries?category_id={b}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(entries["total"], 3);
+    let (status, _) = t
+        .json(
+            Method::PUT,
+            &format!("/v1/categories/{b}/mark-all-as-read"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, counters) = t
+        .json(Method::GET, "/v1/feeds/counters", &auth, Value::Null)
+        .await;
+    assert_eq!(counters["reads"][id.to_string()], 3);
+
+    // A channel in no Feed shows under the first category.
+    t.json(
+        Method::PATCH,
+        &format!("/api/v1/channels/{id}"),
+        &native,
+        json!({"feed_ids": []}),
+    )
+    .await;
+    let (_, cats) = t
+        .json(Method::GET, "/v1/categories", &auth, Value::Null)
+        .await;
+    let first = cats[0]["id"].as_i64().unwrap();
+    let (_, feed) = t
+        .json(Method::GET, &format!("/v1/feeds/{id}"), &auth, Value::Null)
+        .await;
+    assert_eq!(category_of(&feed), first);
+
+    // Without a category, a new feed goes into the first category.
+    let (_, other) = t
+        .json(
+            Method::POST,
+            "/v1/feeds",
+            &auth,
+            json!({"feed_url": format!("{feed_url}?2")}),
+        )
+        .await;
+    let other = other["feed_id"].as_i64().unwrap();
+    let (_, ch) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/channels/{other}"),
+            &native,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(ch["feed_ids"], json!([first]));
+
+    // Deleting categories keeps the feeds; the last one can't go.
+    for c in cats.as_array().unwrap().iter().skip(1) {
+        let (status, _) = t
+            .json(
+                Method::DELETE,
+                &format!("/v1/categories/{}", c["id"]),
+                &auth,
+                Value::Null,
+            )
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/v1/categories/{first}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let (_, feeds) = t.json(Method::GET, "/v1/feeds", &auth, Value::Null).await;
+    assert_eq!(feeds.as_array().unwrap().len(), 2);
+    assert!(
+        feeds
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|f| category_of(f) == first)
+    );
+}
+
+/// Google Reader labels are Feeds: a channel can carry several.
+#[tokio::test]
+async fn google_reader_labels_are_feeds() {
+    let t = TestApp::new().await;
+    let feed_url = feed_server().await;
+    let header = format!("GoogleLogin auth={}", t.token().await);
+    let auth = ("authorization", header.as_str());
+    let ct = ("content-type", "application/x-www-form-urlencoded");
+    let bearer = format!("Bearer {}", t.token().await);
+    let native = [("authorization", bearer.as_str())];
+    let edit = |fields: Vec<(&'static str, String)>| {
+        let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        form(&fields)
+    };
+
+    let stream = format!("feed/{feed_url}");
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/subscription/edit",
+            &[auth, ct],
+            edit(vec![
+                ("ac", "subscribe".into()),
+                ("s", stream.clone()),
+                ("a", "user/-/label/Tech".into()),
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/subscription/edit",
+            &[auth, ct],
+            edit(vec![
+                ("ac", "edit".into()),
+                ("s", stream.clone()),
+                ("a", "user/-/label/Morning".into()),
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let labels = |subs: &Value| -> Vec<String> {
+        let mut l: Vec<String> = subs["subscriptions"][0]["categories"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["label"].as_str().unwrap().to_owned())
+            .collect();
+        l.sort();
+        l
+    };
+    let (_, subs) = t
+        .send(
+            Method::GET,
+            "/reader/api/0/subscription/list?output=json",
+            &[auth],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(labels(&subs), ["Morning", "Tech"]);
+    let (_, feeds) = t
+        .json(Method::GET, "/api/v1/feeds", &native, Value::Null)
+        .await;
+    let titles: Vec<&str> = feeds["feeds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["title"].as_str().unwrap())
+        .collect();
+    assert!(titles.contains(&"Tech") && titles.contains(&"Morning"));
+
+    // Both labels count the channel's unread entries; items carry both.
+    let (_, counts) = t
+        .send(
+            Method::GET,
+            "/reader/api/0/unread-count?output=json",
+            &[auth],
+            Body::empty(),
+        )
+        .await;
+    for label in ["user/-/label/Tech", "user/-/label/Morning"] {
+        let c = counts["unreadcounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == label)
+            .unwrap();
+        assert_eq!(c["count"], 3, "{label}");
+    }
+    let (_, items) = t
+        .send(
+            Method::GET,
+            "/reader/api/0/stream/contents/user/-/label/Morning?output=json",
+            &[auth],
+            Body::empty(),
+        )
+        .await;
+    let items = items["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3);
+    let cats = items[0]["categories"].as_array().unwrap();
+    assert!(
+        cats.contains(&json!("user/-/label/Tech")) && cats.contains(&json!("user/-/label/Morning"))
+    );
+
+    // Removing a label takes the channel out of that Feed only.
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/subscription/edit",
+            &[auth, ct],
+            edit(vec![
+                ("ac", "edit".into()),
+                ("s", stream.clone()),
+                ("r", "user/-/label/Tech".into()),
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, subs) = t
+        .send(
+            Method::GET,
+            "/reader/api/0/subscription/list?output=json",
+            &[auth],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(labels(&subs), ["Morning"]);
+
+    // Marking a label read covers its channels.
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/mark-all-as-read",
+            &[auth, ct],
+            edit(vec![("s", "user/-/label/Morning".into())]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, unread) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?status=unread",
+            &native,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(unread["total"], 0);
+
+    // Renaming and deleting labels act on Feeds; the channel stays.
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/rename-tag",
+            &[auth, ct],
+            edit(vec![
+                ("s", "user/-/label/Morning".into()),
+                ("dest", "user/-/label/Daily".into()),
+            ]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = t
+        .send(
+            Method::POST,
+            "/reader/api/0/disable-tag",
+            &[auth, ct],
+            edit(vec![("s", "user/-/label/Daily".into())]),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, subs) = t
+        .send(
+            Method::GET,
+            "/reader/api/0/subscription/list?output=json",
+            &[auth],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(subs["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(labels(&subs), Vec::<String>::new());
 }

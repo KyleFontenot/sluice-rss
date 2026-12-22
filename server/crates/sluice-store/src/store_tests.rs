@@ -46,76 +46,89 @@ async fn users_and_tokens() {
 }
 
 #[tokio::test]
-async fn feeds_categories_and_isolation() {
+async fn channels_feeds_and_isolation() {
     let (store, user) = setup().await;
     let other = store.create_user("other", "hash", false).await.unwrap();
-    let tech = store.create_category(user.id, "Tech").await.unwrap();
+    // Every user starts with one Feed.
+    let first = store.default_feed(user.id).await.unwrap();
+    assert_eq!(first.title, DEFAULT_FEED);
+    assert_eq!(store.feeds(user.id).await.unwrap().len(), 1);
+
+    let tech = store
+        .create_feed(
+            user.id,
+            FeedInput {
+                title: Some("Tech".into()),
+                ..FeedInput::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (tech.position, tech.order.as_str(), tech.use_proportions),
+        (1, "diverse", true)
+    );
     assert_eq!(
         store
-            .category_by_title_or_create(user.id, "tech")
+            .feed_by_title_or_create(user.id, "tech")
             .await
             .unwrap()
             .id,
         tech.id
     );
 
-    let feed = store
-        .create_feed(
-            user.id,
-            "https://a.example/feed",
-            Some("A"),
-            None,
-            Some(tech.id),
-        )
+    let channel = store
+        .create_channel(user.id, "https://a.example/feed", Some("A"), None)
         .await
         .unwrap();
+    assert_eq!(channel.home_feed_id, None, "a new channel is in no Feed");
     assert!(matches!(
         store
-            .create_feed(user.id, "https://a.example/feed", None, None, None)
+            .create_channel(user.id, "https://a.example/feed", None, None)
             .await,
         Err(StoreError::Conflict(_))
     ));
-    // Another user's category cannot be used, and feeds are per user.
+    // Another user's Feed cannot be used, and channels are per user.
+    let theirs = store
+        .create_channel(other.id, "https://a.example/feed", None, None)
+        .await
+        .unwrap();
     assert!(
         store
-            .create_feed(
-                other.id,
-                "https://a.example/feed",
-                None,
-                None,
-                Some(tech.id)
-            )
+            .add_to_feed(other.id, tech.id, theirs.id)
+            .await
+            .is_err()
+    );
+    assert!(
+        store
+            .add_to_feed(user.id, tech.id, theirs.id)
             .await
             .is_err()
     );
     assert!(matches!(
-        store.feed(other.id, feed.id).await,
+        store.channel(other.id, channel.id).await,
         Err(StoreError::NotFound)
     ));
 
-    let moved = store
-        .update_feed(
+    let renamed = store
+        .update_channel(
             user.id,
-            feed.id,
-            FeedUpdate {
-                category_id: Some(None),
+            channel.id,
+            ChannelUpdate {
                 title: Some("A2".into()),
                 ..Default::default()
             },
         )
         .await
         .unwrap();
-    let uncategorized = store.default_category(user.id).await.unwrap();
-    assert_eq!(
-        (moved.category_id, moved.display_title()),
-        (Some(uncategorized.id), "A2")
-    );
+    assert_eq!(renamed.display_title(), "A2");
+    assert_eq!(renamed.kind_name(), "regular");
 
-    // New feeds are due immediately.
-    assert_eq!(store.due_feeds(10).await.unwrap().len(), 1);
+    // New channels are due immediately.
+    assert_eq!(store.due_channels(10).await.unwrap().len(), 2);
     store
         .record_fetch_ok(
-            feed.id,
+            channel.id,
             Some("etag"),
             None,
             Some("https://a.example"),
@@ -124,46 +137,345 @@ async fn feeds_categories_and_isolation() {
         )
         .await
         .unwrap();
-    assert!(store.due_feeds(10).await.unwrap().is_empty());
-    let f = store.feed(user.id, feed.id).await.unwrap();
-    assert_eq!(f.title.as_deref(), Some("A2"), "user title is kept");
-    assert_eq!(f.site_url.as_deref(), Some("https://a.example"));
+    assert_eq!(store.due_channels(10).await.unwrap().len(), 1);
+    let c = store.channel(user.id, channel.id).await.unwrap();
+    assert_eq!(c.title.as_deref(), Some("A2"), "user title is kept");
+    assert_eq!(c.site_url.as_deref(), Some("https://a.example"));
     store.schedule_now(user.id, None).await.unwrap();
-    assert_eq!(store.due_feeds(10).await.unwrap().len(), 1);
+    assert_eq!(store.due_channels(10).await.unwrap().len(), 2);
 
-    // Deleting a category moves its feeds to the default one, which itself
-    // can't be deleted while it holds feeds.
+    // Joining a Feed makes it the channel's home; deleting the Feed keeps
+    // the channel.
     store
-        .update_feed(
+        .add_to_feed(user.id, tech.id, channel.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .channel(user.id, channel.id)
+            .await
+            .unwrap()
+            .home_feed_id,
+        Some(tech.id)
+    );
+    store.delete_feed(user.id, tech.id).await.unwrap();
+    let c = store.channel(user.id, channel.id).await.unwrap();
+    assert_eq!(c.home_feed_id, None);
+    assert!(store.memberships(user.id).await.unwrap().is_empty());
+    // The last Feed can't go.
+    assert!(matches!(
+        store.delete_feed(user.id, first.id).await,
+        Err(StoreError::Conflict(_))
+    ));
+    assert!(matches!(
+        store.delete_feed(user.id, 9999).await,
+        Err(StoreError::NotFound)
+    ));
+    assert_eq!(store.feeds(user.id).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn feed_settings_and_memberships() {
+    let (store, user) = setup().await;
+    let morning = store
+        .create_feed(
             user.id,
-            feed.id,
-            FeedUpdate {
-                category_id: Some(Some(tech.id)),
-                ..Default::default()
+            FeedInput {
+                title: Some("Morning".into()),
+                order: Some("chronological".into()),
+                use_proportions: Some(false),
+                ..FeedInput::default()
             },
         )
         .await
         .unwrap();
-    store.delete_category(user.id, tech.id).await.unwrap();
-    assert_eq!(
-        store.feed(user.id, feed.id).await.unwrap().category_id,
-        Some(uncategorized.id)
-    );
+    let wood = store
+        .feed_by_title_or_create(user.id, "Woodworking")
+        .await
+        .unwrap();
     assert!(matches!(
-        store.delete_category(user.id, uncategorized.id).await,
+        store
+            .create_feed(
+                user.id,
+                FeedInput {
+                    title: Some("morning".into()),
+                    ..FeedInput::default()
+                }
+            )
+            .await,
         Err(StoreError::Conflict(_))
     ));
-    assert_eq!(store.categories(user.id).await.unwrap().len(), 1);
+    assert!(matches!(
+        store
+            .update_feed(
+                user.id,
+                wood.id,
+                FeedInput {
+                    order: Some("random".into()),
+                    ..FeedInput::default()
+                }
+            )
+            .await,
+        Err(StoreError::Conflict(_))
+    ));
+    let wood = store
+        .update_feed(
+            user.id,
+            wood.id,
+            FeedInput {
+                position: Some(-1),
+                allow_quantity_overflow: Some(false),
+                order: Some("strictly_diverse".into()),
+                ..FeedInput::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            wood.position,
+            wood.order.as_str(),
+            wood.allow_quantity_overflow
+        ),
+        (-1, "strictly_diverse", false)
+    );
+    let titles: Vec<String> = store
+        .feeds(user.id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| f.title)
+        .collect();
+    assert_eq!(titles, ["Woodworking", DEFAULT_FEED, "Morning"]);
+
+    // One channel in two Feeds, with different weights.
+    let a = store
+        .create_channel(user.id, "https://a.example/feed", Some("A"), None)
+        .await
+        .unwrap();
+    let b = store
+        .create_channel(user.id, "https://b.example/feed", Some("B"), None)
+        .await
+        .unwrap();
+    let m = store
+        .set_membership(
+            user.id,
+            morning.id,
+            a.id,
+            MembershipUpdate {
+                weight: Some(3.0),
+                ..MembershipUpdate::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!((m.weight, m.position, m.ai_triage), (3.0, 0, None));
+    store.add_to_feed(user.id, morning.id, b.id).await.unwrap();
+    let m = store
+        .set_membership(
+            user.id,
+            wood.id,
+            a.id,
+            MembershipUpdate {
+                weight: Some(0.25),
+                ai_triage: Some(Some("hide".into())),
+                ..MembershipUpdate::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!((m.weight, m.ai_triage.as_deref()), (0.25, Some("hide")));
+    // Adding again keeps the settings.
+    let again = store.add_to_feed(user.id, wood.id, a.id).await.unwrap();
+    assert_eq!(again, m);
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        assert!(
+            store
+                .set_membership(
+                    user.id,
+                    wood.id,
+                    a.id,
+                    MembershipUpdate {
+                        weight: Some(bad),
+                        ..MembershipUpdate::default()
+                    }
+                )
+                .await
+                .is_err()
+        );
+    }
+    let in_morning = store.feed_memberships(user.id, morning.id).await.unwrap();
+    assert_eq!(
+        in_morning
+            .iter()
+            .map(|m| (m.channel_id, m.weight, m.position))
+            .collect::<Vec<_>>(),
+        [(a.id, 3.0, 0), (b.id, 1.0, 1)]
+    );
+    let by_channel = store.feed_ids_by_channel(user.id).await.unwrap();
+    assert_eq!(by_channel[&a.id], [wood.id, morning.id], "in Feed order");
+    let counts = store.feeds_with_counts(user.id).await.unwrap();
+    let morning_counts = counts.iter().find(|f| f.id == morning.id).unwrap();
+    assert_eq!(morning_counts.channel_count, 2);
+
+    // The home Feed is the first joined; leaving it picks the next by
+    // Feed position; moving it (Miniflux) leaves the old home.
+    assert_eq!(
+        store.channel(user.id, a.id).await.unwrap().home_feed_id,
+        Some(morning.id)
+    );
+    store
+        .remove_from_feed(user.id, morning.id, a.id)
+        .await
+        .unwrap();
+    assert_eq!(
+        store.channel(user.id, a.id).await.unwrap().home_feed_id,
+        Some(wood.id)
+    );
+    assert!(matches!(
+        store.remove_from_feed(user.id, morning.id, a.id).await,
+        Err(StoreError::NotFound)
+    ));
+    store
+        .move_home_feed(user.id, a.id, morning.id)
+        .await
+        .unwrap();
+    let a_now = store.channel(user.id, a.id).await.unwrap();
+    assert_eq!(a_now.home_feed_id, Some(morning.id));
+    assert_eq!(
+        store.feed_ids_by_channel(user.id).await.unwrap()[&a.id],
+        [morning.id]
+    );
+
+    // Entries of a Feed are those of its channels; marking a Feed read
+    // touches only them.
+    store
+        .upsert_entries(
+            user.id,
+            a.id,
+            &[entry("1", "One", "", "2026-12-01T00:00:00.000Z")],
+        )
+        .await
+        .unwrap();
+    store
+        .upsert_entries(
+            user.id,
+            b.id,
+            &[entry("2", "Two", "", "2026-12-01T00:00:00.000Z")],
+        )
+        .await
+        .unwrap();
+    let in_feed = |feed_id| EntryFilter {
+        feed_id: Some(feed_id),
+        ..EntryFilter::default()
+    };
+    assert_eq!(
+        store
+            .entries(user.id, &in_feed(morning.id))
+            .await
+            .unwrap()
+            .0,
+        2
+    );
+    assert_eq!(
+        store.entries(user.id, &in_feed(wood.id)).await.unwrap().0,
+        0
+    );
+    assert_eq!(
+        store
+            .mark_read(user.id, MarkScope::Channels(vec![b.id]), None)
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        store
+            .mark_read(user.id, MarkScope::Feed(morning.id), None)
+            .await
+            .unwrap(),
+        1
+    );
+
+    // Deleting a channel takes it out of every Feed.
+    store.delete_channel(user.id, a.id).await.unwrap();
+    assert_eq!(
+        store
+            .feed_memberships(user.id, morning.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn change_log_records_channels_feeds_and_memberships() {
+    let (store, user) = setup().await;
+    let seq0 = store.latest_seq(user.id).await.unwrap();
+    let feed = store
+        .feed_by_title_or_create(user.id, "Tech")
+        .await
+        .unwrap();
+    let channel = store
+        .create_channel(user.id, "https://a.example/feed", None, None)
+        .await
+        .unwrap();
+    store
+        .add_to_feed(user.id, feed.id, channel.id)
+        .await
+        .unwrap();
+    store
+        .set_membership(
+            user.id,
+            feed.id,
+            channel.id,
+            MembershipUpdate {
+                weight: Some(2.0),
+                ..MembershipUpdate::default()
+            },
+        )
+        .await
+        .unwrap();
+    store.delete_feed(user.id, feed.id).await.unwrap();
+    let log: Vec<(String, i64, Option<i64>, String)> = store
+        .changes_since(user.id, seq0, 100)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.object_type, c.object_id, c.object_id2, c.op))
+        .collect();
+    let has = |t: &str, id: i64, id2: Option<i64>, op: &str| {
+        log.iter()
+            .any(|(a, b, c, d)| a == t && *b == id && *c == id2 && d == op)
+    };
+    assert!(has("feed", feed.id, None, "upsert"));
+    assert!(has("channel", channel.id, None, "upsert"));
+    assert!(has("membership", feed.id, Some(channel.id), "upsert"));
+    assert!(has("membership", feed.id, Some(channel.id), "delete"));
+    assert!(has("feed", feed.id, None, "delete"));
+    // Compaction keeps one row per membership, not per Feed.
+    store.compact_changes().await.unwrap();
+    let left = store.changes_since(user.id, seq0, 100).await.unwrap();
+    assert_eq!(
+        left.iter()
+            .filter(|c| c.object_type == "membership")
+            .count(),
+        1
+    );
 }
 
 #[tokio::test]
 async fn entry_upsert_filter_state_and_sync() {
     let (store, user) = setup().await;
-    let cat = store.create_category(user.id, "Making").await.unwrap();
-    let feed = store
-        .create_feed(user.id, "https://w.example/feed", None, None, Some(cat.id))
+    let cat = store
+        .feed_by_title_or_create(user.id, "Making")
         .await
         .unwrap();
+    let feed = store
+        .create_channel(user.id, "https://w.example/feed", None, None)
+        .await
+        .unwrap();
+    store.add_to_feed(user.id, cat.id, feed.id).await.unwrap();
     let seq0 = store.latest_seq(user.id).await.unwrap();
 
     let batch = vec![
@@ -204,7 +516,7 @@ async fn entry_upsert_filter_state_and_sync() {
     );
     assert_eq!(store.latest_seq(user.id).await.unwrap(), seq1);
 
-    // Newest first by default; search; category filter.
+    // Newest first by default; search; Feed filter.
     let (total, list) = store
         .entries(user.id, &EntryFilter::default())
         .await
@@ -225,7 +537,7 @@ async fn entry_upsert_filter_state_and_sync() {
         .entries(
             user.id,
             &EntryFilter {
-                category_id: Some(cat.id),
+                feed_id: Some(cat.id),
                 limit: Some(1),
                 ..Default::default()
             },
@@ -284,7 +596,7 @@ async fn entry_upsert_filter_state_and_sync() {
     assert_eq!(unread.0, 1);
     assert_eq!(
         store
-            .mark_read(user.id, MarkScope::Category(cat.id), None)
+            .mark_read(user.id, MarkScope::Feed(cat.id), None)
             .await
             .unwrap(),
         1
@@ -295,10 +607,10 @@ async fn entry_upsert_filter_state_and_sync() {
         (None, Some(&2))
     );
 
-    // The change log has everything since seq0 and the feed delete leaves tombstones.
+    // The change log has everything since seq0 and the channel delete leaves tombstones.
     let changes = store.changes_since(user.id, seq0, 100).await.unwrap();
     assert!(changes.iter().all(|c| c.seq > seq0));
-    store.delete_feed(user.id, feed.id).await.unwrap();
+    store.delete_channel(user.id, feed.id).await.unwrap();
     let after = store.changes_since(user.id, seq1, 100).await.unwrap();
     assert_eq!(
         after
@@ -313,11 +625,11 @@ async fn entry_upsert_filter_state_and_sync() {
 async fn icons_are_shared_by_hash_and_pruned() {
     let (store, user) = setup().await;
     let a = store
-        .create_feed(user.id, "https://a.example/feed", None, None, None)
+        .create_channel(user.id, "https://a.example/feed", None, None)
         .await
         .unwrap();
     let b = store
-        .create_feed(user.id, "https://b.example/feed", None, None, None)
+        .create_channel(user.id, "https://b.example/feed", None, None)
         .await
         .unwrap();
     let id = store.save_icon("h1", "image/png", b"png").await.unwrap();
@@ -327,9 +639,9 @@ async fn icons_are_shared_by_hash_and_pruned() {
     );
     store.record_icon_check(a.id, Some(id)).await.unwrap();
     store.record_icon_check(b.id, Some(id)).await.unwrap();
-    // Not finding an icon later keeps the one the feed has.
+    // Not finding an icon later keeps the one the channel has.
     store.record_icon_check(a.id, None).await.unwrap();
-    let a = store.feed(user.id, a.id).await.unwrap();
+    let a = store.channel(user.id, a.id).await.unwrap();
     assert_eq!(a.icon_id, Some(id));
     assert!(a.icon_checked_at.is_some());
     let icon = store.icon(id).await.unwrap();
@@ -339,8 +651,299 @@ async fn icons_are_shared_by_hash_and_pruned() {
     );
 
     assert_eq!(store.prune_icons().await.unwrap(), 0);
-    store.delete_feed(user.id, a.id).await.unwrap();
-    store.delete_feed(user.id, b.id).await.unwrap();
+    store.delete_channel(user.id, a.id).await.unwrap();
+    store.delete_channel(user.id, b.id).await.unwrap();
     assert_eq!(store.prune_icons().await.unwrap(), 1);
     assert!(matches!(store.icon(id).await, Err(StoreError::NotFound)));
+}
+
+/// What a database looked like before channels and Feeds (migration 0007).
+const SCHEMA_0007_FIXTURE: &str = r"
+INSERT INTO users (id, username, password_hash) VALUES (1, 'kyle', 'x'), (2, 'other', 'x');
+INSERT INTO categories (id, user_id, title) VALUES
+    (1, 1, 'Tech'), (2, 1, 'Making'), (3, 1, 'Uncategorized');
+INSERT INTO feeds (id, user_id, category_id, feed_url, title, kind) VALUES
+    (1, 1, 1, 'https://a.example/feed', 'Tech A', 'feed'),
+    (2, 1, 1, 'https://b.example/feed', 'Tech B', 'feed'),
+    (3, 1, 2, 'https://wood.example/feed', 'Wood', 'feed'),
+    (4, 1, 3, 'sluice:saved', 'Saved pages', 'saved'),
+    (5, 1, 3, 'sluice:digests', 'Digests', 'digest'),
+    (6, 2, NULL, 'https://a.example/feed', 'Theirs', 'feed');
+INSERT INTO entries (id, user_id, feed_id, guid, url, title, status, starred, saved_at) VALUES
+    (1, 1, 1, 'a1', 'https://a.example/1', 'A one', 'read', 1, NULL),
+    (2, 1, 1, 'a2', 'https://a.example/2', 'A two', 'unread', 0, '2026-12-01T00:00:00.000Z'),
+    (3, 1, 2, 'b1', 'https://b.example/1', 'B one', 'unread', 0, NULL),
+    (4, 1, 3, 'w1', 'https://wood.example/1', 'Dovetails', 'removed', 0, NULL),
+    (5, 1, 3, 'w2', 'https://wood.example/2', 'Mortise', 'read', 1, '2026-12-02T00:00:00.000Z'),
+    (6, 1, 4, 'p1', 'https://page.example/', 'A page', 'unread', 0, '2026-12-03T00:00:00.000Z'),
+    (7, 1, 5, 'd1', '', 'Digest', 'unread', 0, NULL),
+    (8, 2, 6, 'a1', 'https://a.example/1', 'A one', 'unread', 1, NULL);
+INSERT INTO rules (id, user_id, name, feed_id, category_id, field, match_type, pattern, action) VALUES
+    (1, 1, 'feed rule', 1, NULL, 'title', 'contains', 'x', 'mute'),
+    (2, 1, 'category rule', NULL, 2, 'title', 'words', 'deal', 'mute'),
+    (3, 1, 'everywhere', NULL, NULL, 'any', 'regex', '^ad', 'demote');
+INSERT INTO digests (id, user_id, name, scope, feed_id, category_id) VALUES
+    (1, 1, 'wood', 'feed', 3, NULL),
+    (2, 1, 'tech', 'category', NULL, 1),
+    (3, 1, 'all', 'all', NULL, NULL),
+    (4, 1, 'hn', 'hackernews', NULL, NULL);
+INSERT INTO retention (user_id, scope, scope_id, keep_read_days, expire_unread_days, keep_last, stale_after_days) VALUES
+    (1, 'user', 1, 10, NULL, NULL, NULL),
+    (1, 'category', 1, 20, 30, NULL, NULL),
+    (1, 'feed', 1, NULL, 99, NULL, NULL),
+    (1, 'category', 2, NULL, NULL, 50, NULL);
+INSERT INTO ai_feedback (user_id, feed_id, entry_id, title, verdict) VALUES (1, 2, 3, 'B one', 'ad');
+";
+
+#[tokio::test]
+async fn migration_0008_turns_categories_into_feeds() {
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+    use std::str::FromStr;
+
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .min_connections(1)
+        .idle_timeout(None)
+        .connect_with(
+            SqliteConnectOptions::from_str("sqlite::memory:")
+                .unwrap()
+                .foreign_keys(true),
+        )
+        .await
+        .unwrap();
+    crate::MIGRATOR.run_to(7, &pool).await.unwrap();
+    sqlx::raw_sql(SCHEMA_0007_FIXTURE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let count = |sql: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let (n,): (i64,) = sqlx::query_as(sql).fetch_one(&pool).await.unwrap();
+            n
+        }
+    };
+    let entries_before = count("SELECT count(*) FROM entries").await;
+    let last_seq_before = count("SELECT max(seq) FROM changes").await;
+
+    crate::MIGRATOR.run(&pool).await.unwrap();
+    let store = Store { pool: pool.clone() };
+
+    // Every entry is still there, in the same channel, with its state.
+    assert_eq!(count("SELECT count(*) FROM entries").await, entries_before);
+    let rows: Vec<(i64, i64, String, bool, Option<String>)> =
+        sqlx::query_as("SELECT id, channel_id, status, starred, saved_at FROM entries ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let summary: Vec<(i64, i64, &str, bool, bool)> = rows
+        .iter()
+        .map(|(id, ch, st, star, saved)| (*id, *ch, st.as_str(), *star, saved.is_some()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (1, 1, "read", true, false),
+            (2, 1, "unread", false, true),
+            (3, 2, "unread", false, false),
+            (4, 3, "removed", false, false),
+            (5, 3, "read", true, true),
+            (6, 4, "unread", false, true),
+            (7, 5, "unread", false, false),
+            (8, 6, "unread", true, false),
+        ]
+    );
+
+    // Each category is a Feed holding the same channels, in title order.
+    let feeds = store.feeds(1).await.unwrap();
+    let titles: Vec<(i64, &str, i64)> = feeds
+        .iter()
+        .map(|f| (f.id, f.title.as_str(), f.position))
+        .collect();
+    assert_eq!(
+        titles,
+        [(2, "Making", 0), (1, "Tech", 1), (3, "Uncategorized", 2)]
+    );
+    assert!(
+        feeds
+            .iter()
+            .all(|f| f.use_proportions && f.order == "diverse" && f.allow_quantity_overflow)
+    );
+    let members = |feed_id| {
+        let store = store.clone();
+        async move {
+            store
+                .feed_memberships(1, feed_id)
+                .await
+                .unwrap()
+                .iter()
+                .map(|m| (m.channel_id, m.weight, m.position))
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(members(1).await, [(1, 1.0, 0), (2, 1.0, 1)]);
+    assert_eq!(members(2).await, [(3, 1.0, 0)]);
+    // The pseudo-channels are in no Feed.
+    assert_eq!(members(3).await, []);
+    let homes: Vec<(i64, Option<i64>, String)> = store
+        .channels(1)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.id, c.home_feed_id, c.kind_name().to_owned()))
+        .collect();
+    assert_eq!(
+        homes,
+        [
+            (5, None, "digest".into()),
+            (4, None, "saved".into()),
+            (1, Some(1), "regular".into()),
+            (2, Some(1), "regular".into()),
+            (3, Some(2), "regular".into()),
+        ]
+    );
+    // A user without categories gets a Feed; their uncategorised channel
+    // is in none.
+    let theirs = store.feeds(2).await.unwrap();
+    assert_eq!(theirs.len(), 1);
+    assert_eq!(theirs[0].title, DEFAULT_FEED);
+    assert_eq!(store.channel(2, 6).await.unwrap().home_feed_id, None);
+
+    // Rules keep their scope.
+    let rules: Vec<(i64, Option<i64>, Option<i64>, String)> = store
+        .rules(1)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (r.id, r.channel_id, r.feed_id, r.match_type))
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            (1, Some(1), None, "contains".into()),
+            (2, None, Some(2), "words".into()),
+            (3, None, None, "regex".into()),
+        ]
+    );
+
+    // Digests: feed -> channel, category -> feed.
+    let digests: Vec<(i64, String, Option<i64>, Option<i64>)> = store
+        .digests(1)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|d| (d.id, d.scope, d.channel_id, d.feed_id))
+        .collect();
+    assert_eq!(
+        digests,
+        [
+            (1, "channel".into(), Some(3), None),
+            (2, "feed".into(), None, Some(1)),
+            (3, "all".into(), None, None),
+            (4, "hackernews".into(), None, None),
+        ]
+    );
+    let wood = store.digest(1, 1).await.unwrap();
+    let tech = store.digest(1, 2).await.unwrap();
+    let ids = |found: Vec<(Entry, String)>| found.iter().map(|(e, _)| e.id).collect::<Vec<_>>();
+    let mut tech_ids = ids(store.digest_entries(&tech, "2000-01-01").await.unwrap());
+    tech_ids.sort_unstable();
+    assert_eq!(tech_ids, [1, 2, 3]);
+    assert_eq!(
+        ids(store.digest_entries(&wood, "2000-01-01").await.unwrap()),
+        [5]
+    );
+
+    // Retention: category policies now sit on the category's channels, under
+    // their own settings; effective values are what they were.
+    let effective = |id| {
+        let store = store.clone();
+        async move {
+            let channel = store.channel(1, id).await.unwrap();
+            store.effective_retention(&channel).await.unwrap()
+        }
+    };
+    let a = effective(1).await;
+    assert_eq!(
+        (a.keep_read_days, a.expire_unread_days, a.keep_last),
+        (Some(20), Some(99), Some(0))
+    );
+    let b = effective(2).await;
+    assert_eq!(
+        (b.keep_read_days, b.expire_unread_days),
+        (Some(20), Some(30))
+    );
+    let w = effective(3).await;
+    assert_eq!((w.keep_read_days, w.keep_last), (Some(10), Some(50)));
+    assert_eq!(
+        count("SELECT count(*) FROM retention WHERE scope NOT IN ('user', 'channel')").await,
+        0
+    );
+
+    // AI feedback follows its channel.
+    assert_eq!(store.feedback_examples(2, 5).await.unwrap().len(), 1);
+
+    // Old sync cursors must start over; a sync from 0 sees every channel,
+    // Feed and membership.
+    assert!(store.tombstone_floor().await.unwrap() > last_seq_before);
+    let log = store.changes_since(1, 0, 1000).await.unwrap();
+    for (kind, n) in [("channel", 5), ("feed", 3), ("membership", 3)] {
+        assert_eq!(
+            log.iter()
+                .filter(|c| c.object_type == kind && c.op == "upsert")
+                .map(|c| (c.object_id, c.object_id2))
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            n,
+            "{kind}"
+        );
+    }
+    assert!(store.latest_seq(1).await.unwrap() > last_seq_before);
+
+    // Foreign keys point at the renamed tables: nothing dangles, and
+    // deleting a channel still takes its entries with it.
+    let dangling: Vec<(String, i64, String, i64)> = sqlx::query_as("PRAGMA foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(dangling.is_empty(), "{dangling:?}");
+    store.delete_channel(1, 3).await.unwrap();
+    assert_eq!(
+        count("SELECT count(*) FROM entries").await,
+        entries_before - 2
+    );
+    assert_eq!(members(2).await, []);
+    assert_eq!(count("SELECT count(*) FROM digests WHERE id = 1").await, 0);
+
+    // The schema works as a fresh one does.
+    let new_channel = store
+        .create_channel(1, "https://new.example/feed", None, None)
+        .await
+        .unwrap();
+    store.add_to_feed(1, 2, new_channel.id).await.unwrap();
+    store
+        .upsert_entries(
+            1,
+            new_channel.id,
+            &[entry(
+                "n",
+                "New",
+                "<p>fresh text</p>",
+                "2026-12-20T00:00:00.000Z",
+            )],
+        )
+        .await
+        .unwrap();
+    let found = store
+        .entries(
+            1,
+            &EntryFilter {
+                search: Some("fresh".into()),
+                feed_id: Some(2),
+                ..EntryFilter::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(found.0, 1);
 }

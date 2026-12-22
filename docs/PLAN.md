@@ -64,6 +64,12 @@ Limits of this check: US App Store search only, top 25 results per term; no trad
                        (full features)   (curated stream)     (curated stream)
 ```
 
+### Data model: channels and Feeds (2026-12-22)
+
+Categories are gone. A **channel** is one input stream (an RSS/Atom/JSON feed, or the "Saved pages" and "Digests" pseudo-channels) and owns everything about fetching: URL, full-text and scraper settings, icon, errors, retention, the AI triage default. A **Feed** is a user-made set of channels, read as one; a channel can be in many Feeds or none. Each membership carries `weight`, `ai_triage` and `position`; each Feed carries `use_proportions`, `order` (chronological, diverse, strictly diverse) and `allow_quantity_overflow`. Every user always has at least one Feed. Composing a Feed's timeline from those settings is the next step; today a Feed's entries are its channels' entries in the usual order.
+
+Migration 0008 renames `feeds` to `channels` and `categories` to `Feeds` in place (entries are never copied), turns each channel's category into a membership, copies category retention onto the channels, maps rule and digest scopes, and resets sync cursors. The compatibility APIs keep their wire formats: Miniflux sees one category per channel (its home Feed), Google Reader sees Feeds as labels. See `docs/API.md`.
+
 ### Rust stack
 
 - `tokio` + `axum` for HTTP, `reqwest` for fetching, `feed-rs` for RSS/Atom/JSON Feed parsing
@@ -139,7 +145,7 @@ The problem: one feed posting 80 times a day drowns a blog that posts monthly.
 
 ### Retention
 
-Policies set globally, per category or per feed; the most specific wins.
+Policies set globally or per channel (categories were folded into per-channel policies by migration 0008); the most specific wins.
 
 - Keep for N days, keep the last N entries, or expire unread after N days
 - **Stale on arrival**: when subscribing to a feed, entries older than a cutoff are archived immediately instead of flooding the unread count

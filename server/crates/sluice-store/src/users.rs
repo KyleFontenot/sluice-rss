@@ -13,7 +13,8 @@ impl Store {
         password_hash: &str,
         is_admin: bool,
     ) -> Result<User> {
-        sqlx::query_as::<_, User>(concat!(
+        let mut tx = self.pool.begin().await?;
+        let user = sqlx::query_as::<_, User>(concat!(
             "INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?) RETURNING ",
             columns!(),
             ""
@@ -21,9 +22,17 @@ impl Store {
         .bind(username)
         .bind(password_hash)
         .bind(is_admin)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|e| StoreError::unique(e, "username already exists"))
+        .map_err(|e| StoreError::unique(e, "username already exists"))?;
+        // Every user has at least one Feed: Miniflux clients need a category.
+        sqlx::query("INSERT INTO feeds (user_id, title, position) VALUES (?, ?, 0)")
+            .bind(user.id)
+            .bind(crate::DEFAULT_FEED)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(user)
     }
 
     pub async fn user_by_username(&self, username: &str) -> Result<Option<User>> {

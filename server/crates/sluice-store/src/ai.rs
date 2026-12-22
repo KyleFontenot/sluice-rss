@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use sluice_core::time;
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::{DIGEST_KIND, Entry, Feed, Result, Store, StoreError};
+use crate::{Channel, DIGEST_KIND, Entry, Result, Store, StoreError};
 
-/// Feed URL of each user's "Digests" feed. Never fetched.
-pub const DIGEST_FEED_URL: &str = "sluice:digests";
+/// Fetch URL of each user's "Digests" channel. Never fetched.
+pub const DIGEST_CHANNEL_URL: &str = "sluice:digests";
 
 /// A user's AI settings as stored. `None` fields fall back to the server's
 /// environment defaults.
@@ -40,13 +40,14 @@ impl AiSettings {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct TriageCandidate {
     pub id: i64,
-    pub feed_id: i64,
-    pub feed_title: String,
+    pub channel_id: i64,
+    pub channel_title: String,
     pub title: String,
     pub url: String,
     pub content: String,
     pub content_hash: Option<String>,
-    /// off, flag or hide, after the feed's override.
+    /// off, flag or hide, after the channel's override (see
+    /// [`Store::triage_candidates`]).
     pub mode: String,
     pub summary: Option<String>,
 }
@@ -70,8 +71,10 @@ pub struct Digest {
     pub id: i64,
     pub name: String,
     pub scope: String,
+    /// The Feed of a `feed` digest.
     pub feed_id: Option<i64>,
-    pub category_id: Option<i64>,
+    /// The channel of a `channel` digest.
+    pub channel_id: Option<i64>,
     pub window_hours: i64,
     pub hour: i64,
     pub utc_offset_minutes: i64,
@@ -95,7 +98,7 @@ pub struct DigestInput {
     pub name: Option<String>,
     pub scope: Option<String>,
     pub feed_id: Option<i64>,
-    pub category_id: Option<i64>,
+    pub channel_id: Option<i64>,
     pub window_hours: Option<i64>,
     pub hour: Option<i64>,
     pub utc_offset_minutes: Option<i64>,
@@ -116,7 +119,7 @@ pub struct NewDigestEntry {
 
 macro_rules! digest_columns {
     () => {
-        "id, name, scope, feed_id, category_id, window_hours, hour, utc_offset_minutes, \
+        "id, name, scope, feed_id, channel_id, window_hours, hour, utc_offset_minutes, \
          every_days, max_items, min_points, enabled, next_run_at, last_run_at, last_error, \
          last_entry_id, created_at, user_id"
     };
@@ -124,7 +127,7 @@ macro_rules! digest_columns {
 
 pub const VERDICTS: [&str; 3] = ["keep", "ad", "low_value"];
 pub const TRIAGE_MODES: [&str; 3] = ["off", "flag", "hide"];
-pub const DIGEST_SCOPES: [&str; 4] = ["all", "category", "feed", "hackernews"];
+pub const DIGEST_SCOPES: [&str; 4] = ["all", "feed", "channel", "hackernews"];
 
 /// The next time a digest should run after `after`: its local hour, at
 /// least `every_days` days after the last run (when there was one).
@@ -222,7 +225,10 @@ impl Store {
     }
 
     /// New entries not yet looked at by the AI, oldest first. `default_mode`
-    /// applies to feeds without their own setting.
+    /// applies to channels without their own setting. Entries are triaged
+    /// once, for every Feed: when the channel's mode is `off` but a Feed it
+    /// is in asks for `flag` or `hide`, the entry is classified as `flag`
+    /// (verdict recorded, nothing hidden), so that Feed can act on it.
     pub async fn triage_candidates(
         &self,
         user_id: i64,
@@ -231,14 +237,21 @@ impl Store {
         limit: i64,
     ) -> Result<Vec<TriageCandidate>> {
         Ok(sqlx::query_as::<_, TriageCandidate>(
-            "SELECT e.id, e.feed_id, COALESCE(NULLIF(f.title, ''), f.site_url, f.feed_url) AS feed_title,
+            "SELECT e.id, e.channel_id,
+                    COALESCE(NULLIF(c.title, ''), c.site_url, c.feed_url) AS channel_title,
                     e.title, e.url, e.content, e.content_hash,
-                    COALESCE(f.ai_triage, ?) AS mode, e.summary
-             FROM entries e JOIN feeds f ON f.id = e.feed_id
+                    CASE WHEN COALESCE(c.ai_triage, ?) = 'off'
+                              AND EXISTS (SELECT 1 FROM feed_channels fc
+                                          WHERE fc.channel_id = c.id AND fc.ai_triage IN ('flag', 'hide'))
+                         THEN 'flag'
+                         ELSE COALESCE(c.ai_triage, ?) END AS mode,
+                    e.summary
+             FROM entries e JOIN channels c ON c.id = e.channel_id
              WHERE e.user_id = ? AND e.ai_state IS NULL AND e.created_at >= ?
-               AND e.status != 'removed' AND e.skip_ai = 0 AND f.kind = 'feed'
+               AND e.status != 'removed' AND e.skip_ai = 0 AND c.kind = 'feed'
              ORDER BY e.id LIMIT ?",
         )
+        .bind(default_mode)
         .bind(default_mode)
         .bind(user_id)
         .bind(since)
@@ -352,12 +365,12 @@ impl Store {
             )));
         }
         sqlx::query(
-            "INSERT INTO ai_feedback (user_id, feed_id, entry_id, title, verdict) VALUES (?, ?, ?, ?, ?)
+            "INSERT INTO ai_feedback (user_id, channel_id, entry_id, title, verdict) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT (user_id, entry_id) DO UPDATE SET verdict = excluded.verdict,
                  created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
         )
         .bind(user_id)
-        .bind(entry.feed_id)
+        .bind(entry.channel_id)
         .bind(entry.id)
         .bind(&entry.title)
         .bind(verdict)
@@ -366,12 +379,12 @@ impl Store {
         Ok(())
     }
 
-    /// The most recent corrections for a feed, newest first.
-    pub async fn feedback_examples(&self, feed_id: i64, limit: i64) -> Result<Vec<Feedback>> {
+    /// The most recent corrections for a channel, newest first.
+    pub async fn feedback_examples(&self, channel_id: i64, limit: i64) -> Result<Vec<Feedback>> {
         Ok(sqlx::query_as(
-            "SELECT title, verdict FROM ai_feedback WHERE feed_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+            "SELECT title, verdict FROM ai_feedback WHERE channel_id = ? ORDER BY created_at DESC, id DESC LIMIT ?",
         )
-        .bind(feed_id)
+        .bind(channel_id)
         .bind(limit)
         .fetch_all(&self.pool)
         .await?)
@@ -464,7 +477,7 @@ impl Store {
             return bad("name can't be empty");
         }
         if !DIGEST_SCOPES.contains(&d.scope.as_str()) {
-            return bad("scope must be all, category, feed or hackernews");
+            return bad("scope must be all, feed, channel or hackernews");
         }
         match d.scope.as_str() {
             "feed" => match d.feed_id {
@@ -473,11 +486,11 @@ impl Store {
                 }
                 None => return bad("a feed digest needs feed_id"),
             },
-            "category" => match d.category_id {
+            "channel" => match d.channel_id {
                 Some(id) => {
-                    self.category(user_id, id).await?;
+                    self.channel(user_id, id).await?;
                 }
-                None => return bad("a category digest needs category_id"),
+                None => return bad("a channel digest needs channel_id"),
             },
             _ => {}
         }
@@ -502,7 +515,7 @@ impl Store {
             name: input.name.unwrap_or_default(),
             scope: input.scope.unwrap_or_else(|| "all".into()),
             feed_id: input.feed_id,
-            category_id: input.category_id,
+            channel_id: input.channel_id,
             window_hours: input.window_hours.unwrap_or(24),
             hour: input.hour.unwrap_or(7),
             utc_offset_minutes: input.utc_offset_minutes.unwrap_or(0),
@@ -520,7 +533,7 @@ impl Store {
         self.check_digest(user_id, &d).await?;
         d.next_run_at = Some(next_digest_run(&d, time::now(), false));
         let (id,): (i64,) = sqlx::query_as(
-            "INSERT INTO digests (user_id, name, scope, feed_id, category_id, window_hours, hour,
+            "INSERT INTO digests (user_id, name, scope, feed_id, channel_id, window_hours, hour,
                  utc_offset_minutes, every_days, max_items, min_points, enabled, next_run_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
         )
@@ -528,7 +541,7 @@ impl Store {
         .bind(d.name.trim())
         .bind(&d.scope)
         .bind(d.feed_id)
-        .bind(d.category_id)
+        .bind(d.channel_id)
         .bind(d.window_hours)
         .bind(d.hour)
         .bind(d.utc_offset_minutes)
@@ -553,8 +566,8 @@ impl Store {
         if input.feed_id.is_some() {
             d.feed_id = input.feed_id;
         }
-        if input.category_id.is_some() {
-            d.category_id = input.category_id;
+        if input.channel_id.is_some() {
+            d.channel_id = input.channel_id;
         }
         d.window_hours = input.window_hours.unwrap_or(d.window_hours);
         d.hour = input.hour.unwrap_or(d.hour);
@@ -566,7 +579,7 @@ impl Store {
         self.check_digest(user_id, &d).await?;
         let next = next_digest_run(&d, time::now(), false);
         sqlx::query(
-            "UPDATE digests SET name = ?, scope = ?, feed_id = ?, category_id = ?, window_hours = ?,
+            "UPDATE digests SET name = ?, scope = ?, feed_id = ?, channel_id = ?, window_hours = ?,
                  hour = ?, utc_offset_minutes = ?, every_days = ?, max_items = ?, min_points = ?,
                  enabled = ?, next_run_at = ?
              WHERE id = ? AND user_id = ?",
@@ -574,7 +587,7 @@ impl Store {
         .bind(d.name.trim())
         .bind(&d.scope)
         .bind(d.feed_id)
-        .bind(d.category_id)
+        .bind(d.channel_id)
         .bind(d.window_hours)
         .bind(d.hour)
         .bind(d.utc_offset_minutes)
@@ -637,39 +650,37 @@ impl Store {
         Ok(())
     }
 
-    /// The user's "Digests" feed, created on first use.
-    pub async fn digest_feed(&self, user_id: i64) -> Result<Feed> {
-        if let Some(feed) = self.feed_by_url(user_id, DIGEST_FEED_URL).await? {
-            return Ok(feed);
+    /// The user's "Digests" channel, created on first use. It is in no Feed.
+    pub async fn digest_channel(&self, user_id: i64) -> Result<Channel> {
+        if let Some(channel) = self.channel_by_url(user_id, DIGEST_CHANNEL_URL).await? {
+            return Ok(channel);
         }
-        let category = self.default_category(user_id).await?;
         sqlx::query(
-            "INSERT INTO feeds (user_id, feed_url, title, category_id, kind)
-             VALUES (?, ?, 'Digests', ?, ?)
+            "INSERT INTO channels (user_id, feed_url, title, kind)
+             VALUES (?, ?, 'Digests', ?)
              ON CONFLICT (user_id, feed_url) DO NOTHING",
         )
         .bind(user_id)
-        .bind(DIGEST_FEED_URL)
-        .bind(category.id)
+        .bind(DIGEST_CHANNEL_URL)
         .bind(DIGEST_KIND)
         .execute(&self.pool)
         .await?;
-        self.feed_by_url(user_id, DIGEST_FEED_URL)
+        self.channel_by_url(user_id, DIGEST_CHANNEL_URL)
             .await?
             .ok_or(StoreError::NotFound)
     }
 
-    /// Stores a digest as an unread entry in the user's "Digests" feed.
+    /// Stores a digest as an unread entry in the user's "Digests" channel.
     pub async fn add_digest_entry(&self, user_id: i64, d: &NewDigestEntry) -> Result<Entry> {
-        let feed = self.digest_feed(user_id).await?;
+        let channel = self.digest_channel(user_id).await?;
         let now = time::now_string();
         let (id,): (i64,) = sqlx::query_as(
-            "INSERT INTO entries (user_id, feed_id, guid, url, title, content, published_at,
+            "INSERT INTO entries (user_id, channel_id, guid, url, title, content, published_at,
                                   created_at, changed_at, ai_state, skip_ai)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'skipped', 1) RETURNING id",
         )
         .bind(user_id)
-        .bind(feed.id)
+        .bind(channel.id)
         .bind(format!("digest:{now}:{}", d.title))
         .bind(&d.url)
         .bind(&d.title)
@@ -683,24 +694,28 @@ impl Store {
     }
 
     /// Entries for a digest: first seen within the window, visible, from the
-    /// scope's feeds; highest score first, then newest.
+    /// scope's channels; highest score first, then newest. Returns each with
+    /// its channel's title.
     pub async fn digest_entries(&self, d: &Digest, since: &str) -> Result<Vec<(Entry, String)>> {
         let mut qb = QueryBuilder::<Sqlite>::new(
-            "SELECT e.id, COALESCE(NULLIF(f.title, ''), f.site_url, f.feed_url)
-             FROM entries e JOIN feeds f ON f.id = e.feed_id
+            "SELECT e.id, COALESCE(NULLIF(c.title, ''), c.site_url, c.feed_url)
+             FROM entries e JOIN channels c ON c.id = e.channel_id
              WHERE e.user_id = ",
         );
         qb.push_bind(d.user_id);
-        qb.push(" AND f.kind = 'feed' AND e.status != 'removed' AND e.created_at >= ")
+        qb.push(" AND c.kind = 'feed' AND e.status != 'removed' AND e.created_at >= ")
             .push_bind(since.to_owned());
         match d.scope.as_str() {
-            "feed" => {
-                qb.push(" AND e.feed_id = ")
-                    .push_bind(d.feed_id.unwrap_or(0));
+            "channel" => {
+                qb.push(" AND e.channel_id = ")
+                    .push_bind(d.channel_id.unwrap_or(0));
             }
-            "category" => {
-                qb.push(" AND f.category_id = ")
-                    .push_bind(d.category_id.unwrap_or(0));
+            "feed" => {
+                qb.push(
+                    " AND e.channel_id IN (SELECT channel_id FROM feed_channels WHERE feed_id = ",
+                )
+                .push_bind(d.feed_id.unwrap_or(0))
+                .push(")");
             }
             _ => {}
         }
@@ -708,8 +723,8 @@ impl Store {
             .push_bind(d.max_items);
         let rows: Vec<(i64, String)> = qb.build_query_as().fetch_all(&self.pool).await?;
         let mut out = Vec::with_capacity(rows.len());
-        for (id, feed_title) in rows {
-            out.push((self.entry(d.user_id, id).await?, feed_title));
+        for (id, channel_title) in rows {
+            out.push((self.entry(d.user_id, id).await?, channel_title));
         }
         Ok(out)
     }
@@ -725,7 +740,7 @@ mod tests {
             name: "d".into(),
             scope: "all".into(),
             feed_id: None,
-            category_id: None,
+            channel_id: None,
             window_hours: 24,
             hour,
             utc_offset_minutes: offset,

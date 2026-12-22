@@ -2,8 +2,8 @@
 //! queries every API layer shares.
 
 mod ai;
-mod categories;
 mod changes;
+mod channels;
 mod entries;
 mod feeds;
 mod icons;
@@ -17,16 +17,16 @@ mod tokens;
 mod users;
 
 pub use ai::{
-    AiSettings, DIGEST_FEED_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
+    AiSettings, DIGEST_CHANNEL_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
     TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
 };
-pub use categories::{CategoryWithCounts, DEFAULT_CATEGORY};
+pub use channels::{ChannelUpdate, UnreadCounts};
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
-pub use feeds::{FeedUpdate, UnreadCounts};
+pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
 pub use model::*;
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
-pub use saved::{NewPage, SAVED_FEED_URL};
+pub use saved::{NewPage, SAVED_CHANNEL_URL};
 
 use std::path::Path;
 use std::str::FromStr;
@@ -137,13 +137,13 @@ mod tests {
             .await
             .unwrap();
         sqlx::query(
-            "INSERT INTO feeds (user_id, feed_url) VALUES (1, 'https://example.com/feed.xml')",
+            "INSERT INTO channels (user_id, feed_url) VALUES (1, 'https://example.com/feed.xml')",
         )
         .execute(pool)
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO entries (user_id, feed_id, guid, url, title, content)
+            "INSERT INTO entries (user_id, channel_id, guid, url, title, content)
              VALUES (1, 1, 'g1', 'https://example.com/a', 'Woodworking joints', '<p>Dovetails and mortises</p>')",
         )
         .execute(pool)
@@ -166,8 +166,8 @@ mod tests {
                 .unwrap();
         assert_eq!(changes, 1);
 
-        // Deleting the feed cascades to its entries and leaves a tombstone.
-        sqlx::query("DELETE FROM feeds WHERE id = 1")
+        // Deleting the channel cascades to its entries and leaves a tombstone.
+        sqlx::query("DELETE FROM channels WHERE id = 1")
             .execute(pool)
             .await
             .unwrap();
@@ -186,18 +186,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn duplicate_guid_in_same_feed_is_rejected() {
+    async fn duplicate_guid_in_same_channel_is_rejected() {
         let store = Store::open_in_memory().await.unwrap();
         let pool = store.pool();
         sqlx::query("INSERT INTO users (username, password_hash) VALUES ('me', 'x')")
             .execute(pool)
             .await
             .unwrap();
-        sqlx::query("INSERT INTO feeds (user_id, feed_url) VALUES (1, 'https://example.com/f')")
+        sqlx::query("INSERT INTO channels (user_id, feed_url) VALUES (1, 'https://example.com/f')")
             .execute(pool)
             .await
             .unwrap();
-        let insert = "INSERT INTO entries (user_id, feed_id, guid, url) VALUES (1, 1, 'same', 'https://example.com/a')";
+        let insert = "INSERT INTO entries (user_id, channel_id, guid, url) VALUES (1, 1, 'same', 'https://example.com/a')";
         sqlx::query(insert).execute(pool).await.unwrap();
         assert!(sqlx::query(insert).execute(pool).await.is_err());
     }

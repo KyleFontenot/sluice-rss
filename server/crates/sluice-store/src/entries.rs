@@ -7,7 +7,7 @@ use crate::{Entry, EntryStatus, Ingest, NewEntry, Result, Store, StoreError};
 
 macro_rules! columns {
     () => {
-        "e.id, e.user_id, e.feed_id, e.guid, e.url, e.title, e.author, e.content, \
+        "e.id, e.user_id, e.channel_id, e.guid, e.url, e.title, e.author, e.content, \
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
@@ -45,8 +45,12 @@ pub struct EntryFilter {
     /// `Some(true)`: only the Filtered bin (any status unless `statuses` says
     /// otherwise). `Some(false)`: leave filtered entries out.
     pub filtered: Option<bool>,
+    /// One channel.
+    pub channel_id: Option<i64>,
+    /// The channels of one Feed.
     pub feed_id: Option<i64>,
-    pub category_id: Option<i64>,
+    /// Any of these channels.
+    pub channel_ids: Option<Vec<i64>>,
     pub ids: Option<Vec<i64>>,
     /// Full-text search terms.
     pub search: Option<String>,
@@ -65,11 +69,14 @@ pub struct EntryFilter {
 }
 
 /// What a mark-all-as-read applies to.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum MarkScope {
     All,
+    Channel(i64),
+    /// The channels of a Feed.
     Feed(i64),
-    Category(i64),
+    /// Any of these channels.
+    Channels(Vec<i64>),
     Starred,
 }
 
@@ -91,11 +98,22 @@ fn fts_query(search: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
+/// ` AND <column> IN (ids)`; nothing matches an empty list.
+fn push_id_list(qb: &mut QueryBuilder<Sqlite>, column: &str, ids: &[i64]) {
+    if ids.is_empty() {
+        qb.push(" AND 0");
+        return;
+    }
+    qb.push(format!(" AND {column} IN ("));
+    let mut sep = qb.separated(", ");
+    for id in ids {
+        sep.push_bind(*id);
+    }
+    qb.push(")");
+}
+
 fn push_filter(qb: &mut QueryBuilder<Sqlite>, user_id: i64, f: &EntryFilter) {
     qb.push(" FROM entries e");
-    if f.category_id.is_some() {
-        qb.push(" JOIN feeds f ON f.id = e.feed_id");
-    }
     qb.push(" WHERE e.user_id = ").push_bind(user_id);
 
     if f.filtered == Some(true) {
@@ -127,23 +145,19 @@ fn push_filter(qb: &mut QueryBuilder<Sqlite>, user_id: i64, f: &EntryFilter) {
         }
         None => {}
     }
-    if let Some(feed_id) = f.feed_id {
-        qb.push(" AND e.feed_id = ").push_bind(feed_id);
+    if let Some(channel_id) = f.channel_id {
+        qb.push(" AND e.channel_id = ").push_bind(channel_id);
     }
-    if let Some(category_id) = f.category_id {
-        qb.push(" AND f.category_id = ").push_bind(category_id);
+    if let Some(feed_id) = f.feed_id {
+        qb.push(" AND e.channel_id IN (SELECT channel_id FROM feed_channels WHERE feed_id = ")
+            .push_bind(feed_id)
+            .push(")");
+    }
+    if let Some(channels) = &f.channel_ids {
+        push_id_list(qb, "e.channel_id", channels);
     }
     if let Some(ids) = &f.ids {
-        if ids.is_empty() {
-            qb.push(" AND 0");
-        } else {
-            qb.push(" AND e.id IN (");
-            let mut sep = qb.separated(", ");
-            for id in ids {
-                sep.push_bind(*id);
-            }
-            qb.push(")");
-        }
+        push_id_list(qb, "e.id", ids);
     }
     if let Some(q) = f.search.as_deref().and_then(fts_query) {
         qb.push(" AND e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ")
@@ -237,14 +251,14 @@ impl Store {
     }
 
     /// Inserts new entries and refreshes changed ones, matching on guid within
-    /// the feed. A new entry is stored as its `ingest` decisions say; read
+    /// the channel. A new entry is stored as its `ingest` decisions say; read
     /// state and stars of existing entries are never touched by a refresh.
     /// Where the full article was extracted, the feed's version is kept apart
     /// so a refresh doesn't overwrite the article.
     pub async fn upsert_entries(
         &self,
         user_id: i64,
-        feed_id: i64,
+        channel_id: i64,
         entries: &[NewEntry],
     ) -> Result<(UpsertOutcome, InsertedIds)> {
         let mut outcome = UpsertOutcome::default();
@@ -259,16 +273,16 @@ impl Store {
             };
             let i = &e.ingest;
             let inserted: Option<(i64,)> = sqlx::query_as(
-                "INSERT INTO entries (user_id, feed_id, guid, url, title, author, content, published_at,
+                "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                       comments_url, enclosures, created_at, changed_at, canonical_url,
                                       content_hash, status, starred, score, filtered_reason, duplicate_of,
                                       skip_ai)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (feed_id, guid) DO NOTHING
+                 ON CONFLICT (channel_id, guid) DO NOTHING
                  RETURNING id",
             )
             .bind(user_id)
-            .bind(feed_id)
+            .bind(channel_id)
             .bind(&e.guid)
             .bind(&e.url)
             .bind(&e.title)
@@ -299,7 +313,7 @@ impl Store {
                         content = CASE WHEN full_text_at IS NULL THEN ? ELSE content END,
                         feed_content = CASE WHEN full_text_at IS NULL THEN feed_content ELSE ? END,
                         changed_at = ?
-                 WHERE feed_id = ? AND guid = ? AND pruned_at IS NULL
+                 WHERE channel_id = ? AND guid = ? AND pruned_at IS NULL
                    AND (url IS NOT ? OR title IS NOT ? OR author IS NOT ?
                         OR (CASE WHEN full_text_at IS NULL THEN content ELSE feed_content END) IS NOT ?
                         OR comments_url IS NOT ? OR enclosures IS NOT ?)",
@@ -312,7 +326,7 @@ impl Store {
             .bind(&e.content)
             .bind(&e.content)
             .bind(&now)
-            .bind(feed_id)
+            .bind(channel_id)
             .bind(&e.guid)
             .bind(&e.url)
             .bind(&e.title)
@@ -328,12 +342,13 @@ impl Store {
         Ok((outcome, ids))
     }
 
-    /// Which of `guids` the feed already has.
-    pub async fn known_guids(&self, feed_id: i64, guids: &[&str]) -> Result<HashSet<String>> {
+    /// Which of `guids` the channel already has.
+    pub async fn known_guids(&self, channel_id: i64, guids: &[&str]) -> Result<HashSet<String>> {
         let mut known = HashSet::new();
         for chunk in guids.chunks(500) {
-            let mut qb = QueryBuilder::<Sqlite>::new("SELECT guid FROM entries WHERE feed_id = ");
-            qb.push_bind(feed_id).push(" AND guid IN (");
+            let mut qb =
+                QueryBuilder::<Sqlite>::new("SELECT guid FROM entries WHERE channel_id = ");
+            qb.push_bind(channel_id).push(" AND guid IN (");
             let mut sep = qb.separated(", ");
             for g in chunk {
                 sep.push_bind(*g);
@@ -347,7 +362,7 @@ impl Store {
 
     /// An earlier entry this one repeats: same canonical URL at any time, or
     /// the same title fingerprint first seen after `fingerprint_since`.
-    /// Returns its id, feed and fingerprint.
+    /// Returns its id, channel and fingerprint.
     pub async fn find_duplicate(
         &self,
         user_id: i64,
@@ -357,7 +372,7 @@ impl Store {
     ) -> Result<Option<(i64, i64, Option<String>)>> {
         if let Some(url) = canonical_url {
             let found = sqlx::query_as(
-                "SELECT id, feed_id, content_hash FROM entries
+                "SELECT id, channel_id, content_hash FROM entries
                  WHERE user_id = ? AND canonical_url = ? AND duplicate_of IS NULL
                  ORDER BY id LIMIT 1",
             )
@@ -371,7 +386,7 @@ impl Store {
         }
         if let Some(fp) = fingerprint {
             return Ok(sqlx::query_as(
-                "SELECT id, feed_id, content_hash FROM entries
+                "SELECT id, channel_id, content_hash FROM entries
                  WHERE user_id = ? AND content_hash = ? AND duplicate_of IS NULL AND created_at > ?
                  ORDER BY id LIMIT 1",
             )
@@ -384,12 +399,12 @@ impl Store {
         Ok(None)
     }
 
-    /// Feeds that carried duplicates of each of `ids`.
+    /// Channels that carried duplicates of each of `ids`.
     pub async fn duplicate_sources(&self, ids: &[i64]) -> Result<HashMap<i64, Vec<i64>>> {
         let mut map: HashMap<i64, Vec<i64>> = HashMap::new();
         for chunk in ids.chunks(500) {
             let mut qb = QueryBuilder::<Sqlite>::new(
-                "SELECT DISTINCT duplicate_of, feed_id FROM entries WHERE duplicate_of IN (",
+                "SELECT DISTINCT duplicate_of, channel_id FROM entries WHERE duplicate_of IN (",
             );
             let mut sep = qb.separated(", ");
             for id in chunk {
@@ -397,14 +412,14 @@ impl Store {
             }
             qb.push(")");
             let rows: Vec<(i64, i64)> = qb.build_query_as().fetch_all(&self.pool).await?;
-            for (original, feed) in rows {
-                map.entry(original).or_default().push(feed);
+            for (original, channel) in rows {
+                map.entry(original).or_default().push(channel);
             }
         }
         Ok(map)
     }
 
-    /// Stores an extracted article, keeping the feed's version aside.
+    /// Stores an extracted article, keeping the channel's version aside.
     pub async fn set_full_content(&self, id: i64, content: &str) -> Result<()> {
         sqlx::query(
             "UPDATE entries SET feed_content = COALESCE(feed_content, content), content = ?,
@@ -517,13 +532,18 @@ impl Store {
         qb.push(" AND status = 'unread'");
         match scope {
             MarkScope::All => {}
-            MarkScope::Feed(id) => {
-                qb.push(" AND feed_id = ").push_bind(id);
+            MarkScope::Channel(id) => {
+                qb.push(" AND channel_id = ").push_bind(id);
             }
-            MarkScope::Category(id) => {
-                qb.push(" AND feed_id IN (SELECT id FROM feeds WHERE category_id = ")
-                    .push_bind(id)
-                    .push(")");
+            MarkScope::Feed(id) => {
+                qb.push(
+                    " AND channel_id IN (SELECT channel_id FROM feed_channels WHERE feed_id = ",
+                )
+                .push_bind(id)
+                .push(")");
+            }
+            MarkScope::Channels(ids) => {
+                push_id_list(&mut qb, "channel_id", &ids);
             }
             MarkScope::Starred => {
                 qb.push(" AND starred = 1");

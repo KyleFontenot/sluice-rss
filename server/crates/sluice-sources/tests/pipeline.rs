@@ -58,8 +58,8 @@ fn rule(name: &str, field: &str, match_type: &str, pattern: &str, action: &str) 
     NewRule {
         name: name.into(),
         enabled: true,
+        channel_id: None,
         feed_id: None,
-        category_id: None,
         field: field.into(),
         match_type: match_type.into(),
         pattern: pattern.into(),
@@ -84,7 +84,7 @@ async fn pipeline_end_to_end() {
     let engine = Engine::new(store.clone(), 30, 2).unwrap();
 
     let a = engine
-        .subscribe(uid, &format!("{base}/a.xml"), None, None)
+        .subscribe(uid, &format!("{base}/a.xml"), &[], None)
         .await
         .unwrap();
     let (_, visible) = store.entries(uid, &EntryFilter::default()).await.unwrap();
@@ -120,7 +120,7 @@ async fn pipeline_end_to_end() {
     // The same story from another feed, with different tracking and case, is
     // stored as a duplicate of the first.
     engine
-        .subscribe(uid, &format!("{base}/b.xml"), None, None)
+        .subscribe(uid, &format!("{base}/b.xml"), &[], None)
         .await
         .unwrap();
     let (_, all) = store
@@ -140,10 +140,12 @@ async fn pipeline_end_to_end() {
     let other = all.iter().find(|e| e.guid == "b2").unwrap();
     assert_eq!(other.status(), EntryStatus::Unread);
     let sources = store.duplicate_sources(&[original.id]).await.unwrap();
-    assert_eq!(sources[&original.id], vec![dup.feed_id]);
+    assert_eq!(sources[&original.id], vec![dup.channel_id]);
 
     // A refresh finds nothing new and doesn't undo the full text.
-    engine.refresh(&store.feed(uid, a.id).await.unwrap()).await;
+    engine
+        .refresh(&store.channel(uid, a.id).await.unwrap())
+        .await;
     let teaser_again = store.entry(uid, teaser.id).await.unwrap();
     assert!(teaser_again.content.contains("marking gauge"));
 
@@ -156,7 +158,7 @@ async fn pipeline_end_to_end() {
     store
         .set_retention(
             uid,
-            RetentionScope::Feed(a.id),
+            RetentionScope::Channel(a.id),
             Retention {
                 keep_last: Some(1),
                 ..Retention::default()
@@ -170,7 +172,7 @@ async fn pipeline_end_to_end() {
         .entries(
             uid,
             &EntryFilter {
-                feed_id: Some(a.id),
+                channel_id: Some(a.id),
                 ..EntryFilter::default()
             },
         )
@@ -183,7 +185,9 @@ async fn pipeline_end_to_end() {
     assert!(report.log_rows_compacted > 0);
 
     // A pruned entry is never delivered again, even though the feed still lists it.
-    engine.refresh(&store.feed(uid, a.id).await.unwrap()).await;
+    engine
+        .refresh(&store.channel(uid, a.id).await.unwrap())
+        .await;
     assert_eq!(
         store.entry(uid, planes.id).await.unwrap().status(),
         EntryStatus::Removed
@@ -197,7 +201,7 @@ async fn full_text_on_demand_keeps_better_feed_text() {
     let user = store.create_user("kyle", "x", true).await.unwrap();
     let engine = Engine::new(store.clone(), 30, 2).unwrap();
     engine
-        .subscribe(user.id, &format!("{base}/b.xml"), None, None)
+        .subscribe(user.id, &format!("{base}/b.xml"), &[], None)
         .await
         .unwrap();
     let (_, entries) = store

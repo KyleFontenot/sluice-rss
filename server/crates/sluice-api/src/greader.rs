@@ -6,8 +6,9 @@
 //! The token is an ordinary Sluice API token.
 //!
 //! Stream ids: `user/-/state/com.google/{reading-list,starred,read}`,
-//! `feed/<id or url>`, `user/-/label/<category>`. `user/<anything>/` is
-//! treated as `user/-/`. Item ids are accepted in the long form
+//! `feed/<id or url>` (a Sluice channel), `user/-/label/<title>` (a Sluice
+//! Feed; a channel in several Feeds has several labels). `user/<anything>/`
+//! is treated as `user/-/`. Item ids are accepted in the long form
 //! (`tag:google.com,2005:reader/item/<hex>`), as decimal, or as bare hex.
 
 use axum::Router;
@@ -18,9 +19,11 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use serde_json::{Value, json};
+use std::collections::HashMap;
+
 use sluice_store::{
-    Category, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed, FeedUpdate, MarkScope,
-    User,
+    Channel, ChannelUpdate, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed,
+    MarkScope, User,
 };
 
 use crate::AppState;
@@ -158,8 +161,9 @@ enum Stream {
     All,
     Starred,
     Read,
-    Feed(i64),
-    Category(i64),
+    Channel(i64),
+    /// A Sluice Feed.
+    Label(i64),
 }
 
 async fn resolve_stream(state: &AppState, user_id: i64, raw: &str) -> GrResult<Stream> {
@@ -172,29 +176,27 @@ async fn resolve_stream(state: &AppState, user_id: i64, raw: &str) -> GrResult<S
     }
     if let Some(feed) = s.strip_prefix("feed/") {
         if let Ok(id) = feed.parse::<i64>() {
-            state.store.feed(user_id, id).await?;
-            return Ok(Stream::Feed(id));
+            state.store.channel(user_id, id).await?;
+            return Ok(Stream::Channel(id));
         }
-        return match state.store.feed_by_url(user_id, feed).await? {
-            Some(f) => Ok(Stream::Feed(f.id)),
+        return match state.store.channel_by_url(user_id, feed).await? {
+            Some(c) => Ok(Stream::Channel(c.id)),
             None => Err(GrError(ApiError::not_found())),
         };
     }
     if let Some(label) = s.strip_prefix(LABEL_PREFIX) {
-        return category_by_label(state, user_id, label)
+        return feed_by_label(state, user_id, label)
             .await
-            .map(|c| Stream::Category(c.id));
+            .map(|f| Stream::Label(f.id));
     }
     Err(bad("unsupported stream"))
 }
 
-async fn category_by_label(state: &AppState, user_id: i64, label: &str) -> GrResult<Category> {
+async fn feed_by_label(state: &AppState, user_id: i64, label: &str) -> GrResult<Feed> {
     state
         .store
-        .categories(user_id)
+        .feed_by_title(user_id, label)
         .await?
-        .into_iter()
-        .find(|c| c.title.eq_ignore_ascii_case(label.trim()))
         .ok_or(GrError(ApiError::not_found()))
 }
 
@@ -220,8 +222,8 @@ async fn stream_filter(
         Stream::All => {}
         Stream::Starred => f.starred = Some(true),
         Stream::Read => f.statuses = vec![EntryStatus::Read],
-        Stream::Feed(id) => f.feed_id = Some(id),
-        Stream::Category(id) => f.category_id = Some(id),
+        Stream::Channel(id) => f.channel_id = Some(id),
+        Stream::Label(id) => f.feed_id = Some(id),
     }
     for xt in p.all("xt") {
         match normalize_stream(xt).as_str() {
@@ -301,24 +303,43 @@ async fn user_info(GrUser(user): GrUser) -> Response {
 
 // ---- subscriptions and tags --------------------------------------------------
 
-fn label(c: &Category) -> Value {
-    json!({ "id": format!("{LABEL_PREFIX}{}", c.title), "label": c.title, "type": "folder" })
+fn label(f: &Feed) -> Value {
+    json!({ "id": format!("{LABEL_PREFIX}{}", f.title), "label": f.title, "type": "folder" })
+}
+
+/// The labels (Feeds) of each channel.
+struct Labels {
+    feeds: Vec<Feed>,
+    by_channel: HashMap<i64, Vec<i64>>,
+}
+
+impl Labels {
+    async fn load(state: &AppState, user_id: i64) -> GrResult<Self> {
+        Ok(Self {
+            feeds: state.store.feeds(user_id).await?,
+            by_channel: state.store.feed_ids_by_channel(user_id).await?,
+        })
+    }
+
+    fn of(&self, channel_id: i64) -> impl Iterator<Item = &Feed> {
+        self.by_channel
+            .get(&channel_id)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.feeds.iter().find(|f| f.id == *id))
+    }
 }
 
 async fn subscription_list(
     State(state): State<AppState>,
     GrUser(user): GrUser,
 ) -> GrResult<Response> {
-    let categories = state.store.categories(user.id).await?;
-    let feeds = state.store.feeds(user.id).await?;
-    let subs: Vec<Value> = feeds
+    let labels = Labels::load(&state, user.id).await?;
+    let channels = state.store.channels(user.id).await?;
+    let subs: Vec<Value> = channels
         .iter()
         .map(|f| {
-            let cats: Vec<Value> = f
-                .category_id
-                .and_then(|id| categories.iter().find(|c| c.id == id))
-                .map(|c| vec![label(c)])
-                .unwrap_or_default();
+            let cats: Vec<Value> = labels.of(f.id).map(label).collect();
             json!({
                 "id": format!("feed/{}", f.id),
                 "title": f.display_title(),
@@ -345,20 +366,23 @@ async fn subscription_edit(
     let p = params(q.as_deref(), &body);
     let streams = p.all("s");
     let title = p.get("t").map(str::trim).filter(|t| !t.is_empty());
-    let add_label = p.get("a").map(normalize_stream);
-    let category_id = match add_label
-        .as_deref()
-        .and_then(|l| l.strip_prefix(LABEL_PREFIX))
-    {
-        Some(name) => Some(
-            state
-                .store
-                .category_by_title_or_create(user.id, name)
-                .await?
-                .id,
-        ),
-        None => None,
-    };
+    // Labels to add (created when new) and to remove, as Feeds.
+    let mut add = Vec::new();
+    for a in p.all("a") {
+        if let Some(name) = normalize_stream(a).strip_prefix(LABEL_PREFIX)
+            && !name.trim().is_empty()
+        {
+            add.push(state.store.feed_by_title_or_create(user.id, name).await?.id);
+        }
+    }
+    let mut remove = Vec::new();
+    for r in p.all("r") {
+        if let Some(name) = normalize_stream(r).strip_prefix(LABEL_PREFIX)
+            && let Some(feed) = state.store.feed_by_title(user.id, name).await?
+        {
+            remove.push(feed.id);
+        }
+    }
     if streams.is_empty() {
         return Err(bad("missing stream"));
     }
@@ -367,12 +391,14 @@ async fn subscription_edit(
         Some("subscribe") => {
             for s in &streams {
                 let url = s.strip_prefix("feed/").unwrap_or(s);
-                match state
-                    .engine
-                    .subscribe(user.id, url, category_id, title)
-                    .await
-                {
-                    Ok(_) | Err(sluice_sources::SubscribeError::AlreadySubscribed(_)) => {}
+                match state.engine.subscribe(user.id, url, &add, title).await {
+                    Ok(_) => {}
+                    Err(sluice_sources::SubscribeError::AlreadySubscribed(id)) if id > 0 => {
+                        for feed_id in &add {
+                            state.store.add_to_feed(user.id, *feed_id, id).await?;
+                        }
+                    }
+                    Err(sluice_sources::SubscribeError::AlreadySubscribed(_)) => {}
                     Err(e) => return Err(e.into()),
                 }
             }
@@ -380,30 +406,34 @@ async fn subscription_edit(
         Some("unsubscribe") => {
             for s in &streams {
                 match resolve_stream(&state, user.id, s).await? {
-                    Stream::Feed(id) => state.store.delete_feed(user.id, id).await?,
+                    Stream::Channel(id) => state.store.delete_channel(user.id, id).await?,
                     _ => return Err(bad("not a feed stream")),
                 }
             }
         }
         Some("edit") => {
-            // A label removed without a new one moves the feed back to the default category.
-            let removing = p
-                .get("r")
-                .is_some_and(|r| normalize_stream(r).starts_with(LABEL_PREFIX));
+            // Adding a label puts the channel in that Feed, removing one takes
+            // it out (the channel stays); its other labels are untouched.
             for s in &streams {
-                let Stream::Feed(id) = resolve_stream(&state, user.id, s).await? else {
+                let Stream::Channel(id) = resolve_stream(&state, user.id, s).await? else {
                     return Err(bad("not a feed stream"));
                 };
-                let update = FeedUpdate {
-                    title: title.map(str::to_owned),
-                    category_id: match category_id {
-                        Some(c) => Some(Some(c)),
-                        None if removing => Some(None),
-                        None => None,
-                    },
-                    ..FeedUpdate::default()
-                };
-                state.store.update_feed(user.id, id, update).await?;
+                for feed_id in &add {
+                    state.store.add_to_feed(user.id, *feed_id, id).await?;
+                }
+                for feed_id in remove.iter().filter(|f| !add.contains(f)) {
+                    match state.store.remove_from_feed(user.id, *feed_id, id).await {
+                        Ok(()) | Err(sluice_store::StoreError::NotFound) => {}
+                        Err(e) => return Err(e.into()),
+                    }
+                }
+                if let Some(title) = title {
+                    let update = ChannelUpdate {
+                        title: Some(title.to_owned()),
+                        ..ChannelUpdate::default()
+                    };
+                    state.store.update_channel(user.id, id, update).await?;
+                }
             }
         }
         _ => return Err(bad("unknown action")),
@@ -422,10 +452,10 @@ async fn quickadd(
         return Err(bad("missing quickadd"));
     };
     let url = input.strip_prefix("feed/").unwrap_or(input);
-    let feed = match state.engine.subscribe(user.id, url, None, None).await {
+    let feed = match state.engine.subscribe(user.id, url, &[], None).await {
         Ok(f) => f,
         Err(sluice_sources::SubscribeError::AlreadySubscribed(id)) if id > 0 => {
-            state.store.feed(user.id, id).await?
+            state.store.channel(user.id, id).await?
         }
         Err(e) => {
             return Ok(json_response(
@@ -469,41 +499,36 @@ async fn tag_list(State(state): State<AppState>, GrUser(user): GrUser) -> GrResu
     tags.extend(
         state
             .store
-            .categories(user.id)
+            .feeds(user.id)
             .await?
             .iter()
-            .map(|c| json!({ "id": format!("{LABEL_PREFIX}{}", c.title), "type": "folder" })),
+            .map(|f| json!({ "id": format!("{LABEL_PREFIX}{}", f.title), "type": "folder" })),
     );
     Ok(json_response(json!({ "tags": tags })))
 }
 
 async fn unread_count(State(state): State<AppState>, GrUser(user): GrUser) -> GrResult<Response> {
     let stats = state.store.unread_stats(user.id).await?;
-    let feeds = state.store.feeds(user.id).await?;
-    let categories = state.store.categories(user.id).await?;
+    let labels = Labels::load(&state, user.id).await?;
     let mut counts = Vec::new();
     let mut total = 0;
     let mut newest_overall = 0;
-    let mut by_category: std::collections::HashMap<i64, (i64, i64)> =
-        std::collections::HashMap::new();
-    for (feed_id, count, newest) in &stats {
+    // A channel in several Feeds counts in each of its labels.
+    let mut by_label: HashMap<i64, (i64, i64)> = HashMap::new();
+    for (channel_id, count, newest) in &stats {
         let newest = stored_to_micros(newest);
         total += count;
         newest_overall = newest_overall.max(newest);
-        counts.push(json!({ "id": format!("feed/{feed_id}"), "count": count, "newestItemTimestampUsec": newest.to_string() }));
-        if let Some(cat) = feeds
-            .iter()
-            .find(|f| f.id == *feed_id)
-            .and_then(|f| f.category_id)
-        {
-            let e = by_category.entry(cat).or_default();
+        counts.push(json!({ "id": format!("feed/{channel_id}"), "count": count, "newestItemTimestampUsec": newest.to_string() }));
+        for feed in labels.of(*channel_id) {
+            let e = by_label.entry(feed.id).or_default();
             e.0 += count;
             e.1 = e.1.max(newest);
         }
     }
-    for c in &categories {
-        if let Some((count, newest)) = by_category.get(&c.id) {
-            counts.push(json!({ "id": format!("{LABEL_PREFIX}{}", c.title), "count": count, "newestItemTimestampUsec": newest.to_string() }));
+    for f in &labels.feeds {
+        if let Some((count, newest)) = by_label.get(&f.id) {
+            counts.push(json!({ "id": format!("{LABEL_PREFIX}{}", f.title), "count": count, "newestItemTimestampUsec": newest.to_string() }));
         }
     }
     counts.push(json!({ "id": READING_LIST, "count": total, "newestItemTimestampUsec": newest_overall.to_string() }));
@@ -534,11 +559,8 @@ async fn rename_tag(
     if new.trim().is_empty() {
         return Err(bad("empty destination"));
     }
-    let category = category_by_label(&state, user.id, old).await?;
-    state
-        .store
-        .rename_category(user.id, category.id, new)
-        .await?;
+    let feed = feed_by_label(&state, user.id, old).await?;
+    state.store.rename_feed(user.id, feed.id, new).await?;
     Ok(ok())
 }
 
@@ -554,8 +576,9 @@ async fn disable_tag(
         let Some(name) = s.strip_prefix(LABEL_PREFIX) else {
             return Err(bad("only labels can be removed"));
         };
-        let category = category_by_label(&state, user.id, name).await?;
-        state.store.delete_category(user.id, category.id).await?;
+        // Deletes the Feed; its channels stay. The last Feed can't go (409).
+        let feed = feed_by_label(&state, user.id, name).await?;
+        state.store.delete_feed(user.id, feed.id).await?;
     }
     Ok(ok())
 }
@@ -584,26 +607,23 @@ async fn item_ids(
 }
 
 struct ItemContext {
-    feeds: Vec<Feed>,
-    categories: Vec<Category>,
+    channels: Vec<Channel>,
+    labels: Labels,
 }
 
 impl ItemContext {
     async fn load(state: &AppState, user_id: i64) -> GrResult<Self> {
         Ok(Self {
-            feeds: state.store.feeds(user_id).await?,
-            categories: state.store.categories(user_id).await?,
+            channels: state.store.channels(user_id).await?,
+            labels: Labels::load(state, user_id).await?,
         })
     }
 
     fn item(&self, e: &Entry) -> Value {
-        let feed = self.feeds.iter().find(|f| f.id == e.feed_id);
+        let feed = self.channels.iter().find(|f| f.id == e.channel_id);
         let mut categories = vec![READING_LIST.to_owned()];
-        if let Some(c) = feed
-            .and_then(|f| f.category_id)
-            .and_then(|id| self.categories.iter().find(|c| c.id == id))
-        {
-            categories.push(format!("{LABEL_PREFIX}{}", c.title));
+        for f in self.labels.of(e.channel_id) {
+            categories.push(format!("{LABEL_PREFIX}{}", f.title));
         }
         if e.status() == EntryStatus::Read {
             categories.push(READ.to_owned());
@@ -631,8 +651,8 @@ impl ItemContext {
             "alternate": [{ "href": e.url, "type": "text/html" }],
             "categories": categories,
             "origin": {
-                "streamId": format!("feed/{}", e.feed_id),
-                "title": feed.map(Feed::display_title).unwrap_or_default(),
+                "streamId": format!("feed/{}", e.channel_id),
+                "title": feed.map(Channel::display_title).unwrap_or_default(),
                 "htmlUrl": feed.and_then(|f| f.site_url.clone()).unwrap_or_default(),
             },
             "summary": { "direction": "ltr", "content": e.content },
@@ -777,8 +797,8 @@ async fn mark_all_read(
     let scope = match resolve_stream(&state, user.id, &stream).await? {
         Stream::All => MarkScope::All,
         Stream::Starred => MarkScope::Starred,
-        Stream::Feed(id) => MarkScope::Feed(id),
-        Stream::Category(id) => MarkScope::Category(id),
+        Stream::Channel(id) => MarkScope::Channel(id),
+        Stream::Label(id) => MarkScope::Feed(id),
         Stream::Read => return Ok(ok()),
     };
     // `ts` is microseconds when 16+ digits long, else seconds; missing or 0 means now.

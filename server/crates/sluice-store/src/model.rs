@@ -19,18 +19,48 @@ pub struct ApiToken {
     pub last_used_at: Option<String>,
 }
 
+/// A Feed: a set of channels the user puts together ("Morning",
+/// "Woodworking"), each with settings of its own in that Feed.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
-pub struct Category {
-    pub id: i64,
-    pub user_id: i64,
-    pub title: String,
-}
-
-#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Feed {
     pub id: i64,
     pub user_id: i64,
-    pub category_id: Option<i64>,
+    pub title: String,
+    pub position: i64,
+    /// Share the Feed out by the channels' weights.
+    pub use_proportions: bool,
+    /// `chronological`, `diverse` or `strictly_diverse`.
+    #[sqlx(rename = "ordering")]
+    pub order: String,
+    /// Show more than a channel's share when there's nothing else to show.
+    pub allow_quantity_overflow: bool,
+}
+
+/// Ways a Feed can be ordered.
+pub const FEED_ORDERS: [&str; 3] = ["chronological", "diverse", "strictly_diverse"];
+
+/// A channel's place in a Feed, with its settings there.
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+pub struct Membership {
+    pub feed_id: i64,
+    pub channel_id: i64,
+    /// How much of the Feed the channel gets, relative to the others (> 0).
+    pub weight: f64,
+    /// AI triage in this Feed only: off, flag or hide; `None` follows the channel.
+    pub ai_triage: Option<String>,
+    pub position: i64,
+}
+
+/// One input stream Sluice polls (an RSS or Atom feed today), or one of the
+/// pseudo-channels holding saved pages and digests.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Channel {
+    pub id: i64,
+    pub user_id: i64,
+    /// The Feed Miniflux and Google Reader clients see first; always one of
+    /// the channel's Feeds, `None` when it is in none.
+    pub home_feed_id: Option<i64>,
+    /// Where the channel is fetched from (the feed document's URL).
     pub feed_url: String,
     pub site_url: Option<String>,
     pub title: Option<String>,
@@ -46,17 +76,17 @@ pub struct Feed {
     pub full_text: bool,
     /// CSS selector for the article body; automatic extraction when unset.
     pub scraper_selector: Option<String>,
-    /// `feed` (fetched), `saved` (pages saved by URL) or `digest`.
+    /// Stored role: [`REGULAR_KIND`], [`SAVED_KIND`] or [`DIGEST_KIND`].
     pub kind: String,
-    /// AI triage for this feed: off, flag or hide; `None` follows the user's setting.
+    /// AI triage for this channel: off, flag or hide; `None` follows the user's setting.
     pub ai_triage: Option<String>,
-    /// The feed's icon, in the `icons` table.
+    /// The channel's icon, in the `icons` table.
     pub icon_id: Option<i64>,
     /// When Sluice last looked for an icon, found or not.
     pub icon_checked_at: Option<String>,
 }
 
-/// A feed icon. Shared by every feed whose icon has the same bytes.
+/// A channel icon. Shared by every channel whose icon has the same bytes.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Icon {
     pub id: i64,
@@ -67,15 +97,27 @@ pub struct Icon {
     pub created_at: String,
 }
 
-/// Kinds of feed. Only [`FEED_KIND`] feeds are fetched.
-pub const FEED_KIND: &str = "feed";
+/// Channel roles as stored. Only [`REGULAR_KIND`] channels are fetched.
+/// Regular channels keep the stored value `feed` from before channels and
+/// Feeds were separate (changing it would mean rebuilding the table); APIs
+/// show it as `regular` (see [`Channel::kind_name`]).
+pub const REGULAR_KIND: &str = "feed";
 pub const SAVED_KIND: &str = "saved";
 pub const DIGEST_KIND: &str = "digest";
 
-impl Feed {
-    /// Whether the scheduler fetches this feed.
+impl Channel {
+    /// Whether the scheduler fetches this channel.
     pub fn is_fetched(&self) -> bool {
-        self.kind == FEED_KIND
+        self.kind == REGULAR_KIND
+    }
+
+    /// The channel's role as APIs show it: `regular`, `saved` or `digest`.
+    pub fn kind_name(&self) -> &str {
+        if self.kind == REGULAR_KIND {
+            "regular"
+        } else {
+            &self.kind
+        }
     }
 
     /// The title to show: the stored title, else the site or feed URL.
@@ -127,7 +169,7 @@ pub struct Enclosure {
 pub struct Entry {
     pub id: i64,
     pub user_id: i64,
-    pub feed_id: i64,
+    pub channel_id: i64,
     pub guid: String,
     pub url: String,
     pub title: String,
@@ -233,8 +275,9 @@ pub struct Rule {
     pub id: i64,
     pub name: String,
     pub enabled: bool,
+    /// Scope: one channel, or the channels of one Feed; neither means all.
+    pub channel_id: Option<i64>,
     pub feed_id: Option<i64>,
-    pub category_id: Option<i64>,
     pub field: String,
     pub match_type: String,
     pub pattern: String,
@@ -250,7 +293,7 @@ pub struct Retention {
     pub keep_read_days: Option<i64>,
     /// Remove unread entries first seen more than this many days ago.
     pub expire_unread_days: Option<i64>,
-    /// Keep at most this many entries per feed.
+    /// Keep at most this many entries per channel.
     pub keep_last: Option<i64>,
     /// When subscribing, store entries published longer ago than this as read.
     pub stale_after_days: Option<i64>,
@@ -284,8 +327,12 @@ impl Retention {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Change {
     pub seq: i64,
+    /// entry, channel, feed or membership.
     pub object_type: String,
+    /// For a membership, its Feed.
     pub object_id: i64,
+    /// For a membership, its channel.
+    pub object_id2: Option<i64>,
     pub op: String,
 }
 
@@ -299,7 +346,7 @@ mod tests {
         let entry = Entry {
             id: 1,
             user_id: 1,
-            feed_id: 1,
+            channel_id: 1,
             guid: "g".into(),
             url: "u".into(),
             title: String::new(),

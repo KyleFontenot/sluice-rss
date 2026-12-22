@@ -32,12 +32,8 @@ pub fn router() -> Router<AppState> {
             get(get_user_retention).put(put_user_retention),
         )
         .route(
-            "/feeds/{id}/retention",
-            get(get_feed_retention).put(put_feed_retention),
-        )
-        .route(
-            "/categories/{id}/retention",
-            get(get_category_retention).put(put_category_retention),
+            "/channels/{id}/retention",
+            get(get_channel_retention).put(put_channel_retention),
         )
         .route("/catalog", get(catalog))
         .route("/catalog/suggestions", get(suggestions))
@@ -88,9 +84,9 @@ struct RuleBody {
     name: Option<String>,
     enabled: Option<bool>,
     #[serde(default, deserialize_with = "crate::native::double_option")]
-    feed_id: Option<Option<i64>>,
+    channel_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "crate::native::double_option")]
-    category_id: Option<Option<i64>>,
+    feed_id: Option<Option<i64>>,
     field: Option<String>,
     match_type: Option<String>,
     pattern: Option<String>,
@@ -104,17 +100,17 @@ impl RuleBody {
         let rule = NewRule {
             name: self.name.map(|n| n.trim().to_owned()).unwrap_or(base.name),
             enabled: self.enabled.unwrap_or(base.enabled),
+            channel_id: self.channel_id.unwrap_or(base.channel_id),
             feed_id: self.feed_id.unwrap_or(base.feed_id),
-            category_id: self.category_id.unwrap_or(base.category_id),
             field: self.field.unwrap_or(base.field),
             match_type: self.match_type.unwrap_or(base.match_type),
             pattern: self.pattern.unwrap_or(base.pattern),
             action: self.action.unwrap_or(base.action),
             position: self.position.unwrap_or(base.position),
         };
-        if rule.feed_id.is_some() && rule.category_id.is_some() {
+        if rule.channel_id.is_some() && rule.feed_id.is_some() {
             return Err(ApiError::bad_request(
-                "a rule applies to a feed or a category, not both",
+                "a rule applies to a channel or a feed, not both",
             ));
         }
         rules::validate(&rule.field, &rule.match_type, &rule.pattern, &rule.action)?;
@@ -126,8 +122,8 @@ fn blank_rule() -> NewRule {
     NewRule {
         name: String::new(),
         enabled: true,
+        channel_id: None,
         feed_id: None,
-        category_id: None,
         field: "title".into(),
         match_type: "contains".into(),
         pattern: String::new(),
@@ -140,8 +136,8 @@ fn editable(r: &Rule) -> NewRule {
     NewRule {
         name: r.name.clone(),
         enabled: r.enabled,
+        channel_id: r.channel_id,
         feed_id: r.feed_id,
-        category_id: r.category_id,
         field: r.field.clone(),
         match_type: r.match_type.clone(),
         pattern: r.pattern.clone(),
@@ -198,13 +194,7 @@ async fn matching(
     limit: usize,
 ) -> ApiResult<Vec<(sluice_store::Entry, Ingest)>> {
     let compiled = rules::compile(vec![rule]);
-    let feeds: HashMap<i64, Option<i64>> = state
-        .store
-        .feeds(user_id)
-        .await?
-        .into_iter()
-        .map(|f| (f.id, f.category_id))
-        .collect();
+    let feed_ids = state.store.feed_ids_by_channel(user_id).await?;
     let filter = EntryFilter {
         statuses: vec![EntryStatus::Unread, EntryStatus::Read],
         created_after: Some(sluice_core::time::format(
@@ -217,8 +207,8 @@ async fn matching(
     let mut hits = Vec::new();
     for e in entries {
         let subject = rules::Subject {
-            feed_id: e.feed_id,
-            category_id: feeds.get(&e.feed_id).copied().flatten(),
+            channel_id: e.channel_id,
+            feed_ids: feed_ids.get(&e.channel_id).map_or(&[], Vec::as_slice),
             title: &e.title,
             author: e.author.as_deref().unwrap_or(""),
             url: &e.url,
@@ -256,8 +246,8 @@ async fn test_rule(
         id: 0,
         name: "test".into(),
         enabled: true,
+        channel_id: r.channel_id,
         feed_id: r.feed_id,
-        category_id: r.category_id,
         field: r.field,
         match_type: r.match_type,
         pattern: r.pattern,
@@ -268,7 +258,7 @@ async fn test_rule(
     let hits = matching(&state, user.id(), rule, body.days.unwrap_or(30), 50).await?;
     let list: Vec<Value> = hits
         .iter()
-        .map(|(e, _)| json!({ "id": e.id, "feed_id": e.feed_id, "title": e.title, "published_at": e.published_at }))
+        .map(|(e, _)| json!({ "id": e.id, "channel_id": e.channel_id, "title": e.title, "published_at": e.published_at }))
         .collect();
     Ok(Json(json!({ "count": list.len(), "entries": list })))
 }
@@ -308,15 +298,9 @@ async fn retention_json(
 ) -> ApiResult<Json<Value>> {
     let policy = state.store.retention(user_id, scope).await?;
     let effective = match scope {
-        RetentionScope::Feed(id) => {
-            let feed = state.store.feed(user_id, id).await?;
-            state.store.effective_retention(&feed).await?
-        }
-        RetentionScope::Category(id) => {
-            state.store.category(user_id, id).await?;
-            policy
-                .or(state.store.retention(user_id, RetentionScope::User).await?)
-                .or(Retention::DEFAULT)
+        RetentionScope::Channel(id) => {
+            let channel = state.store.channel(user_id, id).await?;
+            state.store.effective_retention(&channel).await?
         }
         RetentionScope::User => policy.or(Retention::DEFAULT),
     };
@@ -355,38 +339,21 @@ async fn put_user_retention(
     put_retention(&state, user.id(), RetentionScope::User, policy).await
 }
 
-async fn get_feed_retention(
+async fn get_channel_retention(
     State(state): State<AppState>,
     user: NativeUser,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
-    retention_json(&state, user.id(), RetentionScope::Feed(id)).await
+    retention_json(&state, user.id(), RetentionScope::Channel(id)).await
 }
 
-async fn put_feed_retention(
+async fn put_channel_retention(
     State(state): State<AppState>,
     user: NativeUser,
     Path(id): Path<i64>,
     Json(policy): Json<Retention>,
 ) -> ApiResult<Json<Value>> {
-    put_retention(&state, user.id(), RetentionScope::Feed(id), policy).await
-}
-
-async fn get_category_retention(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<Json<Value>> {
-    retention_json(&state, user.id(), RetentionScope::Category(id)).await
-}
-
-async fn put_category_retention(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-    Json(policy): Json<Retention>,
-) -> ApiResult<Json<Value>> {
-    put_retention(&state, user.id(), RetentionScope::Category(id), policy).await
+    put_retention(&state, user.id(), RetentionScope::Channel(id), policy).await
 }
 
 // ---- catalog -----------------------------------------------------------------
@@ -404,18 +371,20 @@ async fn subscriptions(
     let starred = state.store.starred_counts(user_id).await?;
     Ok(state
         .store
-        .feeds(user_id)
+        .channels(user_id)
         .await?
         .into_iter()
-        .map(|f| {
-            let n = starred.get(&f.id).copied().unwrap_or(0);
-            (f.feed_url, f.site_url, n)
+        .filter(sluice_store::Channel::is_fetched)
+        .map(|c| {
+            let n = starred.get(&c.id).copied().unwrap_or(0);
+            (c.feed_url, c.site_url, n)
         })
         .collect())
 }
 
 /// Browse and search the bundled catalog. Each feed says whether you already
-/// subscribe; subscribing is an ordinary `POST /feeds` with its `feed_url`.
+/// have it as a channel; subscribing is an ordinary `POST /channels` with
+/// its `feed_url`.
 async fn catalog(
     State(state): State<AppState>,
     user: NativeUser,
@@ -463,7 +432,7 @@ struct SuggestionsQuery {
     limit: Option<usize>,
 }
 
-/// "More like what you read", from the tags of feeds you follow and star from.
+/// "More like what you read", from the tags of channels you follow and star from.
 async fn suggestions(
     State(state): State<AppState>,
     user: NativeUser,

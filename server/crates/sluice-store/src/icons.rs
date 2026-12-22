@@ -1,4 +1,4 @@
-//! Feed icons, stored once per distinct image.
+//! Channel icons, stored once per distinct image.
 
 use sluice_core::time;
 
@@ -31,24 +31,24 @@ impl Store {
         Ok(id)
     }
 
-    /// Records an icon lookup. `Some(id)` sets the feed's icon; `None` (not
-    /// found) keeps whatever icon it had.
-    pub async fn record_icon_check(&self, feed_id: i64, icon_id: Option<i64>) -> Result<()> {
+    /// Records an icon lookup. `Some(id)` sets the channel's icon; `None`
+    /// (not found) keeps whatever icon it had.
+    pub async fn record_icon_check(&self, channel_id: i64, icon_id: Option<i64>) -> Result<()> {
         sqlx::query(
-            "UPDATE feeds SET icon_checked_at = ?, icon_id = COALESCE(?, icon_id) WHERE id = ?",
+            "UPDATE channels SET icon_checked_at = ?, icon_id = COALESCE(?, icon_id) WHERE id = ?",
         )
         .bind(time::now_string())
         .bind(icon_id)
-        .bind(feed_id)
+        .bind(channel_id)
         .execute(&self.pool)
         .await?;
         Ok(())
     }
 
-    /// Deletes icons no feed uses any more.
+    /// Deletes icons no channel uses any more.
     pub async fn prune_icons(&self) -> Result<u64> {
         let done = sqlx::query(
-            "DELETE FROM icons WHERE id NOT IN (SELECT icon_id FROM feeds WHERE icon_id IS NOT NULL)",
+            "DELETE FROM icons WHERE id NOT IN (SELECT icon_id FROM channels WHERE icon_id IS NOT NULL)",
         )
         .execute(&self.pool)
         .await?;

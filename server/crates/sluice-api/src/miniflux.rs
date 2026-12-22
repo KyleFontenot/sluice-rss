@@ -5,6 +5,12 @@
 //!
 //! Sluice features Miniflux has no notion of (triage, budgets, digests) are
 //! simply reflected in what these endpoints return.
+//!
+//! Miniflux "feeds" are Sluice channels and its "categories" are Sluice
+//! Feeds. A Miniflux feed has exactly one category: a channel's is its home
+//! Feed, or the user's first Feed when the channel is in none. Category
+//! views (feeds, entries, counts, mark as read) cover the channels whose
+//! category that is, so every channel shows up in exactly one category.
 
 use std::collections::HashMap;
 
@@ -19,7 +25,8 @@ use axum::routing::{get, post, put};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sluice_store::{
-    Category, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed, FeedUpdate, MarkScope,
+    Channel, ChannelUpdate, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed,
+    FeedInput, MarkScope,
 };
 
 use crate::AppState;
@@ -169,28 +176,26 @@ fn created<T: IntoResponse>(body: T) -> Response {
 
 // ---- wire format -------------------------------------------------------------
 
-fn category_json(c: &Category) -> Value {
+fn category_json(c: &Feed) -> Value {
     json!({ "id": c.id, "title": c.title, "user_id": c.user_id, "hide_globally": false })
 }
 
-/// Looks up categories by id while rendering feeds and entries.
+/// Looks up categories (Feeds) and feeds (channels) while rendering.
 struct Lookup {
-    categories: HashMap<i64, Category>,
-    feeds: HashMap<i64, Feed>,
+    /// In the user's order; the first is where channels in no Feed show up.
+    categories: Vec<Feed>,
+    feeds: HashMap<i64, Channel>,
 }
 
 impl Lookup {
     async fn load(state: &AppState, user_id: i64) -> MfResult<Self> {
-        let categories = state
-            .store
-            .categories(user_id)
-            .await?
-            .into_iter()
-            .map(|c| (c.id, c))
-            .collect();
+        let mut categories = state.store.feeds(user_id).await?;
+        if categories.is_empty() {
+            categories.push(state.store.default_feed(user_id).await?);
+        }
         let feeds = state
             .store
-            .feeds(user_id)
+            .channels(user_id)
             .await?
             .into_iter()
             .map(|f| (f.id, f))
@@ -198,14 +203,30 @@ impl Lookup {
         Ok(Self { categories, feeds })
     }
 
-    fn category(&self, id: Option<i64>, user_id: i64) -> Value {
-        match id.and_then(|id| self.categories.get(&id)) {
+    /// A channel's one category: its home Feed, else the first Feed.
+    fn category_id(&self, f: &Channel) -> i64 {
+        f.home_feed_id
+            .filter(|id| self.categories.iter().any(|c| c.id == *id))
+            .unwrap_or(self.categories[0].id)
+    }
+
+    fn category(&self, f: &Channel) -> Value {
+        let id = self.category_id(f);
+        match self.categories.iter().find(|c| c.id == id) {
             Some(c) => category_json(c),
-            None => json!({ "id": 0, "title": "", "user_id": user_id, "hide_globally": false }),
+            None => json!({ "id": 0, "title": "", "user_id": f.user_id, "hide_globally": false }),
         }
     }
 
-    fn feed(&self, f: &Feed) -> Value {
+    /// Channels whose category is `category_id`.
+    fn in_category(&self, category_id: i64) -> Vec<&Channel> {
+        self.feeds
+            .values()
+            .filter(|f| self.category_id(f) == category_id)
+            .collect()
+    }
+
+    fn feed(&self, f: &Channel) -> Value {
         json!({
             "id": f.id,
             "user_id": f.user_id,
@@ -241,14 +262,14 @@ impl Lookup {
             "disable_http2": false,
             "crawler": f.full_text,
             "ignore_entry_updates": false,
-            "category": self.category(f.category_id, f.user_id),
+            "category": self.category(f),
             "icon": icon_ref(f),
         })
     }
 
     fn entry(&self, e: &Entry) -> Value {
-        let feed = self.feeds.get(&e.feed_id).map_or_else(
-            || json!({ "id": e.feed_id }),
+        let feed = self.feeds.get(&e.channel_id).map_or_else(
+            || json!({ "id": e.channel_id }),
             |f| {
                 json!({
                     "id": f.id,
@@ -256,7 +277,7 @@ impl Lookup {
                     "title": f.display_title(),
                     "feed_url": f.feed_url,
                     "site_url": f.site_url.clone().unwrap_or_default(),
-                    "category": self.category(f.category_id, f.user_id),
+                    "category": self.category(f),
                     "icon": icon_ref(f),
                 })
             },
@@ -280,7 +301,7 @@ impl Lookup {
         json!({
             "id": e.id,
             "user_id": e.user_id,
-            "feed_id": e.feed_id,
+            "feed_id": e.channel_id,
             // Miniflux has no "removed" state visible to clients.
             "status": if e.status() == EntryStatus::Read { "read" } else { "unread" },
             "hash": sluice_core::auth::sha256_hex(&e.guid),
@@ -376,7 +397,7 @@ async fn mark_user_read(
 
 async fn list_feeds(State(state): State<AppState>, MfUser(user): MfUser) -> MfResult<Json<Value>> {
     let lookup = Lookup::load(&state, user.id).await?;
-    let mut feeds: Vec<&Feed> = lookup.feeds.values().collect();
+    let mut feeds: Vec<&Channel> = lookup.feeds.values().collect();
     // Miniflux lists feeds with errors first, then by title.
     feeds.sort_by_key(|f| (f.error_count == 0, f.display_title().to_lowercase()));
     Ok(Json(Value::Array(
@@ -423,10 +444,14 @@ async fn create_feed(
     MfUser(user): MfUser,
     Json(body): Json<CreateFeedBody>,
 ) -> MfResult<Response> {
-    let category_id = body.category_id.filter(|id| *id > 0);
+    // Every Miniflux feed has a category: the user's first one by default.
+    let category_id = match body.category_id.filter(|id| *id > 0) {
+        Some(id) => id,
+        None => state.store.default_feed(user.id).await?.id,
+    };
     let feed = state
         .engine
-        .subscribe(user.id, &body.feed_url, category_id, None)
+        .subscribe(user.id, &body.feed_url, &[category_id], None)
         .await?;
     Ok(created(Json(json!({ "feed_id": feed.id }))))
 }
@@ -458,11 +483,10 @@ async fn update_feed(
             return Err(bad(&format!("{field} must not be empty")));
         }
     }
-    let update = FeedUpdate {
+    let update = ChannelUpdate {
         title: body.title,
         feed_url: body.feed_url,
         site_url: body.site_url,
-        category_id: body.category_id.filter(|id| *id > 0).map(Some),
         disabled: body.disabled,
         full_text: body.crawler,
         scraper_selector: body
@@ -475,7 +499,18 @@ async fn update_feed(
     {
         return Err(bad("invalid scraper rules"));
     }
-    state.store.update_feed(user.id, id, update).await?;
+    state.store.channel(user.id, id).await?;
+    // Changing the category moves the channel's home Feed; its other Feeds stay.
+    if let Some(category_id) = body.category_id.filter(|id| *id > 0) {
+        state.store.feed(user.id, category_id).await?;
+        let lookup = Lookup::load(&state, user.id).await?;
+        let current = lookup.feeds.get(&id).map(|f| lookup.category_id(f));
+        let channel = state.store.channel(user.id, id).await?;
+        if current != Some(category_id) || channel.home_feed_id != Some(category_id) {
+            state.store.move_home_feed(user.id, id, category_id).await?;
+        }
+    }
+    state.store.update_channel(user.id, id, update).await?;
     let lookup = Lookup::load(&state, user.id).await?;
     let feed = lookup
         .feeds
@@ -489,7 +524,7 @@ async fn delete_feed(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    state.store.delete_feed(user.id, id).await?;
+    state.store.delete_channel(user.id, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -505,8 +540,8 @@ async fn refresh_feed(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    let feed = state.store.feed(user.id, id).await?;
-    if let sluice_sources::RefreshOutcome::Failed(message) = state.engine.refresh(&feed).await {
+    let channel = state.store.channel(user.id, id).await?;
+    if let sluice_sources::RefreshOutcome::Failed(message) = state.engine.refresh(&channel).await {
         return Err(MfError(ApiError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             message,
@@ -520,15 +555,17 @@ async fn refresh_category(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    for feed in state.store.feeds_in_category(user.id, id).await? {
-        state.store.schedule_now(user.id, Some(feed.id)).await?;
+    state.store.feed(user.id, id).await?;
+    let lookup = Lookup::load(&state, user.id).await?;
+    for channel in lookup.in_category(id) {
+        state.store.schedule_now(user.id, Some(channel.id)).await?;
     }
     state.engine.wake();
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// A feed's `icon` field; `icon_id` 0 when it has none, as in Miniflux.
-fn icon_ref(f: &Feed) -> Value {
+fn icon_ref(f: &Channel) -> Value {
     json!({ "feed_id": f.id, "icon_id": f.icon_id.unwrap_or(0), "external_icon_id": "" })
 }
 
@@ -559,8 +596,8 @@ async fn feed_icon(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<Json<Value>> {
-    let feed = state.store.feed(user.id, id).await?;
-    let icon_id = feed.icon_id.ok_or_else(no_icon)?;
+    let channel = state.store.channel(user.id, id).await?;
+    let icon_id = channel.icon_id.ok_or_else(no_icon)?;
     icon_json(&state, icon_id).await
 }
 
@@ -577,10 +614,10 @@ async fn mark_feed_read(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    state.store.feed(user.id, id).await?;
+    state.store.channel(user.id, id).await?;
     state
         .store
-        .mark_read(user.id, MarkScope::Feed(id), None)
+        .mark_read(user.id, MarkScope::Channel(id), None)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -593,19 +630,28 @@ async fn list_categories(
     RawQuery(q): RawQuery,
 ) -> MfResult<Json<Value>> {
     let params = Params::from_query(q.as_deref());
+    let lookup = Lookup::load(&state, user.id).await?;
     if params.bool("counts") == Some(true) {
-        let list = state.store.categories_with_counts(user.id).await?;
+        let unread = state.store.entry_counts(user.id).await?.unread;
         return Ok(Json(Value::Array(
-            list.iter()
+            lookup
+                .categories
+                .iter()
                 .map(|c| {
+                    let feeds = lookup.in_category(c.id);
+                    let total_unread: i64 = feeds
+                        .iter()
+                        .map(|f| unread.get(&f.id).copied().unwrap_or(0))
+                        .sum();
                     json!({ "id": c.id, "title": c.title, "user_id": c.user_id, "hide_globally": false,
-                            "feed_count": c.feed_count, "total_unread": c.unread_count })
+                            "feed_count": feeds.len(), "total_unread": total_unread })
                 })
                 .collect(),
         )));
     }
-    let list = state.store.categories(user.id).await?;
-    Ok(Json(Value::Array(list.iter().map(category_json).collect())))
+    Ok(Json(Value::Array(
+        lookup.categories.iter().map(category_json).collect(),
+    )))
 }
 
 #[derive(Deserialize)]
@@ -622,7 +668,16 @@ async fn create_category(
     if title.trim().is_empty() {
         return Err(bad("the title is mandatory"));
     }
-    let c = state.store.create_category(user.id, &title).await?;
+    let c = state
+        .store
+        .create_feed(
+            user.id,
+            FeedInput {
+                title: Some(title),
+                ..FeedInput::default()
+            },
+        )
+        .await?;
     Ok(created(Json(category_json(&c))))
 }
 
@@ -633,20 +688,22 @@ async fn update_category(
     Json(body): Json<CategoryBody>,
 ) -> MfResult<Response> {
     let c = match body.title.filter(|t| !t.trim().is_empty()) {
-        Some(title) => state.store.rename_category(user.id, id, &title).await?,
-        None => state.store.category(user.id, id).await?,
+        Some(title) => state.store.rename_feed(user.id, id, &title).await?,
+        None => state.store.feed(user.id, id).await?,
     };
     Ok(created(Json(category_json(&c))))
 }
 
-/// Unlike Miniflux, which deletes the feeds too, Sluice moves them to the
-/// default category: losing subscriptions to a client tidying up is worse.
+/// Unlike Miniflux, which deletes the feeds too, Sluice deletes only the
+/// Feed: its channels stay (in their other Feeds, or shown under the first
+/// category). Losing subscriptions to a client tidying up is worse. The last
+/// category can't be deleted (409).
 async fn delete_category(
     State(state): State<AppState>,
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    state.store.delete_category(user.id, id).await?;
+    state.store.delete_feed(user.id, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -655,13 +712,9 @@ async fn category_feeds(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<Json<Value>> {
-    state.store.category(user.id, id).await?;
+    state.store.feed(user.id, id).await?;
     let lookup = Lookup::load(&state, user.id).await?;
-    let mut feeds: Vec<&Feed> = lookup
-        .feeds
-        .values()
-        .filter(|f| f.category_id == Some(id))
-        .collect();
+    let mut feeds = lookup.in_category(id);
     feeds.sort_by_key(|f| f.display_title().to_lowercase());
     Ok(Json(Value::Array(
         feeds.into_iter().map(|f| lookup.feed(f)).collect(),
@@ -673,19 +726,28 @@ async fn mark_category_read(
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<StatusCode> {
-    state.store.category(user.id, id).await?;
+    state.store.feed(user.id, id).await?;
+    let lookup = Lookup::load(&state, user.id).await?;
+    let channels = lookup.in_category(id).iter().map(|f| f.id).collect();
     state
         .store
-        .mark_read(user.id, MarkScope::Category(id), None)
+        .mark_read(user.id, MarkScope::Channels(channels), None)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 // ---- entries -----------------------------------------------------------------
 
+/// A filter built from Miniflux query parameters, and the category asked
+/// for (resolved to channels by [`render_entries`]).
+struct MfFilter {
+    filter: EntryFilter,
+    category_id: Option<i64>,
+}
+
 /// Builds a filter from Miniflux query parameters. Bad status/order/direction
 /// are 400s; other unparseable values are ignored, as Miniflux does.
-fn entry_filter(params: &Params, max_limit: i64) -> MfResult<EntryFilter> {
+fn entry_filter(params: &Params, max_limit: i64) -> MfResult<MfFilter> {
     let mut filter = EntryFilter::default();
     for s in params.all("status") {
         filter.statuses.push(match s {
@@ -718,8 +780,8 @@ fn entry_filter(params: &Params, max_limit: i64) -> MfResult<EntryFilter> {
     });
     filter.offset = params.int("offset").unwrap_or(0).max(0);
     filter.starred = params.bool("starred");
-    filter.feed_id = params.int("feed_id").filter(|id| *id > 0);
-    filter.category_id = params.int("category_id").filter(|id| *id > 0);
+    filter.channel_id = params.int("feed_id").filter(|id| *id > 0);
+    let category_id = params.int("category_id").filter(|id| *id > 0);
     filter.search = params.get("search").map(str::to_owned);
     filter.before_id = params.int("before_entry_id").filter(|id| *id > 0);
     filter.after_id = params.int("after_entry_id").filter(|id| *id > 0);
@@ -733,26 +795,39 @@ fn entry_filter(params: &Params, max_limit: i64) -> MfResult<EntryFilter> {
         .and_then(unix_to_stored);
     filter.changed_before = params.int("changed_before").and_then(unix_to_stored);
     filter.changed_after = params.int("changed_after").and_then(unix_to_stored);
-    Ok(filter)
+    Ok(MfFilter {
+        filter,
+        category_id,
+    })
 }
 
-async fn render_entries(
+/// Checks the feed and category asked for and narrows the filter to the
+/// category's channels.
+async fn resolve_filter(
     state: &AppState,
     user_id: i64,
-    filter: &EntryFilter,
-) -> MfResult<Json<Value>> {
-    if let Some(id) = filter.feed_id
-        && state.store.feed(user_id, id).await.is_err()
+    lookup: &Lookup,
+    f: MfFilter,
+) -> MfResult<EntryFilter> {
+    let mut filter = f.filter;
+    if let Some(id) = filter.channel_id
+        && state.store.channel(user_id, id).await.is_err()
     {
         return Err(bad("invalid feed ID"));
     }
-    if let Some(id) = filter.category_id
-        && state.store.category(user_id, id).await.is_err()
-    {
-        return Err(bad("invalid category ID"));
+    if let Some(id) = f.category_id {
+        if !lookup.categories.iter().any(|c| c.id == id) {
+            return Err(bad("invalid category ID"));
+        }
+        filter.channel_ids = Some(lookup.in_category(id).iter().map(|c| c.id).collect());
     }
-    let (total, entries) = state.store.entries(user_id, filter).await?;
+    Ok(filter)
+}
+
+async fn render_entries(state: &AppState, user_id: i64, f: MfFilter) -> MfResult<Json<Value>> {
     let lookup = Lookup::load(state, user_id).await?;
+    let filter = resolve_filter(state, user_id, &lookup, f).await?;
+    let (total, entries) = state.store.entries(user_id, &filter).await?;
     Ok(Json(
         json!({ "total": total, "entries": entries.iter().map(|e| lookup.entry(e)).collect::<Vec<_>>() }),
     ))
@@ -764,7 +839,7 @@ async fn list_entries(
     RawQuery(q): RawQuery,
 ) -> MfResult<Json<Value>> {
     let filter = entry_filter(&Params::from_query(q.as_deref()), 1000)?;
-    render_entries(&state, user.id, &filter).await
+    render_entries(&state, user.id, filter).await
 }
 
 async fn feed_entries(
@@ -774,8 +849,8 @@ async fn feed_entries(
     RawQuery(q): RawQuery,
 ) -> MfResult<Json<Value>> {
     let mut filter = entry_filter(&Params::from_query(q.as_deref()), 1000)?;
-    filter.feed_id = Some(id);
-    render_entries(&state, user.id, &filter).await
+    filter.filter.channel_id = Some(id);
+    render_entries(&state, user.id, filter).await
 }
 
 async fn category_entries(
@@ -786,7 +861,7 @@ async fn category_entries(
 ) -> MfResult<Json<Value>> {
     let mut filter = entry_filter(&Params::from_query(q.as_deref()), 1000)?;
     filter.category_id = Some(id);
-    render_entries(&state, user.id, &filter).await
+    render_entries(&state, user.id, filter).await
 }
 
 async fn entry_ids(
@@ -795,7 +870,9 @@ async fn entry_ids(
     RawQuery(q): RawQuery,
 ) -> MfResult<Json<Value>> {
     let params = Params::from_query(q.as_deref());
-    let mut filter = entry_filter(&params, 10_000)?;
+    let lookup = Lookup::load(&state, user.id).await?;
+    let mf = entry_filter(&params, 10_000)?;
+    let mut filter = resolve_filter(&state, user.id, &lookup, mf).await?;
     if params.get("order").is_none() {
         filter.order = EntryOrder::Id;
     }
@@ -852,7 +929,7 @@ async fn feed_entry(
     MfUser(user): MfUser,
     Path((feed_id, id)): Path<(i64, i64)>,
 ) -> MfResult<Json<Value>> {
-    one_entry(&state, user.id, id, |e, _| e.feed_id == feed_id).await
+    one_entry(&state, user.id, id, |e, _| e.channel_id == feed_id).await
 }
 
 async fn category_entry(
@@ -861,7 +938,7 @@ async fn category_entry(
     Path((cat_id, id)): Path<(i64, i64)>,
 ) -> MfResult<Json<Value>> {
     one_entry(&state, user.id, id, |e, l| {
-        l.feeds.get(&e.feed_id).and_then(|f| f.category_id) == Some(cat_id)
+        l.feeds.get(&e.channel_id).map(|f| l.category_id(f)) == Some(cat_id)
     })
     .await
 }

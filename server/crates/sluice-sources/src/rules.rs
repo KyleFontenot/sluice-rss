@@ -88,8 +88,9 @@ pub fn validate(
 
 /// The text of an entry that rules look at.
 pub struct Subject<'a> {
-    pub feed_id: i64,
-    pub category_id: Option<i64>,
+    pub channel_id: i64,
+    /// The Feeds the entry's channel is in.
+    pub feed_ids: &'a [i64],
     pub title: &'a str,
     pub author: &'a str,
     pub url: &'a str,
@@ -104,11 +105,8 @@ pub struct CompiledRule {
 
 impl CompiledRule {
     fn applies_to(&self, s: &Subject<'_>) -> bool {
-        self.rule.feed_id.is_none_or(|id| id == s.feed_id)
-            && self
-                .rule
-                .category_id
-                .is_none_or(|id| Some(id) == s.category_id)
+        self.rule.channel_id.is_none_or(|id| id == s.channel_id)
+            && self.rule.feed_id.is_none_or(|id| s.feed_ids.contains(&id))
     }
 
     fn hit(&self, text: &str) -> bool {
@@ -193,8 +191,8 @@ mod tests {
             id,
             name: format!("r{id}"),
             enabled: true,
+            channel_id: None,
             feed_id: None,
-            category_id: None,
             field: field.into(),
             match_type: match_type.into(),
             pattern: pattern.into(),
@@ -206,8 +204,8 @@ mod tests {
 
     fn subject<'a>(title: &'a str, content: &'a str) -> Subject<'a> {
         Subject {
-            feed_id: 1,
-            category_id: Some(2),
+            channel_id: 1,
+            feed_ids: &[2, 3],
             title,
             author: "",
             url: "https://example.com/a",
@@ -237,13 +235,16 @@ mod tests {
 
     #[test]
     fn scope_and_disabled() {
-        let mut other_feed = rule(1, "title", "contains", "x", "star");
-        other_feed.feed_id = Some(99);
+        let mut other_channel = rule(1, "title", "contains", "x", "star");
+        other_channel.channel_id = Some(99);
         let mut disabled = rule(2, "title", "contains", "x", "star");
         disabled.enabled = false;
-        let mut same_category = rule(3, "title", "contains", "x", "mark_read");
-        same_category.category_id = Some(2);
-        let rules = compile(vec![other_feed, disabled, same_category]);
+        let mut other_feed = rule(4, "title", "contains", "x", "star");
+        other_feed.feed_id = Some(4);
+        // The channel is in Feeds 2 and 3: a rule for either applies.
+        let mut one_of_its_feeds = rule(3, "title", "contains", "x", "mark_read");
+        one_of_its_feeds.feed_id = Some(3);
+        let rules = compile(vec![other_channel, disabled, other_feed, one_of_its_feeds]);
         let mut ingest = Ingest::default();
         apply(&rules, &subject("x", ""), &mut ingest);
         assert!(!ingest.starred);

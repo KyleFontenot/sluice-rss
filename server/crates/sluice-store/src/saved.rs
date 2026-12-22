@@ -1,14 +1,14 @@
-//! Save for later: the reading list, and the feed that holds pages saved by URL.
+//! Save for later: the reading list, and the channel that holds pages saved by URL.
 
 use sluice_core::time;
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::{Entry, Feed, Result, SAVED_KIND, Store, StoreError};
+use crate::{Channel, Entry, Result, SAVED_KIND, Store, StoreError};
 
-/// Feed URL of each user's "Saved pages" feed. Never fetched.
-pub const SAVED_FEED_URL: &str = "sluice:saved";
+/// Fetch URL of each user's "Saved pages" channel. Never fetched.
+pub const SAVED_CHANNEL_URL: &str = "sluice:saved";
 
-/// A web page saved from outside any feed.
+/// A web page saved from outside any channel.
 #[derive(Debug, Clone)]
 pub struct NewPage {
     pub url: String,
@@ -51,24 +51,23 @@ impl Store {
         Ok(qb.build().execute(&self.pool).await?.rows_affected())
     }
 
-    /// The user's "Saved pages" feed, created on first use.
-    pub async fn saved_pages_feed(&self, user_id: i64) -> Result<Feed> {
-        if let Some(feed) = self.feed_by_url(user_id, SAVED_FEED_URL).await? {
-            return Ok(feed);
+    /// The user's "Saved pages" channel, created on first use. It is in no
+    /// Feed.
+    pub async fn saved_pages_channel(&self, user_id: i64) -> Result<Channel> {
+        if let Some(channel) = self.channel_by_url(user_id, SAVED_CHANNEL_URL).await? {
+            return Ok(channel);
         }
-        let category = self.default_category(user_id).await?;
         sqlx::query(
-            "INSERT INTO feeds (user_id, feed_url, title, category_id, kind)
-             VALUES (?, ?, 'Saved pages', ?, ?)
+            "INSERT INTO channels (user_id, feed_url, title, kind)
+             VALUES (?, ?, 'Saved pages', ?)
              ON CONFLICT (user_id, feed_url) DO NOTHING",
         )
         .bind(user_id)
-        .bind(SAVED_FEED_URL)
-        .bind(category.id)
+        .bind(SAVED_CHANNEL_URL)
         .bind(SAVED_KIND)
         .execute(&self.pool)
         .await?;
-        self.feed_by_url(user_id, SAVED_FEED_URL)
+        self.channel_by_url(user_id, SAVED_CHANNEL_URL)
             .await?
             .ok_or(StoreError::NotFound)
     }
@@ -91,17 +90,17 @@ impl Store {
         .map(|(id,)| id))
     }
 
-    /// Stores a page in the user's "Saved pages" feed, saved and read. A page
+    /// Stores a page in the user's "Saved pages" channel, saved. A page
     /// saved before is saved again rather than duplicated.
     pub async fn save_page(&self, user_id: i64, page: &NewPage) -> Result<Entry> {
-        let feed = self.saved_pages_feed(user_id).await?;
+        let channel = self.saved_pages_channel(user_id).await?;
         let now = time::now_string();
         let guid = page.canonical_url.as_deref().unwrap_or(&page.url);
         let (id,): (i64,) = sqlx::query_as(
-            "INSERT INTO entries (user_id, feed_id, guid, url, title, author, content, published_at,
+            "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                   created_at, changed_at, canonical_url, status, saved_at, full_text_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)
-             ON CONFLICT (feed_id, guid) DO UPDATE SET
+             ON CONFLICT (channel_id, guid) DO UPDATE SET
                  saved_at = COALESCE(entries.saved_at, excluded.saved_at),
                  status = CASE WHEN entries.status = 'removed' THEN 'unread' ELSE entries.status END,
                  content = CASE WHEN entries.pruned_at IS NULL THEN entries.content ELSE excluded.content END,
@@ -110,7 +109,7 @@ impl Store {
              RETURNING id",
         )
         .bind(user_id)
-        .bind(feed.id)
+        .bind(channel.id)
         .bind(guid)
         .bind(&page.url)
         .bind(&page.title)

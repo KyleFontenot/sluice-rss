@@ -3,22 +3,20 @@
 use chrono::Duration;
 use sluice_core::time;
 
-use crate::{Feed, Result, Retention, Store, StoreError};
+use crate::{Channel, Result, Retention, Store, StoreError};
 
 /// Where a retention policy applies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetentionScope {
     User,
-    Category(i64),
-    Feed(i64),
+    Channel(i64),
 }
 
 impl RetentionScope {
     fn key(self, user_id: i64) -> (&'static str, i64) {
         match self {
             Self::User => ("user", user_id),
-            Self::Category(id) => ("category", id),
-            Self::Feed(id) => ("feed", id),
+            Self::Channel(id) => ("channel", id),
         }
     }
 }
@@ -63,7 +61,7 @@ impl Store {
         .unwrap_or_default())
     }
 
-    /// Replaces the policy at `scope`. Category and feed must be the user's.
+    /// Replaces the policy at `scope`. A channel must be the user's.
     pub async fn set_retention(
         &self,
         user_id: i64,
@@ -72,11 +70,8 @@ impl Store {
     ) -> Result<()> {
         match scope {
             RetentionScope::User => {}
-            RetentionScope::Category(id) => {
-                self.category(user_id, id).await?;
-            }
-            RetentionScope::Feed(id) => {
-                self.feed(user_id, id).await?;
+            RetentionScope::Channel(id) => {
+                self.channel(user_id, id).await?;
             }
         }
         for v in [
@@ -117,30 +112,26 @@ impl Store {
         Ok(())
     }
 
-    /// The policy in force for a feed: feed, then category, then user, then
-    /// the built-in defaults, field by field.
-    pub async fn effective_retention(&self, feed: &Feed) -> Result<Retention> {
-        let mut policy = self
-            .retention(feed.user_id, RetentionScope::Feed(feed.id))
-            .await?;
-        if let Some(cat) = feed.category_id {
-            policy = policy.or(self
-                .retention(feed.user_id, RetentionScope::Category(cat))
-                .await?);
-        }
-        Ok(policy
-            .or(self.retention(feed.user_id, RetentionScope::User).await?)
+    /// The policy in force for a channel: the channel's, then the user's,
+    /// then the built-in defaults, field by field.
+    pub async fn effective_retention(&self, channel: &Channel) -> Result<Retention> {
+        Ok(self
+            .retention(channel.user_id, RetentionScope::Channel(channel.id))
+            .await?
+            .or(self
+                .retention(channel.user_id, RetentionScope::User)
+                .await?)
             .or(Retention::DEFAULT))
     }
 
-    /// Applies `policy` to one feed. Starred and saved entries are never touched. Removed
+    /// Applies `policy` to one channel. Starred and saved entries are never touched. Removed
     /// entries keep a stub (guid, url, title) so they are never delivered again.
-    pub async fn prune_feed(&self, feed_id: i64, policy: Retention) -> Result<PruneReport> {
+    pub async fn prune_channel(&self, channel_id: i64, policy: Retention) -> Result<PruneReport> {
         let mut report = PruneReport::default();
         let now = time::now_string();
         let remove = "UPDATE entries SET status = 'removed', content = '', feed_content = NULL,
                           pruned_at = ?, changed_at = ?
-                      WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status = ? AND created_at < ?";
+                      WHERE channel_id = ? AND starred = 0 AND saved_at IS NULL AND status = ? AND created_at < ?";
         for (status, days) in [
             ("read", Retention::days(policy.keep_read_days)),
             ("unread", Retention::days(policy.expire_unread_days)),
@@ -149,7 +140,7 @@ impl Store {
                 report.removed += sqlx::query(remove)
                     .bind(&now)
                     .bind(&now)
-                    .bind(feed_id)
+                    .bind(channel_id)
                     .bind(status)
                     .bind(days_ago(days))
                     .execute(&self.pool)
@@ -162,13 +153,13 @@ impl Store {
                 "UPDATE entries SET status = 'removed', content = '', feed_content = NULL,
                         pruned_at = ?, changed_at = ?
                  WHERE id IN (SELECT id FROM entries
-                              WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status != 'removed'
+                              WHERE channel_id = ? AND starred = 0 AND saved_at IS NULL AND status != 'removed'
                               ORDER BY COALESCE(published_at, created_at) DESC, id DESC
                               LIMIT -1 OFFSET ?)",
             )
             .bind(&now)
             .bind(&now)
-            .bind(feed_id)
+            .bind(channel_id)
             .bind(keep)
             .execute(&self.pool)
             .await?
@@ -178,11 +169,11 @@ impl Store {
         if let Some(days) = Retention::days(policy.keep_read_days) {
             report.cleared += sqlx::query(
                 "UPDATE entries SET content = '', feed_content = NULL, pruned_at = ?
-                 WHERE feed_id = ? AND starred = 0 AND saved_at IS NULL AND status = 'removed' AND pruned_at IS NULL
+                 WHERE channel_id = ? AND starred = 0 AND saved_at IS NULL AND status = 'removed' AND pruned_at IS NULL
                    AND created_at < ?",
             )
             .bind(&now)
-            .bind(feed_id)
+            .bind(channel_id)
             .bind(days_ago(days))
             .execute(&self.pool)
             .await?
@@ -197,7 +188,7 @@ impl Store {
         let mut tx = self.pool.begin().await?;
         let superseded = sqlx::query(
             "DELETE FROM changes WHERE seq NOT IN
-                (SELECT max(seq) FROM changes GROUP BY user_id, object_type, object_id)",
+                (SELECT max(seq) FROM changes GROUP BY user_id, object_type, object_id, object_id2)",
         )
         .execute(&mut *tx)
         .await?

@@ -7,16 +7,18 @@ pub struct OpmlFeed {
     pub feed_url: String,
     pub title: Option<String>,
     pub site_url: Option<String>,
-    pub category: Option<String>,
+    /// The folder the outline sits in (a Sluice Feed).
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("invalid OPML: {0}")]
 pub struct OpmlError(String);
 
-/// Flattens an OPML document into feeds. A feed's category is the nearest
+/// Flattens an OPML document into feeds. A feed's folder is the nearest
 /// enclosing outline without a feed URL (nesting deeper than one level is
-/// flattened onto that nearest folder).
+/// flattened onto that nearest folder). The same feed may appear in several
+/// folders.
 pub fn parse(text: &str) -> Result<Vec<OpmlFeed>, OpmlError> {
     let doc = OPML::from_str(text).map_err(|e| OpmlError(e.to_string()))?;
     let mut out = Vec::new();
@@ -26,7 +28,7 @@ pub fn parse(text: &str) -> Result<Vec<OpmlFeed>, OpmlError> {
     Ok(out)
 }
 
-fn walk(outline: &Outline, category: Option<&str>, out: &mut Vec<OpmlFeed>) {
+fn walk(outline: &Outline, folder: Option<&str>, out: &mut Vec<OpmlFeed>) {
     let label = outline
         .title
         .as_deref()
@@ -43,11 +45,11 @@ fn walk(outline: &Outline, category: Option<&str>, out: &mut Vec<OpmlFeed>) {
             feed_url: url.to_owned(),
             title: (!label.is_empty()).then(|| label.to_owned()),
             site_url: outline.html_url.clone().filter(|u| !u.trim().is_empty()),
-            category: category.map(str::to_owned),
+            folder: folder.map(str::to_owned),
         }),
         None => {
             let folder = if label.is_empty() {
-                category
+                folder
             } else {
                 Some(label)
             };
@@ -58,7 +60,8 @@ fn walk(outline: &Outline, category: Option<&str>, out: &mut Vec<OpmlFeed>) {
     }
 }
 
-/// Builds an OPML document. Feeds without a category go at the top level.
+/// Builds an OPML document. Feeds without a folder go at the top level; a
+/// feed listed with several folders appears in each.
 pub fn export(feeds: &[OpmlFeed]) -> String {
     let mut doc = OPML {
         head: Some(Head {
@@ -79,7 +82,7 @@ pub fn export(feeds: &[OpmlFeed]) -> String {
 
     let mut folders: Vec<(String, Vec<Outline>)> = Vec::new();
     for f in feeds {
-        match &f.category {
+        match &f.folder {
             None => doc.body.outlines.push(outline_for(f)),
             Some(cat) => match folders.iter_mut().find(|(name, _)| name == cat) {
                 Some((_, list)) => list.push(outline_for(f)),
@@ -109,13 +112,13 @@ mod tests {
                 feed_url: "https://a.example/feed".into(),
                 title: Some("A".into()),
                 site_url: None,
-                category: None,
+                folder: None,
             },
             OpmlFeed {
                 feed_url: "https://b.example/rss".into(),
                 title: Some("B & B".into()),
                 site_url: Some("https://b.example".into()),
-                category: Some("Tech".into()),
+                folder: Some("Tech".into()),
             },
         ];
         let text = export(&feeds);
@@ -130,9 +133,9 @@ mod tests {
             <outline text="Y" type="rss" xmlUrl=" https://y.example/f "/>
         </body></opml>"#;
         let feeds = parse(text).unwrap();
-        assert_eq!(feeds[0].category.as_deref(), Some("Deep"));
+        assert_eq!(feeds[0].folder.as_deref(), Some("Deep"));
         assert_eq!(
-            (feeds[1].feed_url.as_str(), feeds[1].category.as_deref()),
+            (feeds[1].feed_url.as_str(), feeds[1].folder.as_deref()),
             ("https://y.example/f", None)
         );
         assert!(parse("not xml").is_err());

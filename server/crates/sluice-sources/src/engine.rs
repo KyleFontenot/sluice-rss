@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use sluice_core::time;
 use sluice_store::{
-    Entry, EntryStatus, Feed, NewEntry, NewPage, Retention, Store, StoreError, UpsertOutcome,
+    Channel, Entry, EntryStatus, NewEntry, NewPage, Retention, Store, StoreError, UpsertOutcome,
 };
 use tokio::sync::{Notify, Semaphore, watch};
 use tokio::task::JoinSet;
@@ -18,15 +18,15 @@ use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
 use crate::{dedup, extract, icon, rules};
 
-/// Longest wait between checks of a failing feed.
+/// Longest wait between checks of a failing channel.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
-/// How often the scheduler looks for due feeds when nothing wakes it.
+/// How often the scheduler looks for due channels when nothing wakes it.
 const IDLE_TICK: Duration = Duration::from_secs(60);
 /// How often retention and log compaction run.
 const MAINTENANCE_EVERY: Duration = Duration::from_secs(6 * 3600);
 /// Title fingerprints only count as duplicates within this many days.
 const FINGERPRINT_DAYS: i64 = 3;
-/// Most articles fetched for full text in one refresh of one feed.
+/// Most articles fetched for full text in one refresh of one channel.
 const FULL_TEXT_PER_REFRESH: usize = 10;
 /// Most entries fetched for full text after one save request.
 const SAVE_FULL_TEXT_MAX: usize = 50;
@@ -57,10 +57,10 @@ pub enum SaveError {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct MaintenanceReport {
-    pub feeds: usize,
+    pub channels: usize,
     pub prune: sluice_store::PruneReport,
     pub log_rows_compacted: u64,
-    /// Icons no feed uses any more.
+    /// Icons no channel uses any more.
     pub icons_removed: u64,
 }
 
@@ -96,11 +96,11 @@ pub struct Engine {
     poll_interval: Duration,
     concurrency: usize,
     wake: Notify,
-    /// Entry ids waiting for full-text extraction, by feed.
+    /// Entry ids waiting for full-text extraction, by channel.
     pending_full_text: tokio::sync::Mutex<HashMap<i64, Vec<i64>>>,
     /// Limits background icon lookups.
     icon_permits: Semaphore,
-    /// Feeds with an icon lookup queued or running.
+    /// Channels with an icon lookup queued or running.
     icons_pending: std::sync::Mutex<HashSet<i64>>,
 }
 
@@ -137,7 +137,7 @@ impl Engine {
         &self.store
     }
 
-    /// Makes the scheduler look for due feeds now.
+    /// Makes the scheduler look for due channels now.
     pub fn wake(&self) {
         self.wake.notify_one();
     }
@@ -231,24 +231,28 @@ impl Engine {
         Ok(found)
     }
 
-    /// Subscribes `user_id` to the feed at (or advertised by) `input`, and
-    /// stores its current entries straight away.
+    /// Subscribes `user_id` to the feed at (or advertised by) `input` as a
+    /// new channel in `feed_ids` (which may be none), and stores its current
+    /// entries straight away.
     pub async fn subscribe(
         self: &Arc<Self>,
         user_id: i64,
         input: &str,
-        category_id: Option<i64>,
+        feed_ids: &[i64],
         title: Option<&str>,
-    ) -> Result<Feed, SubscribeError> {
+    ) -> Result<Channel, SubscribeError> {
+        for id in feed_ids {
+            self.store.feed(user_id, *id).await?;
+        }
         if let Ok(url) = Fetcher::parse_url(input)
-            && let Some(existing) = self.store.feed_by_url(user_id, url.as_str()).await?
+            && let Some(existing) = self.store.channel_by_url(user_id, url.as_str()).await?
         {
             return Err(SubscribeError::AlreadySubscribed(existing.id));
         }
         let resolved = self.resolve(input).await?;
         if let Some(existing) = self
             .store
-            .feed_by_url(user_id, resolved.url.as_str())
+            .channel_by_url(user_id, resolved.url.as_str())
             .await?
         {
             return Err(SubscribeError::AlreadySubscribed(existing.id));
@@ -259,75 +263,83 @@ impl Engine {
             .filter(|t| !t.is_empty())
             .map(str::to_owned)
             .or(resolved.parsed.title.clone());
-        let feed = self
+        let channel = self
             .store
-            .create_feed(
+            .create_channel(
                 user_id,
                 resolved.url.as_str(),
                 title.as_deref(),
                 resolved.parsed.site_url.as_deref(),
-                category_id,
             )
             .await
             .map_err(|e| match e {
                 StoreError::Conflict(_) => SubscribeError::AlreadySubscribed(0),
                 other => SubscribeError::Store(other),
             })?;
-        // Don't leave a half-created feed behind if storing its entries fails.
+        // Don't leave a half-created channel behind if storing its entries fails.
         let stored = async {
-            self.ingest(&feed, resolved.parsed.entries.clone(), true)
+            for id in feed_ids {
+                self.store.add_to_feed(user_id, *id, channel.id).await?;
+            }
+            self.ingest(&channel, resolved.parsed.entries.clone(), true)
                 .await?;
             self.store
                 .record_fetch_ok(
-                    feed.id,
+                    channel.id,
                     resolved.response.etag.as_deref(),
                     resolved.response.last_modified.as_deref(),
                     resolved.parsed.site_url.as_deref(),
                     None,
-                    &self.next_check(&feed, 0),
+                    &self.next_check(&channel, 0),
                 )
                 .await
         }
         .await;
         if let Err(err) = stored {
-            if let Err(cleanup) = self.store.delete_feed(user_id, feed.id).await {
-                tracing::error!(feed_id = feed.id, error = %cleanup, "could not remove partly created feed");
+            if let Err(cleanup) = self.store.delete_channel(user_id, channel.id).await {
+                tracing::error!(channel_id = channel.id, error = %cleanup, "could not remove partly created channel");
             }
             return Err(err.into());
         }
-        tracing::info!(feed_id = feed.id, url = %feed.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
-        self.spawn_icon_lookup(feed.id, Some(resolved.parsed.icon_url.clone()));
-        self.fetch_full_texts_for(&feed).await;
-        Ok(self.store.feed(user_id, feed.id).await?)
+        tracing::info!(channel_id = channel.id, url = %channel.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
+        self.spawn_icon_lookup(channel.id, Some(resolved.parsed.icon_url.clone()));
+        self.fetch_full_texts_for(&channel).await;
+        Ok(self.store.channel(user_id, channel.id).await?)
     }
 
-    fn next_check(&self, feed: &Feed, error_count: i64) -> String {
+    fn next_check(&self, channel: &Channel, error_count: i64) -> String {
         let base = if error_count <= 0 {
             self.poll_interval
         } else {
             let factor = 1u32 << u32::try_from(error_count.min(6)).unwrap_or(6);
             (self.poll_interval * factor).min(MAX_BACKOFF)
         };
-        // Spread feeds over five minutes so they don't all fire together.
-        let jitter = Duration::from_secs(u64::try_from(feed.id.rem_euclid(300)).unwrap_or(0));
+        // Spread channels over five minutes so they don't all fire together.
+        let jitter = Duration::from_secs(u64::try_from(channel.id.rem_euclid(300)).unwrap_or(0));
         let delta = chrono::Duration::from_std(base + jitter).unwrap_or(chrono::Duration::hours(1));
         time::format(time::now() + delta)
     }
 
     /// Runs new entries through the pipeline (stale-on-arrival, dedup,
-    /// rules) and stores them. Entries the feed already had are only refreshed.
+    /// rules) and stores them. Entries the channel already had are only refreshed.
     async fn ingest(
         &self,
-        feed: &Feed,
+        channel: &Channel,
         mut entries: Vec<NewEntry>,
         first_fetch: bool,
     ) -> Result<UpsertOutcome, StoreError> {
         let guids: Vec<&str> = entries.iter().map(|e| e.guid.as_str()).collect();
-        let known = self.store.known_guids(feed.id, &guids).await?;
-        let compiled = rules::compile(self.store.rules(feed.user_id).await?);
+        let known = self.store.known_guids(channel.id, &guids).await?;
+        let compiled = rules::compile(self.store.rules(channel.user_id).await?);
+        let feed_ids = self.store.channel_feed_ids(channel.id).await?;
         let stale_cutoff = if first_fetch {
-            Retention::days(self.store.effective_retention(feed).await?.stale_after_days)
-                .map(|d| time::format(time::now() - chrono::Duration::days(d)))
+            Retention::days(
+                self.store
+                    .effective_retention(channel)
+                    .await?
+                    .stale_after_days,
+            )
+            .map(|d| time::format(time::now() - chrono::Duration::days(d)))
         } else {
             None
         };
@@ -348,7 +360,7 @@ impl Engine {
                 ingest.status = Some(EntryStatus::Removed);
                 continue;
             }
-            if let Some(dup) = self.duplicate_of(feed, e).await? {
+            if let Some(dup) = self.duplicate_of(channel, e).await? {
                 e.ingest.duplicate_of = Some(dup);
                 e.ingest.status = Some(EntryStatus::Removed);
                 continue;
@@ -359,8 +371,8 @@ impl Engine {
                 e.ingest.status = Some(EntryStatus::Read);
             }
             let subject = rules::Subject {
-                feed_id: feed.id,
-                category_id: feed.category_id,
+                channel_id: channel.id,
+                feed_ids: &feed_ids,
                 title: &e.title,
                 author: e.author.as_deref().unwrap_or(""),
                 url: &e.url,
@@ -376,29 +388,33 @@ impl Engine {
 
         let (outcome, inserted) = self
             .store
-            .upsert_entries(feed.user_id, feed.id, &entries)
+            .upsert_entries(channel.user_id, channel.id, &entries)
             .await?;
         // Rule-requested full text is remembered as pending on the entry list;
-        // feeds with full text on get it for every new entry.
+        // channels with full text on get it for every new entry.
         let mut pending = self.pending_full_text.lock().await;
         for (index, id) in inserted {
             let removed = entries[index].ingest.status == Some(EntryStatus::Removed);
-            if !removed && (feed.full_text || wants_full_text.contains(&index)) {
-                pending.entry(feed.id).or_default().push(id);
+            if !removed && (channel.full_text || wants_full_text.contains(&index)) {
+                pending.entry(channel.id).or_default().push(id);
             }
         }
         Ok(outcome)
     }
 
-    /// An earlier entry that `e` repeats. Across feeds a shared canonical URL
-    /// is enough; within one feed the title must match too, because some
-    /// feeds link every item to the same page.
-    async fn duplicate_of(&self, feed: &Feed, e: &NewEntry) -> Result<Option<i64>, StoreError> {
+    /// An earlier entry that `e` repeats. Across channels a shared canonical
+    /// URL is enough; within one channel the title must match too, because
+    /// some feeds link every item to the same page.
+    async fn duplicate_of(
+        &self,
+        channel: &Channel,
+        e: &NewEntry,
+    ) -> Result<Option<i64>, StoreError> {
         let since = time::format(time::now() - chrono::Duration::days(FINGERPRINT_DAYS));
-        let Some((id, other_feed, other_fp)) = self
+        let Some((id, other_channel, other_fp)) = self
             .store
             .find_duplicate(
-                feed.user_id,
+                channel.user_id,
                 e.ingest.canonical_url.as_deref(),
                 e.ingest.fingerprint.as_deref(),
                 &since,
@@ -407,22 +423,22 @@ impl Engine {
         else {
             return Ok(None);
         };
-        if other_feed == feed.id && other_fp != e.ingest.fingerprint {
+        if other_channel == channel.id && other_fp != e.ingest.fingerprint {
             return Ok(None);
         }
         Ok(Some(id))
     }
 
-    /// Fetches full text for entries queued during the last ingest of `feed`.
-    async fn fetch_full_texts_for(&self, feed: &Feed) {
+    /// Fetches full text for entries queued during the last ingest of `channel`.
+    async fn fetch_full_texts_for(&self, channel: &Channel) {
         let ids = self
             .pending_full_text
             .lock()
             .await
-            .remove(&feed.id)
+            .remove(&channel.id)
             .unwrap_or_default();
         for id in ids.into_iter().take(FULL_TEXT_PER_REFRESH) {
-            if let Err(e) = self.full_text(feed.user_id, id).await {
+            if let Err(e) = self.full_text(channel.user_id, id).await {
                 tracing::debug!(entry_id = id, error = %e, "full text extraction failed");
             }
         }
@@ -432,7 +448,7 @@ impl Engine {
     /// place of the feed's content when it has more to say.
     pub async fn full_text(&self, user_id: i64, entry_id: i64) -> Result<Entry, FullTextError> {
         let entry = self.store.entry(user_id, entry_id).await?;
-        let feed = self.store.feed(user_id, entry.feed_id).await?;
+        let channel = self.store.channel(user_id, entry.channel_id).await?;
         let page_url = Url::parse(&entry.url).map_err(|_| FullTextError::NoUrl)?;
         let response = match self.fetcher.get(page_url.as_str(), None, None).await? {
             Fetched::Body(r) => r,
@@ -440,9 +456,9 @@ impl Engine {
         };
         let html = String::from_utf8_lossy(&response.body);
         let article =
-            extract::extract_article(&html, &response.url, feed.scraper_selector.as_deref())
+            extract::extract_article(&html, &response.url, channel.scraper_selector.as_deref())
                 .ok_or(FullTextError::NothingFound)?;
-        // Keep the feed's own text when the page yields less (a paywall stub,
+        // Keep the channel's own text when the page yields less (a paywall stub,
         // a cookie wall). A second extraction always replaces the first.
         if entry.full_text_at.is_none()
             && extract::word_count(&article) <= extract::word_count(&entry.content)
@@ -455,7 +471,7 @@ impl Engine {
 
     /// Saves `ids` for later, or takes them off the list. Newly saved entries
     /// get their full article fetched in the background, so they stay
-    /// readable after the site changes or the feed moves on.
+    /// readable after the site changes or the channel moves on.
     pub async fn set_saved(
         self: &Arc<Self>,
         user_id: i64,
@@ -483,7 +499,7 @@ impl Engine {
 
     /// Saves any web page for later. A page Sluice already has an entry for
     /// (by canonical URL) saves that entry; otherwise the page is fetched,
-    /// its article extracted and stored in the "Saved pages" feed.
+    /// its article extracted and stored in the "Saved pages" channel.
     pub async fn save_url(self: &Arc<Self>, user_id: i64, input: &str) -> Result<Entry, SaveError> {
         let url = Fetcher::parse_url(input)?;
         let canonical = dedup::canonical_url(url.as_str());
@@ -527,13 +543,13 @@ impl Engine {
         Ok(entry)
     }
 
-    /// Retention for every feed, then change-log compaction.
+    /// Retention for every channel, then change-log compaction.
     pub async fn maintain(&self) -> Result<MaintenanceReport, StoreError> {
         let mut report = MaintenanceReport::default();
-        for feed in self.store.all_feeds().await? {
-            let policy = self.store.effective_retention(&feed).await?;
-            report.prune += self.store.prune_feed(feed.id, policy).await?;
-            report.feeds += 1;
+        for channel in self.store.all_channels().await? {
+            let policy = self.store.effective_retention(&channel).await?;
+            report.prune += self.store.prune_channel(channel.id, policy).await?;
+            report.channels += 1;
         }
         report.log_rows_compacted = self.store.compact_changes().await?;
         report.icons_removed = self.store.prune_icons().await?;
@@ -541,33 +557,36 @@ impl Engine {
         Ok(report)
     }
 
-    /// Checks one feed for new entries. Looks for the feed's icon in the
-    /// background when it's due (never looked for, or not for 30 days).
-    pub async fn refresh(self: &Arc<Self>, feed: &Feed) -> RefreshOutcome {
-        let (outcome, hint) = self.check(feed).await;
-        if !matches!(outcome, RefreshOutcome::Failed(_)) && feed.is_fetched() && icon_due(feed) {
-            self.spawn_icon_lookup(feed.id, hint);
-        }
-        outcome
-    }
-
-    /// Checks one feed now, for a user waiting on the answer. A feed without
-    /// an icon gets another try at finding one before this returns.
-    pub async fn refresh_now(self: &Arc<Self>, feed: &Feed) -> RefreshOutcome {
-        let (outcome, hint) = self.check(feed).await;
+    /// Checks one channel for new entries. Looks for the channel's icon in
+    /// the background when it's due (never looked for, or not for 30 days).
+    pub async fn refresh(self: &Arc<Self>, channel: &Channel) -> RefreshOutcome {
+        let (outcome, hint) = self.check(channel).await;
         if !matches!(outcome, RefreshOutcome::Failed(_))
-            && feed.is_fetched()
-            && (feed.icon_id.is_none() || icon_due(feed))
-            && self.claim_icon_lookup(feed.id)
+            && channel.is_fetched()
+            && icon_due(channel)
         {
-            self.update_icon(feed.id, hint).await;
-            self.release_icon_lookup(feed.id);
+            self.spawn_icon_lookup(channel.id, hint);
         }
         outcome
     }
 
-    async fn check(&self, feed: &Feed) -> (RefreshOutcome, IconHint) {
-        if !feed.is_fetched() {
+    /// Checks one channel now, for a user waiting on the answer. A channel
+    /// without an icon gets another try at finding one before this returns.
+    pub async fn refresh_now(self: &Arc<Self>, channel: &Channel) -> RefreshOutcome {
+        let (outcome, hint) = self.check(channel).await;
+        if !matches!(outcome, RefreshOutcome::Failed(_))
+            && channel.is_fetched()
+            && (channel.icon_id.is_none() || icon_due(channel))
+            && self.claim_icon_lookup(channel.id)
+        {
+            self.update_icon(channel.id, hint).await;
+            self.release_icon_lookup(channel.id);
+        }
+        outcome
+    }
+
+    async fn check(&self, channel: &Channel) -> (RefreshOutcome, IconHint) {
+        if !channel.is_fetched() {
             return (RefreshOutcome::NotModified, None);
         }
         let mut hint = None;
@@ -575,21 +594,21 @@ impl Engine {
             match self
                 .fetcher
                 .get(
-                    &feed.feed_url,
-                    feed.etag.as_deref(),
-                    feed.last_modified.as_deref(),
+                    &channel.feed_url,
+                    channel.etag.as_deref(),
+                    channel.last_modified.as_deref(),
                 )
                 .await?
             {
                 Fetched::NotModified => {
                     self.store
                         .record_fetch_ok(
-                            feed.id,
-                            feed.etag.as_deref(),
-                            feed.last_modified.as_deref(),
+                            channel.id,
+                            channel.etag.as_deref(),
+                            channel.last_modified.as_deref(),
                             None,
                             None,
-                            &self.next_check(feed, 0),
+                            &self.next_check(channel, 0),
                         )
                         .await
                         .map_err(|e| FetchError::Network(e.to_string()))?;
@@ -599,19 +618,19 @@ impl Engine {
                     let parsed = parse::parse_feed(&response.body, &response.url)
                         .map_err(|e| FetchError::Network(e.to_string()))?;
                     hint = Some(parsed.icon_url.clone());
-                    let first_fetch = feed.last_checked_at.is_none();
+                    let first_fetch = channel.last_checked_at.is_none();
                     let outcome = self
-                        .ingest(feed, parsed.entries.clone(), first_fetch)
+                        .ingest(channel, parsed.entries.clone(), first_fetch)
                         .await
                         .map_err(|e| FetchError::Network(e.to_string()))?;
                     self.store
                         .record_fetch_ok(
-                            feed.id,
+                            channel.id,
                             response.etag.as_deref(),
                             response.last_modified.as_deref(),
                             parsed.site_url.as_deref(),
                             parsed.title.as_deref(),
-                            &self.next_check(feed, 0),
+                            &self.next_check(channel, 0),
                         )
                         .await
                         .map_err(|e| FetchError::Network(e.to_string()))?;
@@ -629,86 +648,95 @@ impl Engine {
                 if let RefreshOutcome::Updated { inserted, updated } = outcome
                     && inserted + updated > 0
                 {
-                    tracing::info!(feed_id = feed.id, inserted, updated, "feed refreshed");
+                    tracing::info!(
+                        channel_id = channel.id,
+                        inserted,
+                        updated,
+                        "channel refreshed"
+                    );
                     if inserted > 0 {
-                        self.fetch_full_texts_for(feed).await;
+                        self.fetch_full_texts_for(channel).await;
                     }
                 }
                 (outcome, hint)
             }
             Err(err) => {
                 let message = err.to_string();
-                tracing::warn!(feed_id = feed.id, url = %feed.feed_url, error = %message, "feed check failed");
-                let next = self.next_check(feed, feed.error_count + 1);
+                tracing::warn!(channel_id = channel.id, url = %channel.feed_url, error = %message, "channel check failed");
+                let next = self.next_check(channel, channel.error_count + 1);
                 if let Err(e) = self
                     .store
-                    .record_fetch_error(feed.id, &message, &next)
+                    .record_fetch_error(channel.id, &message, &next)
                     .await
                 {
-                    tracing::error!(feed_id = feed.id, error = %e, "could not record fetch error");
+                    tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
                 }
                 (RefreshOutcome::Failed(message), None)
             }
         }
     }
 
-    /// Marks `feed_id` as having an icon lookup under way; false if it already has.
-    fn claim_icon_lookup(&self, feed_id: i64) -> bool {
+    /// Marks `channel_id` as having an icon lookup under way; false if it already has.
+    fn claim_icon_lookup(&self, channel_id: i64) -> bool {
         self.icons_pending
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(feed_id)
+            .insert(channel_id)
     }
 
-    fn release_icon_lookup(&self, feed_id: i64) {
+    fn release_icon_lookup(&self, channel_id: i64) {
         self.icons_pending
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .remove(&feed_id);
+            .remove(&channel_id);
     }
 
-    /// Looks for the feed's icon in the background, a few feeds at a time.
-    fn spawn_icon_lookup(self: &Arc<Self>, feed_id: i64, hint: IconHint) {
-        if !self.claim_icon_lookup(feed_id) {
+    /// Looks for the channel's icon in the background, a few channels at a time.
+    fn spawn_icon_lookup(self: &Arc<Self>, channel_id: i64, hint: IconHint) {
+        if !self.claim_icon_lookup(channel_id) {
             return;
         }
         let engine = Arc::clone(self);
         tokio::spawn(async move {
             if let Ok(_permit) = engine.icon_permits.acquire().await {
-                engine.update_icon(feed_id, hint).await;
+                engine.update_icon(channel_id, hint).await;
             }
-            engine.release_icon_lookup(feed_id);
+            engine.release_icon_lookup(channel_id);
         });
     }
 
-    /// Looks for the feed's icon and stores it. Never fails: when nothing is
-    /// found the feed keeps the icon it had, and the lookup is recorded so it
-    /// isn't repeated for 30 days. Returns the feed's icon id.
-    async fn update_icon(&self, feed_id: i64, hint: IconHint) -> Option<i64> {
-        let feed = match self.store.feed_any_user(feed_id).await {
-            Ok(feed) if feed.is_fetched() => feed,
+    /// Looks for the channel's icon and stores it. Never fails: when nothing is
+    /// found the channel keeps the icon it had, and the lookup is recorded so it
+    /// isn't repeated for 30 days. Returns the channel's icon id.
+    async fn update_icon(&self, channel_id: i64, hint: IconHint) -> Option<i64> {
+        let channel = match self.store.channel_any_user(channel_id).await {
+            Ok(channel) if channel.is_fetched() => channel,
             _ => return None,
         };
         let mut icon_id = None;
-        if let Some((mime_type, data)) = self.find_icon(&feed, hint).await {
+        if let Some((mime_type, data)) = self.find_icon(&channel, hint).await {
             let hash = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(&data));
             match self.store.save_icon(&hash, mime_type, &data).await {
                 Ok(id) => icon_id = Some(id),
-                Err(e) => tracing::debug!(feed_id, error = %e, "could not store icon"),
+                Err(e) => tracing::debug!(channel_id, error = %e, "could not store icon"),
             }
         }
-        if let Err(e) = self.store.record_icon_check(feed.id, icon_id).await {
-            tracing::debug!(feed_id, error = %e, "could not record icon check");
+        if let Err(e) = self.store.record_icon_check(channel.id, icon_id).await {
+            tracing::debug!(channel_id, error = %e, "could not record icon check");
         }
-        icon_id.or(feed.icon_id)
+        icon_id.or(channel.icon_id)
     }
 
     /// The feed's own icon element, else the best icon its site's home page
     /// links to, else `/favicon.ico`.
-    async fn find_icon(&self, feed: &Feed, hint: IconHint) -> Option<(&'static str, Vec<u8>)> {
+    async fn find_icon(
+        &self,
+        channel: &Channel,
+        hint: IconHint,
+    ) -> Option<(&'static str, Vec<u8>)> {
         let feed_icon = match hint {
             Some(url) => url,
-            None => match self.fetcher.get(&feed.feed_url, None, None).await {
+            None => match self.fetcher.get(&channel.feed_url, None, None).await {
                 Ok(Fetched::Body(r)) => parse::parse_feed(&r.body, &r.url)
                     .ok()
                     .and_then(|p| p.icon_url),
@@ -723,8 +751,8 @@ impl Engine {
             tried.push(url);
         }
 
-        let feed_url = Url::parse(&feed.feed_url).ok();
-        let site = feed
+        let feed_url = Url::parse(&channel.feed_url).ok();
+        let site = channel
             .site_url
             .as_deref()
             .and_then(|s| Url::parse(s).ok())
@@ -756,7 +784,7 @@ impl Engine {
             }
             Ok(_) => {}
             Err(e) => {
-                tracing::debug!(feed_id = feed.id, url = %site, error = %e, "site page fetch for icon failed")
+                tracing::debug!(channel_id = channel.id, url = %site, error = %e, "site page fetch for icon failed")
             }
         }
 
@@ -773,7 +801,7 @@ impl Engine {
             }
             tried.push(url);
         }
-        tracing::debug!(feed_id = feed.id, "no icon found");
+        tracing::debug!(channel_id = channel.id, "no icon found");
         None
     }
 
@@ -803,7 +831,7 @@ impl Engine {
         }
     }
 
-    /// Runs until `shutdown` turns true: checks due feeds, at most
+    /// Runs until `shutdown` turns true: checks due channels, at most
     /// `concurrency` at a time, sleeping when none are due.
     pub async fn run(self: Arc<Self>, mut shutdown: watch::Receiver<bool>) {
         tracing::info!(
@@ -822,7 +850,7 @@ impl Engine {
                 next_maintenance = tokio::time::Instant::now() + MAINTENANCE_EVERY;
                 match self.maintain().await {
                     Ok(r) => tracing::info!(
-                        feeds = r.feeds,
+                        channels = r.channels,
                         removed = r.prune.removed,
                         cleared = r.prune.cleared,
                         log_rows_compacted = r.log_rows_compacted,
@@ -832,10 +860,10 @@ impl Engine {
                     Err(e) => tracing::error!(error = %e, "maintenance failed"),
                 }
             }
-            let due = match self.store.due_feeds(200).await {
+            let due = match self.store.due_channels(200).await {
                 Ok(due) => due,
                 Err(e) => {
-                    tracing::error!(error = %e, "could not list due feeds");
+                    tracing::error!(error = %e, "could not list due channels");
                     vec![]
                 }
             };
@@ -852,12 +880,12 @@ impl Engine {
             }
 
             let mut tasks = JoinSet::new();
-            for feed in due {
+            for channel in due {
                 let engine = Arc::clone(&self);
                 let permits = Arc::clone(&permits);
                 tasks.spawn(async move {
                     let _permit = permits.acquire_owned().await;
-                    engine.refresh(&feed).await
+                    engine.refresh(&channel).await
                 });
             }
             tokio::select! {
@@ -867,78 +895,97 @@ impl Engine {
                     break;
                 }
             }
-            // Guards against a hot loop if a feed can't be rescheduled.
+            // Guards against a hot loop if a channel can't be rescheduled.
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
         tracing::info!("scheduler stopped");
     }
 
-    /// Adds every feed in an OPML document without fetching them; the
-    /// scheduler picks them up right away.
+    /// Adds every feed in an OPML document as a channel, without fetching
+    /// them; the scheduler picks them up right away. Each outline folder is a
+    /// Feed (found by title or created) that the channel joins; a feed listed
+    /// in several folders joins each, and one already subscribed to joins the
+    /// folder's Feed too.
     pub async fn import_opml(
         &self,
         user_id: i64,
         text: &str,
     ) -> Result<ImportReport, SubscribeError> {
-        let feeds = opml::parse(text).map_err(|e| SubscribeError::NoFeed(e.to_string()))?;
+        let outlines = opml::parse(text).map_err(|e| SubscribeError::NoFeed(e.to_string()))?;
         let mut report = ImportReport::default();
-        for f in feeds {
+        for f in outlines {
             let Ok(url) = Fetcher::parse_url(&f.feed_url) else {
                 report.invalid.push(f.feed_url);
                 continue;
             };
-            let category_id = match &f.category {
-                Some(name) => Some(
-                    self.store
-                        .category_by_title_or_create(user_id, name)
-                        .await?
-                        .id,
-                ),
-                None => None,
-            };
-            match self
+            let channel = match self
                 .store
-                .create_feed(
+                .create_channel(
                     user_id,
                     url.as_str(),
                     f.title.as_deref(),
                     f.site_url.as_deref(),
-                    category_id,
                 )
                 .await
             {
-                Ok(_) => report.created += 1,
-                Err(StoreError::Conflict(_)) => report.already_subscribed += 1,
+                Ok(channel) => {
+                    report.created += 1;
+                    channel
+                }
+                Err(StoreError::Conflict(_)) => {
+                    report.already_subscribed += 1;
+                    match self.store.channel_by_url(user_id, url.as_str()).await? {
+                        Some(channel) => channel,
+                        None => continue,
+                    }
+                }
                 Err(e) => return Err(e.into()),
+            };
+            if let Some(name) = f.folder.as_deref().filter(|n| !n.trim().is_empty()) {
+                let feed = self.store.feed_by_title_or_create(user_id, name).await?;
+                self.store.add_to_feed(user_id, feed.id, channel.id).await?;
             }
         }
         self.wake();
         Ok(report)
     }
 
+    /// OPML of the user's fetched channels. Feeds are folders; a channel in
+    /// several Feeds is listed in each, one in none at the top level.
     pub async fn export_opml(&self, user_id: i64) -> Result<String, StoreError> {
-        let categories = self.store.categories(user_id).await?;
         let feeds = self.store.feeds(user_id).await?;
-        let list: Vec<OpmlFeed> = feeds
-            .iter()
-            .filter(|f| f.is_fetched())
-            .map(|f| OpmlFeed {
-                feed_url: f.feed_url.clone(),
-                title: Some(f.display_title().to_owned()),
-                site_url: f.site_url.clone(),
-                category: f
-                    .category_id
-                    .and_then(|id| categories.iter().find(|c| c.id == id))
-                    .map(|c| c.title.clone()),
-            })
-            .collect();
+        let channels = self.store.channels(user_id).await?;
+        let memberships = self.store.feed_ids_by_channel(user_id).await?;
+        let outline = |c: &Channel, folder: Option<String>| OpmlFeed {
+            feed_url: c.feed_url.clone(),
+            title: Some(c.display_title().to_owned()),
+            site_url: c.site_url.clone(),
+            folder,
+        };
+        let mut list = Vec::new();
+        for feed in &feeds {
+            for c in channels.iter().filter(|c| c.is_fetched()) {
+                if memberships
+                    .get(&c.id)
+                    .is_some_and(|ids| ids.contains(&feed.id))
+                {
+                    list.push(outline(c, Some(feed.title.clone())));
+                }
+            }
+        }
+        for c in channels.iter().filter(|c| c.is_fetched()) {
+            if memberships.get(&c.id).is_none_or(Vec::is_empty) {
+                list.push(outline(c, None));
+            }
+        }
         Ok(opml::export(&list))
     }
 }
 
-/// Whether the feed's icon is due a look: never looked for, or not for 30 days.
-fn icon_due(feed: &Feed) -> bool {
-    feed.icon_checked_at
+/// Whether the channel's icon is due a look: never looked for, or not for 30 days.
+fn icon_due(channel: &Channel) -> bool {
+    channel
+        .icon_checked_at
         .as_deref()
         .and_then(time::parse)
         .is_none_or(|checked| checked < time::now() - chrono::Duration::days(icon::RECHECK_DAYS))

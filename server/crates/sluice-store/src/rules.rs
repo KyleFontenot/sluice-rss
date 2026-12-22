@@ -2,7 +2,7 @@ use crate::{Result, Rule, Store, StoreError};
 
 macro_rules! columns {
     () => {
-        "id, name, enabled, feed_id, category_id, field, match_type, pattern, action, position, created_at"
+        "id, name, enabled, channel_id, feed_id, field, match_type, pattern, action, position, created_at"
     };
 }
 
@@ -12,8 +12,9 @@ macro_rules! columns {
 pub struct NewRule {
     pub name: String,
     pub enabled: bool,
+    /// Scope: one channel, or the channels of one Feed.
+    pub channel_id: Option<i64>,
     pub feed_id: Option<i64>,
-    pub category_id: Option<i64>,
     pub field: String,
     pub match_type: String,
     pub pattern: String,
@@ -48,11 +49,11 @@ impl Store {
     }
 
     async fn check_scope(&self, user_id: i64, rule: &NewRule) -> Result<()> {
+        if let Some(id) = rule.channel_id {
+            self.channel(user_id, id).await?;
+        }
         if let Some(id) = rule.feed_id {
             self.feed(user_id, id).await?;
-        }
-        if let Some(id) = rule.category_id {
-            self.category(user_id, id).await?;
         }
         Ok(())
     }
@@ -60,7 +61,7 @@ impl Store {
     pub async fn create_rule(&self, user_id: i64, rule: &NewRule) -> Result<Rule> {
         self.check_scope(user_id, rule).await?;
         Ok(sqlx::query_as::<_, Rule>(concat!(
-            "INSERT INTO rules (user_id, name, enabled, feed_id, category_id, field, match_type,
+            "INSERT INTO rules (user_id, name, enabled, channel_id, feed_id, field, match_type,
                                 pattern, action, position)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
             columns!()
@@ -68,8 +69,8 @@ impl Store {
         .bind(user_id)
         .bind(&rule.name)
         .bind(rule.enabled)
+        .bind(rule.channel_id)
         .bind(rule.feed_id)
-        .bind(rule.category_id)
         .bind(&rule.field)
         .bind(&rule.match_type)
         .bind(&rule.pattern)
@@ -82,15 +83,15 @@ impl Store {
     pub async fn update_rule(&self, user_id: i64, id: i64, rule: &NewRule) -> Result<Rule> {
         self.check_scope(user_id, rule).await?;
         sqlx::query_as::<_, Rule>(concat!(
-            "UPDATE rules SET name = ?, enabled = ?, feed_id = ?, category_id = ?, field = ?,
+            "UPDATE rules SET name = ?, enabled = ?, channel_id = ?, feed_id = ?, field = ?,
                     match_type = ?, pattern = ?, action = ?, position = ?
              WHERE id = ? AND user_id = ? RETURNING ",
             columns!()
         ))
         .bind(&rule.name)
         .bind(rule.enabled)
+        .bind(rule.channel_id)
         .bind(rule.feed_id)
-        .bind(rule.category_id)
         .bind(&rule.field)
         .bind(&rule.match_type)
         .bind(&rule.pattern)

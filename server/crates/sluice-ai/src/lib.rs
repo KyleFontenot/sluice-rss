@@ -232,8 +232,8 @@ impl Ai {
     pub async fn summarize(&self, user_id: i64, entry_id: i64) -> Result<Entry, AiError> {
         let r = self.resolve(user_id).await?;
         let entry = self.store.entry(user_id, entry_id).await?;
-        let feed = self.store.feed(user_id, entry.feed_id).await?;
-        self.summarize_entry(user_id, &r, feed.display_title(), &entry)
+        let channel = self.store.channel(user_id, entry.channel_id).await?;
+        self.summarize_entry(user_id, &r, channel.display_title(), &entry)
             .await?;
         Ok(self.store.entry(user_id, entry_id).await?)
     }
@@ -351,9 +351,9 @@ impl Ai {
         let mut examples = Vec::new();
         let mut seen = HashSet::new();
         for (c, _) in batch {
-            if seen.insert(c.feed_id) {
-                for f in self.store.feedback_examples(c.feed_id, 3).await? {
-                    examples.push((c.feed_title.clone(), f));
+            if seen.insert(c.channel_id) {
+                for f in self.store.feedback_examples(c.channel_id, 3).await? {
+                    examples.push((c.channel_title.clone(), f));
                 }
             }
         }
@@ -361,7 +361,7 @@ impl Ai {
         let items: Vec<triage::Item> = batch
             .iter()
             .map(|(c, _)| triage::Item {
-                feed: c.feed_title.clone(),
+                feed: c.channel_title.clone(),
                 title: c.title.clone(),
                 url: c.url.clone(),
                 content: c.content.clone(),
@@ -432,7 +432,7 @@ impl Ai {
         {
             let entry = self.store.entry(user_id, c.id).await?;
             match self
-                .summarize_entry(user_id, r, &c.feed_title, &entry)
+                .summarize_entry(user_id, r, &c.channel_title, &entry)
                 .await
             {
                 Ok(_) => report.summarised += 1,
@@ -460,7 +460,7 @@ impl Ai {
             let found = self.store.digest_entries(d, &since).await?;
             if found.is_empty() {
                 (
-                    "<p>Nothing new in this digest's feeds during this period.</p>".to_owned(),
+                    "<p>Nothing new in this digest's channels during this period.</p>".to_owned(),
                     String::new(),
                 )
             } else {
