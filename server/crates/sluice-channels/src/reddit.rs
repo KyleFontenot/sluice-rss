@@ -11,8 +11,15 @@
 //! login page). On a 429 the fetcher stops at once rather than trying other
 //! URLs; when every variant is refused it returns
 //! [`ChannelError::Blocked`] with a message the UI can show. The robust fix
-//! is Reddit's app-only OAuth (`oauth.reddit.com` with a client id), which
-//! this crate does not implement.
+//! is Reddit's app-only OAuth: with a [`RedditAuth`] (an "installed app"
+//! client id the user registers at <https://www.reddit.com/prefs/apps>, no
+//! secret), [`crate::fetch_with`] gets a token from
+//! `POST https://www.reddit.com/api/v1/access_token`
+//! (`grant_type=https://oauth.reddit.com/grants/installed_client`, a stable
+//! per-user `device_id`, HTTP Basic `client_id:`), caches it until it
+//! expires, and reads `https://oauth.reddit.com/r/{name}/{sort}?limit=100&raw_json=1`
+//! with `Authorization: bearer <token>`. There is no anonymous fallback then:
+//! a refused token or listing is reported as an error.
 //!
 //! With `min_score`, a poll reads the `top` listing of the past week (unless
 //! the config asks for another sort): every post above the threshold in that
@@ -28,6 +35,179 @@ use crate::{
     ChannelConfig, ChannelError, ChannelSpec, FetchOutcome, FetchState, FetchedPost, RedditConfig,
     RedditSort, RedditTarget,
 };
+
+/// Reddit app-only OAuth credentials plus a cached access token. Cheap to
+/// share (`Arc`); one per user.
+pub struct RedditAuth {
+    client_id: String,
+    device_id: String,
+    token_url: String,
+    api_base: String,
+    token: tokio::sync::Mutex<Option<(String, std::time::Instant)>>,
+}
+
+impl std::fmt::Debug for RedditAuth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RedditAuth")
+            .field("client_id", &self.client_id)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Reddit's token endpoint.
+pub const TOKEN_URL: &str = "https://www.reddit.com/api/v1/access_token";
+/// Where authenticated API requests go.
+pub const OAUTH_BASE: &str = "https://oauth.reddit.com";
+const INSTALLED_CLIENT_GRANT: &str = "https://oauth.reddit.com/grants/installed_client";
+
+#[derive(Deserialize)]
+struct TokenResponse {
+    #[serde(default)]
+    access_token: Option<String>,
+    #[serde(default)]
+    expires_in: Option<u64>,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+impl RedditAuth {
+    /// `client_id`: an "installed app" client id. `device_id`: 20–30
+    /// characters, stable per user (Reddit uses it to tell installs apart).
+    pub fn new(client_id: impl Into<String>, device_id: impl Into<String>) -> Self {
+        Self {
+            client_id: client_id.into(),
+            device_id: device_id.into(),
+            token_url: TOKEN_URL.into(),
+            api_base: OAUTH_BASE.into(),
+            token: tokio::sync::Mutex::new(None),
+        }
+    }
+
+    /// Points the token request and API calls elsewhere (tests).
+    #[must_use]
+    pub fn with_endpoints(
+        mut self,
+        token_url: impl Into<String>,
+        api_base: impl Into<String>,
+    ) -> Self {
+        self.token_url = token_url.into();
+        self.api_base = api_base.into().trim_end_matches('/').to_owned();
+        self
+    }
+
+    pub fn client_id(&self) -> &str {
+        &self.client_id
+    }
+
+    /// A valid access token, from the cache or freshly requested.
+    async fn token(&self, http: &reqwest::Client) -> Result<String, ChannelError> {
+        let mut cached = self.token.lock().await;
+        if let Some((token, until)) = cached.as_ref()
+            && std::time::Instant::now() < *until
+        {
+            return Ok(token.clone());
+        }
+        let response = http
+            .post(&self.token_url)
+            .basic_auth(&self.client_id, Some(""))
+            .header(reqwest::header::ACCEPT, http::ACCEPT_JSON)
+            .header(
+                reqwest::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
+            .body(
+                url::form_urlencoded::Serializer::new(String::new())
+                    .append_pair("grant_type", INSTALLED_CLIENT_GRANT)
+                    .append_pair("device_id", &self.device_id)
+                    .finish(),
+            )
+            .send()
+            .await
+            .map_err(|e| ChannelError::Network(e.to_string()))?;
+        let status = response.status();
+        if status.as_u16() == 401 || status.as_u16() == 403 {
+            return Err(ChannelError::Blocked(CLIENT_ID_REFUSED.into()));
+        }
+        if !status.is_success() {
+            return Err(ChannelError::Status {
+                status: status.as_u16(),
+                url: self.token_url.clone(),
+            });
+        }
+        let body = response
+            .bytes()
+            .await
+            .map_err(|e| ChannelError::Network(e.to_string()))?;
+        let parsed: TokenResponse = serde_json::from_slice(&body)
+            .map_err(|e| ChannelError::Parse(format!("Reddit token: {e}")))?;
+        let Some(token) = parsed.access_token.filter(|t| !t.is_empty()) else {
+            // Reddit answers 200 {"error": "unsupported_grant_type"} and the like.
+            return Err(ChannelError::Blocked(format!(
+                "{CLIENT_ID_REFUSED} ({})",
+                parsed.error.as_deref().unwrap_or("no token")
+            )));
+        };
+        // Renew a minute early so a token never expires mid-request.
+        let lifetime = parsed.expires_in.unwrap_or(3600).saturating_sub(60).max(30);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(lifetime);
+        *cached = Some((token.clone(), until));
+        Ok(token)
+    }
+
+    async fn forget_token(&self) {
+        *self.token.lock().await = None;
+    }
+
+    /// The OAuth listing URL for a config.
+    pub(crate) fn listing_url(&self, c: &RedditConfig) -> String {
+        let (path, q) = listing(c);
+        format!("{}{path}?limit=100&raw_json=1{q}", self.api_base)
+    }
+}
+
+/// Shown when Reddit refuses the client id.
+pub const CLIENT_ID_REFUSED: &str = "Reddit refused the app client id; check it at reddit.com/prefs/apps (it must be an \"installed app\")";
+
+/// Polls through the OAuth API. A 401 drops the cached token and retries once.
+pub(crate) async fn fetch_oauth(
+    http: &reqwest::Client,
+    auth: &RedditAuth,
+    c: &RedditConfig,
+    state: &FetchState,
+) -> Result<FetchOutcome, ChannelError> {
+    let url = auth.listing_url(c);
+    for attempt in 0..2 {
+        let token = auth.token(http).await?;
+        let response = http
+            .get(&url)
+            .bearer_auth(&token)
+            .header(reqwest::header::ACCEPT, http::ACCEPT_JSON)
+            .send()
+            .await
+            .map_err(|e| ChannelError::Network(e.to_string()))?;
+        let status = response.status().as_u16();
+        match status {
+            200..=299 => {
+                let body = response
+                    .bytes()
+                    .await
+                    .map_err(|e| ChannelError::Network(e.to_string()))?;
+                let posts = parse_listing(&body, c.min_score)?;
+                return Ok(FetchOutcome::posts(posts, state.clone()));
+            }
+            401 if attempt == 0 => auth.forget_token().await,
+            404 => return Err(ChannelError::NotFound(format!("{} on Reddit", site_url(c)))),
+            429 => {
+                return Err(ChannelError::Blocked(format!(
+                    "{BLOCKED_MESSAGE} (rate limited)"
+                )));
+            }
+            401 | 403 => return Err(ChannelError::Blocked(BLOCKED_MESSAGE.into())),
+            _ => return Err(ChannelError::Status { status, url }),
+        }
+    }
+    Err(ChannelError::Blocked(BLOCKED_MESSAGE.into()))
+}
 
 /// The message shown when Reddit refuses this server.
 pub const BLOCKED_MESSAGE: &str = "Reddit is refusing requests from this server; try again later";
@@ -308,6 +488,19 @@ mod tests {
             sort: RedditSort::Hot,
             min_score: min,
         }
+    }
+
+    #[test]
+    fn oauth_listing_url() {
+        let auth = RedditAuth::new("abc", "device-id-1234567890ab");
+        assert_eq!(
+            auth.listing_url(&cfg(None)),
+            "https://oauth.reddit.com/r/woodworking/hot?limit=100&raw_json=1"
+        );
+        assert_eq!(
+            auth.listing_url(&cfg(Some(500))),
+            "https://oauth.reddit.com/r/woodworking/top?limit=100&raw_json=1&t=week"
+        );
     }
 
     #[test]

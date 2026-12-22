@@ -43,7 +43,10 @@ mod youtube;
 pub use error::ChannelError;
 pub use http::{USER_AGENT, default_client};
 pub use recognize::{is_name_query, recognize};
-pub use reddit::BLOCKED_MESSAGE as REDDIT_BLOCKED_MESSAGE;
+pub use reddit::{
+    BLOCKED_MESSAGE as REDDIT_BLOCKED_MESSAGE, CLIENT_ID_REFUSED as REDDIT_CLIENT_ID_REFUSED,
+    RedditAuth,
+};
 pub use search::search;
 pub use types::*;
 
@@ -107,6 +110,27 @@ pub async fn fetch(
     http: &reqwest::Client,
     state: &FetchState,
 ) -> Result<FetchOutcome, ChannelError> {
+    fetch_with(channel, http, state, &FetchOptions::default()).await
+}
+
+/// Credentials and other per-user options for [`fetch_with`].
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FetchOptions<'a> {
+    /// Reddit app-only OAuth; without it Reddit is read anonymously (which
+    /// Reddit often refuses from servers).
+    pub reddit: Option<&'a RedditAuth>,
+}
+
+/// [`fetch`] with credentials.
+pub async fn fetch_with(
+    channel: &ChannelSpec,
+    http: &reqwest::Client,
+    state: &FetchState,
+    options: &FetchOptions<'_>,
+) -> Result<FetchOutcome, ChannelError> {
+    if let (ChannelConfig::Reddit(c), Some(auth)) = (&channel.config, options.reddit) {
+        return reddit::fetch_oauth(http, auth, c, state).await;
+    }
     match &channel.config {
         ChannelConfig::Rss(c) => {
             let url = channel.fetch_url.as_deref().unwrap_or(&c.url);
