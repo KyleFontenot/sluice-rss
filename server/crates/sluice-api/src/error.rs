@@ -45,9 +45,26 @@ impl From<StoreError> for ApiError {
     }
 }
 
+impl From<sluice_channels::ChannelError> for ApiError {
+    fn from(err: sluice_channels::ChannelError) -> Self {
+        use sluice_channels::ChannelError as E;
+        match err {
+            E::Unrecognized(_) | E::InvalidConfig(_) | E::InvalidUrl(_) => {
+                Self::bad_request(err.to_string())
+            }
+            E::NotFound(_) => Self::new(StatusCode::NOT_FOUND, err.to_string()),
+            // The other side failed or refused: not the caller's fault.
+            E::Status { .. } | E::Blocked(_) | E::Network(_) | E::Parse(_) => {
+                Self::new(StatusCode::BAD_GATEWAY, err.to_string())
+            }
+        }
+    }
+}
+
 impl From<SubscribeError> for ApiError {
     fn from(err: SubscribeError) -> Self {
         match err {
+            SubscribeError::Channel(e) => e.into(),
             SubscribeError::AlreadySubscribed(_) => {
                 Self::new(StatusCode::CONFLICT, err.to_string())
             }

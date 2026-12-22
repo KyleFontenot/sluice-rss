@@ -4,9 +4,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
+use sluice_channels::{
+    ChannelError, ChannelKind, ChannelSpec, FetchOptions, FetchOutcome, FetchState, FetchedPost,
+    RedditAuth,
+};
 use sluice_core::time;
 use sluice_store::{
-    Channel, Entry, EntryStatus, NewEntry, NewPage, Retention, Store, StoreError, UpsertOutcome,
+    Channel, Entry, EntryStatus, MembershipUpdate, NewEntry, NewPage, Retention, Store, StoreError,
+    UpsertOutcome,
 };
 use tokio::sync::{Notify, Semaphore, watch};
 use tokio::task::JoinSet;
@@ -16,7 +21,7 @@ use crate::discover::{self, Candidate};
 use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
-use crate::{dedup, extract, icon, rules};
+use crate::{dedup, extract, icon, rules, typed};
 
 /// Longest wait between checks of a failing channel.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -34,6 +39,12 @@ const SAVE_FULL_TEXT_MAX: usize = 50;
 const ICON_CONCURRENCY: usize = 3;
 /// Icon links from a site's page tried before falling back to /favicon.ico.
 const ICON_LINKS_TRIED: usize = 4;
+/// Shortest wait after a service refused Sluice (Reddit's network block).
+const BLOCKED_BACKOFF: Duration = Duration::from_secs(6 * 3600);
+/// How long a channel preview is kept for a subscribe that follows it.
+const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
+/// Previews kept at most.
+const PREVIEW_CACHE_MAX: usize = 64;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FullTextError {
@@ -72,6 +83,9 @@ pub enum SubscribeError {
     NoFeed(String),
     #[error("already subscribed to this feed")]
     AlreadySubscribed(i64),
+    /// Recognising, resolving or fetching a typed channel failed.
+    #[error("{0}")]
+    Channel(ChannelError),
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -90,9 +104,34 @@ pub struct ImportReport {
     pub invalid: Vec<String>,
 }
 
+/// What a channel would bring if subscribed: its resolved spec and the
+/// posts a fetch returns now. Kept a few minutes so a subscribe right after
+/// reuses it.
+#[derive(Debug, Clone)]
+pub struct Preview {
+    /// The resolved channel.
+    pub spec: ChannelSpec,
+    /// Newest first where the source allows.
+    pub posts: Vec<FetchedPost>,
+    /// The channel's title as the response gave it.
+    pub title: Option<String>,
+    /// Something worth showing (a fallback that lost scores...).
+    pub note: Option<String>,
+    /// The service refused Sluice (Reddit's network block); `posts` is empty.
+    pub blocked: Option<String>,
+    /// What the fetcher should remember for the next poll.
+    pub state: FetchState,
+}
+
 pub struct Engine {
     store: Store,
     fetcher: Fetcher,
+    /// Client for typed channels (sluice-channels' user agent and limits).
+    http: reqwest::Client,
+    /// Reddit OAuth credentials and token cache, by user.
+    reddit_auth: std::sync::Mutex<HashMap<i64, Arc<RedditAuth>>>,
+    /// Recent previews by spec (JSON), for subscribing right after.
+    previews: std::sync::Mutex<HashMap<String, (tokio::time::Instant, Arc<Preview>)>>,
     poll_interval: Duration,
     concurrency: usize,
     wake: Notify,
@@ -124,6 +163,9 @@ impl Engine {
         Ok(Arc::new(Self {
             store,
             fetcher: Fetcher::new()?,
+            http: sluice_channels::default_client(),
+            reddit_auth: std::sync::Mutex::default(),
+            previews: std::sync::Mutex::default(),
             poll_interval: Duration::from_secs(u64::from(poll_interval_minutes) * 60),
             concurrency: concurrency.max(1),
             wake: Notify::new(),
@@ -395,7 +437,10 @@ impl Engine {
         let mut pending = self.pending_full_text.lock().await;
         for (index, id) in inserted {
             let removed = entries[index].ingest.status == Some(EntryStatus::Removed);
-            if !removed && (channel.full_text || wants_full_text.contains(&index)) {
+            // Website channels only know a title and an address: their
+            // entries need the article to be readable.
+            let website = channel.channel_type == ChannelKind::Website.as_str();
+            if !removed && (channel.full_text || website || wants_full_text.contains(&index)) {
                 pending.entry(channel.id).or_default().push(id);
             }
         }
@@ -589,6 +634,9 @@ impl Engine {
         if !channel.is_fetched() {
             return (RefreshOutcome::NotModified, None);
         }
+        if !channel.is_rss() {
+            return self.check_typed(channel).await;
+        }
         let mut hint = None;
         let result = async {
             match self
@@ -674,6 +722,560 @@ impl Engine {
                 (RefreshOutcome::Failed(message), None)
             }
         }
+    }
+
+    // ---- typed channels (sluice-channels) -------------------------------------
+
+    /// Reddit credentials for `user_id`, when the spec is a Reddit channel
+    /// and the user set a client id. The token cache lives as long as the
+    /// client id stays the same.
+    async fn reddit_auth(
+        &self,
+        user_id: i64,
+        spec: &ChannelSpec,
+    ) -> Result<Option<Arc<RedditAuth>>, StoreError> {
+        if spec.kind() != ChannelKind::Reddit {
+            return Ok(None);
+        }
+        let Some(client_id) = self
+            .store
+            .integration(user_id, sluice_store::REDDIT_CLIENT_ID)
+            .await?
+        else {
+            self.lock_reddit().remove(&user_id);
+            return Ok(None);
+        };
+        if let Some(auth) = self.lock_reddit().get(&user_id)
+            && auth.client_id() == client_id
+        {
+            return Ok(Some(Arc::clone(auth)));
+        }
+        let device_id = self.store.reddit_device_id(user_id).await?;
+        let auth = Arc::new(RedditAuth::new(client_id, device_id));
+        self.lock_reddit().insert(user_id, Arc::clone(&auth));
+        Ok(Some(auth))
+    }
+
+    fn lock_reddit(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Arc<RedditAuth>>> {
+        self.reddit_auth
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Fetches a typed channel with the user's credentials.
+    async fn fetch_typed(
+        &self,
+        user_id: i64,
+        spec: &ChannelSpec,
+        state: &FetchState,
+    ) -> Result<FetchOutcome, ChannelError> {
+        let auth = self
+            .reddit_auth(user_id, spec)
+            .await
+            .map_err(|e| ChannelError::Network(e.to_string()))?;
+        let options = FetchOptions {
+            reddit: auth.as_deref(),
+        };
+        sluice_channels::fetch_with(spec, &self.http, state, &options).await
+    }
+
+    /// The message stored for a failed check: blocked services get the
+    /// friendly text, plus a hint when a Reddit client id would help.
+    async fn typed_error_message(
+        &self,
+        user_id: i64,
+        kind: ChannelKind,
+        err: &ChannelError,
+    ) -> String {
+        if !err.is_blocked() {
+            return err.to_string();
+        }
+        if kind == ChannelKind::Reddit {
+            let has_client_id = self
+                .store
+                .integration(user_id, sluice_store::REDDIT_CLIENT_ID)
+                .await
+                .ok()
+                .flatten()
+                .is_some();
+            if !has_client_id {
+                return format!(
+                    "{}. Adding a Reddit app client id (integrations) usually fixes this",
+                    sluice_channels::REDDIT_BLOCKED_MESSAGE
+                );
+            }
+        }
+        match err {
+            ChannelError::Blocked(message) => message.clone(),
+            other => other.to_string(),
+        }
+    }
+
+    /// When to try again after an error: the usual backoff, but at least
+    /// six hours after a service refused Sluice.
+    fn next_check_after_error(&self, channel: &Channel, blocked: bool) -> String {
+        let usual = self.next_check(channel, channel.error_count + 1);
+        if !blocked {
+            return usual;
+        }
+        let floor = time::format(
+            time::now() + chrono::Duration::from_std(BLOCKED_BACKOFF).unwrap_or_default(),
+        );
+        usual.max(floor)
+    }
+
+    /// Checks a channel that isn't a plain feed.
+    async fn check_typed(&self, channel: &Channel) -> (RefreshOutcome, IconHint) {
+        let spec = match typed::spec_of(channel) {
+            Ok(spec) => spec,
+            Err(e) => {
+                let message = e.to_string();
+                let next = self.next_check(channel, channel.error_count + 1);
+                if let Err(e) = self
+                    .store
+                    .record_fetch_error(channel.id, &message, &next)
+                    .await
+                {
+                    tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
+                }
+                return (RefreshOutcome::Failed(message), None);
+            }
+        };
+        let state: FetchState = channel
+            .fetch_state
+            .as_deref()
+            .and_then(|s| serde_json::from_str(s).ok())
+            .unwrap_or_default();
+        let fetched = self.fetch_typed(channel.user_id, &spec, &state).await;
+        let result = match fetched {
+            Ok(outcome) if outcome.not_modified => self
+                .store
+                .record_fetch_ok(
+                    channel.id,
+                    None,
+                    None,
+                    None,
+                    None,
+                    &self.next_check(channel, 0),
+                )
+                .await
+                .map(|()| RefreshOutcome::NotModified)
+                .map_err(|e| e.to_string()),
+            Ok(outcome) => {
+                let first_fetch = channel.last_checked_at.is_none();
+                async {
+                    let stored = self
+                        .ingest_typed(channel, &outcome.posts, first_fetch)
+                        .await?;
+                    let state = serde_json::to_string(&outcome.state).ok();
+                    self.store
+                        .set_fetch_state(channel.id, state.as_deref())
+                        .await?;
+                    self.store
+                        .record_fetch_ok(
+                            channel.id,
+                            None,
+                            None,
+                            None,
+                            outcome.title.as_deref(),
+                            &self.next_check(channel, 0),
+                        )
+                        .await?;
+                    Ok::<_, StoreError>(RefreshOutcome::Updated {
+                        inserted: stored.inserted,
+                        updated: stored.updated,
+                    })
+                }
+                .await
+                .map_err(|e| e.to_string())
+            }
+            Err(err) => {
+                let message = self
+                    .typed_error_message(channel.user_id, spec.kind(), &err)
+                    .await;
+                let next = self.next_check_after_error(channel, err.is_blocked());
+                tracing::warn!(channel_id = channel.id, kind = %spec.kind(), error = %message, "channel check failed");
+                if let Err(e) = self
+                    .store
+                    .record_fetch_error(channel.id, &message, &next)
+                    .await
+                {
+                    tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
+                }
+                return (RefreshOutcome::Failed(message), None);
+            }
+        };
+        match result {
+            Ok(outcome) => {
+                if let RefreshOutcome::Updated { inserted, .. } = outcome
+                    && inserted > 0
+                {
+                    tracing::info!(channel_id = channel.id, inserted, "channel refreshed");
+                    self.fetch_full_texts_for(channel).await;
+                }
+                // Typed channels have no feed document with an icon element:
+                // the lookup goes straight to the site.
+                (outcome, Some(None))
+            }
+            Err(message) => {
+                let next = self.next_check(channel, channel.error_count + 1);
+                if let Err(e) = self
+                    .store
+                    .record_fetch_error(channel.id, &message, &next)
+                    .await
+                {
+                    tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
+                }
+                (RefreshOutcome::Failed(message), None)
+            }
+        }
+    }
+
+    /// Stores fetched posts of a typed channel. New posts go through the
+    /// whole pipeline (sanitising, dedup, rules, full text, then AI triage);
+    /// posts the channel already has only get their engagement refreshed
+    /// (API kinds return a post again on every poll while it qualifies, so
+    /// this is how scores move and thresholds are crossed). Feed-like kinds
+    /// (YouTube, GitHub...) also refresh changed text, like rss channels.
+    pub async fn ingest_typed(
+        &self,
+        channel: &Channel,
+        posts: &[FetchedPost],
+        first_fetch: bool,
+    ) -> Result<UpsertOutcome, StoreError> {
+        let api = channel
+            .channel_type
+            .parse::<ChannelKind>()
+            .is_ok_and(typed::is_api_kind);
+        let mut seen = HashSet::new();
+        let entries: Vec<NewEntry> = posts
+            .iter()
+            .filter(|p| !p.guid.is_empty() && seen.insert(p.guid.clone()))
+            .map(typed::to_entry)
+            .collect();
+        let guids: Vec<&str> = entries.iter().map(|e| e.guid.as_str()).collect();
+        let known = self.store.known_guids(channel.id, &guids).await?;
+        let refreshed: Vec<(&str, f64)> = entries
+            .iter()
+            .filter(|e| known.contains(&e.guid))
+            .filter_map(|e| Some((e.guid.as_str(), e.engagement?)))
+            .collect();
+        self.store.update_engagement(channel.id, &refreshed).await?;
+        let to_store: Vec<NewEntry> = if api {
+            entries
+                .iter()
+                .filter(|e| !known.contains(&e.guid))
+                .cloned()
+                .collect()
+        } else {
+            entries.clone()
+        };
+        if to_store.is_empty() {
+            return Ok(UpsertOutcome::default());
+        }
+        self.ingest(channel, to_store, first_fetch).await
+    }
+
+    /// Resolves and fetches a channel without storing anything. Kept a few
+    /// minutes (by the spec asked for and by the resolved spec) so that a
+    /// subscribe right after reuses it. A service refusing Sluice is not an
+    /// error here: the preview says so in `blocked`.
+    pub async fn preview(
+        &self,
+        user_id: i64,
+        spec: &ChannelSpec,
+    ) -> Result<Arc<Preview>, ChannelError> {
+        let key = serde_json::to_string(spec).unwrap_or_default();
+        if let Some(found) = self.cached_preview(&key) {
+            return Ok(found);
+        }
+        let candidate = sluice_channels::Candidate {
+            spec: spec.clone(),
+            label: String::new(),
+            confidence: sluice_channels::Confidence::High,
+        };
+        let resolved = sluice_channels::resolve(&candidate, &self.http).await?;
+        let preview = match self
+            .fetch_typed(user_id, &resolved, &FetchState::default())
+            .await
+        {
+            Ok(outcome) => Preview {
+                spec: resolved,
+                posts: outcome.posts,
+                title: outcome.title,
+                note: outcome.note,
+                blocked: None,
+                state: outcome.state,
+            },
+            Err(e) if e.is_blocked() => Preview {
+                blocked: Some(self.typed_error_message(user_id, resolved.kind(), &e).await),
+                spec: resolved,
+                posts: Vec::new(),
+                title: None,
+                note: None,
+                state: FetchState::default(),
+            },
+            Err(e) => return Err(e),
+        };
+        let preview = Arc::new(preview);
+        let resolved_key = serde_json::to_string(&preview.spec).unwrap_or_default();
+        let mut cache = self
+            .previews
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let now = tokio::time::Instant::now();
+        cache.retain(|_, (at, _)| now.duration_since(*at) < PREVIEW_TTL);
+        if cache.len() >= PREVIEW_CACHE_MAX {
+            cache.clear();
+        }
+        cache.insert(key, (now, Arc::clone(&preview)));
+        cache.insert(resolved_key, (now, Arc::clone(&preview)));
+        Ok(preview)
+    }
+
+    fn cached_preview(&self, key: &str) -> Option<Arc<Preview>> {
+        let cache = self
+            .previews
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        cache
+            .get(key)
+            .filter(|(at, _)| at.elapsed() < PREVIEW_TTL)
+            .map(|(_, p)| Arc::clone(p))
+    }
+
+    /// Subscribes to whatever the user typed or pasted: a feed or site
+    /// address goes through feed discovery like [`Engine::subscribe`] (and
+    /// becomes a `website` channel when the page has no feed); anything else
+    /// (`r/rust`, `hn 100`, `@user@host`...) is recognised and resolved.
+    pub async fn subscribe_input(
+        self: &Arc<Self>,
+        user_id: i64,
+        input: &str,
+        feed_ids: &[i64],
+        title: Option<&str>,
+        weight: Option<f64>,
+    ) -> Result<Channel, SubscribeError> {
+        let candidates = sluice_channels::recognize(input);
+        let Some(first) = candidates.first() else {
+            return Err(SubscribeError::Channel(ChannelError::Unrecognized(
+                input.trim().to_owned(),
+            )));
+        };
+        if let sluice_channels::ChannelConfig::Rss(c) = &first.spec.config {
+            match self.subscribe(user_id, &c.url, feed_ids, title).await {
+                Err(SubscribeError::NoFeed(_)) | Err(SubscribeError::Fetch(_))
+                    if candidates.len() > 1 => {}
+                Ok(channel) => {
+                    self.set_weights(user_id, channel.id, feed_ids, weight)
+                        .await?;
+                    return Ok(self.store.channel(user_id, channel.id).await?);
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        let mut first_error = None;
+        for candidate in &candidates {
+            if matches!(
+                candidate.spec.config,
+                sluice_channels::ChannelConfig::Rss(_)
+            ) {
+                continue;
+            }
+            match self
+                .subscribe_spec(user_id, &candidate.spec, feed_ids, title, weight)
+                .await
+            {
+                Err(SubscribeError::Channel(e)) => {
+                    first_error.get_or_insert(e);
+                }
+                other => return other,
+            }
+        }
+        Err(SubscribeError::Channel(first_error.unwrap_or_else(|| {
+            ChannelError::Unrecognized(input.trim().to_owned())
+        })))
+    }
+
+    /// Sets the weight of a new channel's memberships.
+    async fn set_weights(
+        &self,
+        user_id: i64,
+        channel_id: i64,
+        feed_ids: &[i64],
+        weight: Option<f64>,
+    ) -> Result<(), StoreError> {
+        if let Some(weight) = weight {
+            for feed_id in feed_ids {
+                self.store
+                    .set_membership(
+                        user_id,
+                        *feed_id,
+                        channel_id,
+                        MembershipUpdate {
+                            weight: Some(weight),
+                            ..MembershipUpdate::default()
+                        },
+                    )
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Subscribes to a channel spec (from `recognize`, a search result or a
+    /// preview). Plain feeds use [`Engine::subscribe`]; other kinds are
+    /// resolved and fetched (or taken from a recent preview), stored as a
+    /// typed channel with their posts. When the service refuses Sluice
+    /// (Reddit's block) the channel is still created, with the error
+    /// recorded, and retried later.
+    pub async fn subscribe_spec(
+        self: &Arc<Self>,
+        user_id: i64,
+        spec: &ChannelSpec,
+        feed_ids: &[i64],
+        title: Option<&str>,
+        weight: Option<f64>,
+    ) -> Result<Channel, SubscribeError> {
+        if let Some(w) = weight
+            && !(w.is_finite() && w > 0.0)
+        {
+            return Err(SubscribeError::Store(StoreError::Conflict(
+                "weight must be a number above 0".into(),
+            )));
+        }
+        for id in feed_ids {
+            self.store.feed(user_id, *id).await?;
+        }
+        let rss_url = |spec: &ChannelSpec| match &spec.config {
+            sluice_channels::ChannelConfig::Rss(c) => {
+                Some(spec.fetch_url.clone().unwrap_or_else(|| c.url.clone()))
+            }
+            _ => None,
+        };
+        if let Some(url) = rss_url(spec) {
+            let channel = self.subscribe(user_id, &url, feed_ids, title).await?;
+            self.set_weights(user_id, channel.id, feed_ids, weight)
+                .await?;
+            return Ok(self.store.channel(user_id, channel.id).await?);
+        }
+        let preview = self
+            .preview(user_id, spec)
+            .await
+            .map_err(SubscribeError::Channel)?;
+        // A watched page may turn out to have a feed after all.
+        if let Some(url) = rss_url(&preview.spec) {
+            let channel = self.subscribe(user_id, &url, feed_ids, title).await?;
+            self.set_weights(user_id, channel.id, feed_ids, weight)
+                .await?;
+            return Ok(self.store.channel(user_id, channel.id).await?);
+        }
+        let resolved = &preview.spec;
+        let identity = typed::spec_identity(resolved);
+        if let Some(existing) = self.store.channel_by_url(user_id, &identity).await? {
+            return Err(SubscribeError::AlreadySubscribed(existing.id));
+        }
+        let title = title
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+            .or_else(|| resolved.title.clone())
+            .or_else(|| preview.title.clone());
+        let config = resolved.config.config_json().to_string();
+        let channel = self
+            .store
+            .create_typed_channel(
+                user_id,
+                &identity,
+                title.as_deref(),
+                resolved.site_url.as_deref(),
+                resolved.kind().as_str(),
+                Some(&config),
+            )
+            .await
+            .map_err(|e| match e {
+                StoreError::Conflict(_) => SubscribeError::AlreadySubscribed(0),
+                other => SubscribeError::Store(other),
+            })?;
+        let stored = async {
+            for id in feed_ids {
+                self.store.add_to_feed(user_id, *id, channel.id).await?;
+            }
+            self.set_weights(user_id, channel.id, feed_ids, weight)
+                .await?;
+            if let Some(message) = &preview.blocked {
+                let next = self.next_check_after_error(&channel, true);
+                self.store
+                    .record_fetch_error(channel.id, message, &next)
+                    .await?;
+                return Ok(());
+            }
+            self.ingest_typed(&channel, &preview.posts, true).await?;
+            let state = serde_json::to_string(&preview.state).ok();
+            self.store
+                .set_fetch_state(channel.id, state.as_deref())
+                .await?;
+            self.store
+                .record_fetch_ok(
+                    channel.id,
+                    None,
+                    None,
+                    None,
+                    None,
+                    &self.next_check(&channel, 0),
+                )
+                .await
+        }
+        .await;
+        if let Err(err) = stored {
+            if let Err(cleanup) = self.store.delete_channel(user_id, channel.id).await {
+                tracing::error!(channel_id = channel.id, error = %cleanup, "could not remove partly created channel");
+            }
+            return Err(err.into());
+        }
+        tracing::info!(channel_id = channel.id, kind = %resolved.kind(), posts = preview.posts.len(), "subscribed");
+        self.spawn_icon_lookup(channel.id, Some(resolved.icon_url.clone()));
+        self.fetch_full_texts_for(&channel).await;
+        Ok(self.store.channel(user_id, channel.id).await?)
+    }
+
+    /// Changes a typed channel's configuration (validated against its kind),
+    /// forgets the fetch state and checks it again soon.
+    pub async fn set_channel_config(
+        &self,
+        user_id: i64,
+        channel_id: i64,
+        config: serde_json::Value,
+    ) -> Result<Channel, SubscribeError> {
+        let channel = self.store.channel(user_id, channel_id).await?;
+        let kind: ChannelKind = channel
+            .channel_type
+            .parse()
+            .map_err(SubscribeError::Channel)?;
+        if kind == ChannelKind::Rss || !channel.is_fetched() {
+            return Err(SubscribeError::Channel(ChannelError::InvalidConfig(
+                "this channel has no config; change its url instead".into(),
+            )));
+        }
+        let parsed = sluice_channels::ChannelConfig::from_parts(kind, config)
+            .map_err(SubscribeError::Channel)?;
+        let base = channel.site_url.as_deref().unwrap_or(&channel.feed_url);
+        let identity = match &parsed {
+            // A watched page is identified by its address.
+            sluice_channels::ChannelConfig::Website(c) => c.url.clone(),
+            other => typed::identity_url(base, other),
+        };
+        let updated = self
+            .store
+            .set_channel_config(
+                user_id,
+                channel_id,
+                &identity,
+                &parsed.config_json().to_string(),
+            )
+            .await?;
+        self.wake();
+        Ok(updated)
     }
 
     /// Marks `channel_id` as having an icon lookup under way; false if it already has.
@@ -964,7 +1566,7 @@ impl Engine {
         };
         let mut list = Vec::new();
         for feed in &feeds {
-            for c in channels.iter().filter(|c| c.is_fetched()) {
+            for c in channels.iter().filter(|c| c.is_fetched() && c.is_rss()) {
                 if memberships
                     .get(&c.id)
                     .is_some_and(|ids| ids.contains(&feed.id))
@@ -973,7 +1575,7 @@ impl Engine {
                 }
             }
         }
-        for c in channels.iter().filter(|c| c.is_fetched()) {
+        for c in channels.iter().filter(|c| c.is_fetched() && c.is_rss()) {
             if memberships.get(&c.id).is_none_or(Vec::is_empty) {
                 list.push(outline(c, None));
             }

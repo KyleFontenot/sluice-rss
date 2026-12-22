@@ -7,12 +7,14 @@
 
 mod ai;
 mod auth;
+mod channels_api;
 mod curation;
 mod error;
 mod greader;
 mod miniflux;
 mod native;
 mod params;
+mod stream;
 
 use std::sync::Arc;
 

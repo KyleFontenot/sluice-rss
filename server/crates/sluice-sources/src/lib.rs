@@ -12,9 +12,10 @@ pub mod icon;
 pub mod opml;
 pub mod parse;
 pub mod rules;
+pub mod typed;
 
 pub use engine::{
-    Engine, FullTextError, ImportReport, MaintenanceReport, RefreshOutcome, SaveError,
+    Engine, FullTextError, ImportReport, MaintenanceReport, Preview, RefreshOutcome, SaveError,
     SubscribeError,
 };
 pub use fetch::{FetchError, Fetcher};

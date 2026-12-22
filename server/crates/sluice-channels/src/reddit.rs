@@ -107,6 +107,10 @@ impl RedditAuth {
         {
             return Ok(token.clone());
         }
+        let form = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("grant_type", INSTALLED_CLIENT_GRANT)
+            .append_pair("device_id", &self.device_id)
+            .finish();
         let response = http
             .post(&self.token_url)
             .basic_auth(&self.client_id, Some(""))
@@ -115,12 +119,7 @@ impl RedditAuth {
                 reqwest::header::CONTENT_TYPE,
                 "application/x-www-form-urlencoded",
             )
-            .body(
-                url::form_urlencoded::Serializer::new(String::new())
-                    .append_pair("grant_type", INSTALLED_CLIENT_GRANT)
-                    .append_pair("device_id", &self.device_id)
-                    .finish(),
-            )
+            .body(form)
             .send()
             .await
             .map_err(|e| ChannelError::Network(e.to_string()))?;

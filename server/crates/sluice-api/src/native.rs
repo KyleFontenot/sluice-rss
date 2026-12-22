@@ -58,6 +58,8 @@ pub fn router() -> Router<AppState> {
         .route("/entries/{id}", get(get_entry))
         .route("/sync", get(sync))
         .route("/opml", get(export_opml).post(import_opml))
+        .merge(crate::channels_api::router())
+        .merge(crate::stream::router())
         .merge(crate::curation::router())
         .merge(crate::ai::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
@@ -128,6 +130,10 @@ pub struct ChannelJson {
     created_at: String,
     /// The Feeds the channel is in, in Feed order.
     feed_ids: Vec<i64>,
+    /// rss, website, reddit, youtube, github, hackernews, mastodon or bluesky.
+    channel_type: String,
+    /// The type's settings (e.g. `{"target": {...}, "sort": "top", "min_score": 500}`); null for rss.
+    config: Option<serde_json::Value>,
 }
 
 /// What rendering channels needs besides the channels themselves.
@@ -163,11 +169,20 @@ impl ChannelContext {
             unread_count: self.unread.get(&c.id).copied().unwrap_or(0),
             created_at: c.created_at.clone(),
             feed_ids: self.feed_ids.get(&c.id).cloned().unwrap_or_default(),
+            channel_type: c.channel_type.clone(),
+            config: c
+                .config
+                .as_deref()
+                .and_then(|json| serde_json::from_str(json).ok()),
         }
     }
 }
 
-async fn channel_json(state: &AppState, user_id: i64, c: &Channel) -> ApiResult<ChannelJson> {
+pub(crate) async fn channel_json(
+    state: &AppState,
+    user_id: i64,
+    c: &Channel,
+) -> ApiResult<ChannelJson> {
     Ok(ChannelContext::load(state, user_id).await?.json(c))
 }
 
@@ -223,6 +238,8 @@ pub(crate) struct EntryJson {
     ai: Option<AiVerdictJson>,
     /// AI summary, when one was made.
     summary: Option<String>,
+    /// Raw engagement from the source (points, upvotes, likes); null for feeds.
+    engagement: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -278,6 +295,7 @@ fn entry_json(e: &Entry) -> EntryJson {
             reason: e.ai_reason.clone().filter(|r| !r.is_empty()),
         }),
         summary: e.summary.clone(),
+        engagement: e.engagement,
     }
 }
 
@@ -448,10 +466,21 @@ async fn get_channel(
 
 #[derive(Deserialize)]
 struct CreateChannelBody {
-    url: String,
+    /// A feed or site address (feed discovery, as before).
+    #[serde(default)]
+    url: Option<String>,
+    /// A spec from `/channels/lookup` or `/channels/preview`.
+    #[serde(default)]
+    spec: Option<sluice_channels::ChannelSpec>,
+    /// Anything the user typed: `r/rust top 500`, `hn 100`, an address...
+    #[serde(default)]
+    input: Option<String>,
     /// Feeds to add the channel to; none by default.
     #[serde(default)]
     feed_ids: Vec<i64>,
+    /// Weight of the channel in those Feeds (default 1).
+    #[serde(default)]
+    weight: Option<f64>,
     #[serde(default)]
     title: Option<String>,
 }
@@ -464,10 +493,52 @@ async fn create_channel(
     let mut feed_ids = body.feed_ids;
     feed_ids.sort_unstable();
     feed_ids.dedup();
-    let channel = state
-        .engine
-        .subscribe(user.id(), &body.url, &feed_ids, body.title.as_deref())
-        .await?;
+    if let Some(w) = body.weight
+        && !(w.is_finite() && w > 0.0)
+    {
+        return Err(ApiError::bad_request("weight must be a number above 0"));
+    }
+    let title = body.title.as_deref();
+    let uid = user.id();
+    let channel = match (body.url, body.spec, body.input) {
+        (Some(url), None, None) => {
+            let channel = state.engine.subscribe(uid, &url, &feed_ids, title).await?;
+            if let Some(weight) = body.weight {
+                for feed_id in &feed_ids {
+                    state
+                        .store
+                        .set_membership(
+                            uid,
+                            *feed_id,
+                            channel.id,
+                            MembershipUpdate {
+                                weight: Some(weight),
+                                ..MembershipUpdate::default()
+                            },
+                        )
+                        .await?;
+                }
+            }
+            channel
+        }
+        (None, Some(spec), None) => {
+            state
+                .engine
+                .subscribe_spec(uid, &spec, &feed_ids, title, body.weight)
+                .await?
+        }
+        (None, None, Some(input)) => {
+            state
+                .engine
+                .subscribe_input(uid, &input, &feed_ids, title, body.weight)
+                .await?
+        }
+        _ => {
+            return Err(ApiError::bad_request(
+                "give exactly one of url, spec and input",
+            ));
+        }
+    };
     Ok((
         StatusCode::CREATED,
         Json(channel_json(&state, user.id(), &channel).await?),
@@ -492,6 +563,9 @@ struct UpdateChannelBody {
     /// The Feeds the channel should be in: it joins the missing ones (with
     /// default settings) and leaves the others.
     feed_ids: Option<Vec<i64>>,
+    /// Changes to a typed channel's config, merged into it (a null value
+    /// removes that key).
+    config: Option<serde_json::Value>,
 }
 
 async fn update_channel(
@@ -526,7 +600,37 @@ async fn update_channel(
         ));
     }
     let uid = user.id();
-    state.store.channel(uid, id).await?;
+    let current = state.store.channel(uid, id).await?;
+    if let Some(changes) = body.config {
+        let serde_json::Value::Object(changes) = changes else {
+            return Err(ApiError::bad_request("config must be an object"));
+        };
+        let mut config = current
+            .config
+            .as_deref()
+            .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
+            .and_then(|v| match v {
+                serde_json::Value::Object(map) => Some(map),
+                _ => None,
+            })
+            .unwrap_or_default();
+        for (key, value) in changes {
+            if value.is_null() {
+                config.remove(&key);
+            } else {
+                config.insert(key, value);
+            }
+        }
+        let merged = serde_json::Value::Object(config);
+        if current
+            .config
+            .as_deref()
+            .and_then(|c| serde_json::from_str(c).ok())
+            != Some(merged.clone())
+        {
+            state.engine.set_channel_config(uid, id, merged).await?;
+        }
+    }
     if let Some(wanted) = &body.feed_ids {
         for feed_id in wanted {
             state.store.feed(uid, *feed_id).await?;

@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 sluice-core.workspace = true
 sluice-store.workspace = true
+sluice-channels.workspace = true
 ammonia.workspace = true
 chrono.workspace = true
 dom_smoothie.workspace = true
