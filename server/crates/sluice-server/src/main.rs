@@ -107,6 +107,11 @@ async fn serve() -> anyhow::Result<()> {
     if let Some((username, password)) = &config.bootstrap_admin
         && store.user_count().await? == 0
     {
+        if password == "change-me" {
+            anyhow::bail!(
+                "SLUICE_ADMIN_PASSWORD is still the example placeholder: set a real password in sluice.env"
+            );
+        }
         create_user(&store, username, password, true).await?;
         tracing::info!(username, "created admin user from SLUICE_ADMIN_USERNAME");
     }

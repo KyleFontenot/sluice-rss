@@ -6,18 +6,37 @@ optional AI triage and digests (bring your own OpenAI-compatible LLM),
 per-feed delivery budgets and automatic cleanup. It also speaks the Miniflux
 and Google Reader APIs, so existing reader apps work with it.
 
-**Tailrace** is the iOS app built for it. It lives in its own repository
+**Tailrace** is the reader app built for it. It lives in its own repository
 (`tailrace`) under a separate license.
 
-Status: phases 1 to 3 done. Sluice subscribes to feeds (or finds them from
-a web page address), keeps them fresh in the background, imports and exports
-OPML, and serves its native API plus Miniflux- and Google Reader-compatible
-APIs, so existing reader apps already work with it. It merges the same story
-from different feeds, applies your rules (mute to a Filtered bin, star,
-boost, fetch full text), extracts full articles from teaser feeds, cleans up
-old entries by policy, and ships a verified catalog of feeds by topic with
-suggestions. The Tailrace app and AI triage come next. See [docs/PLAN.md](docs/PLAN.md)
-and [docs/API.md](docs/API.md).
+It keeps a reading list (save for later, including any web page by
+address), merges the same story from different feeds, applies your rules
+(mute to a Filtered bin, star, boost, fetch full text), extracts full
+articles from teaser feeds, cleans up old entries by policy, and ships a
+verified catalog of feeds by topic. With an LLM endpoint configured it also
+hides ads and filler, summarises articles, and writes digests of your feeds
+or of Hacker News. See [docs/API.md](docs/API.md) and [docs/PLAN.md](docs/PLAN.md).
+
+## Install
+
+With Podman as a systemd user service (Quadlet):
+
+```sh
+git clone https://github.com/KyleFontenot/sluice-rss && cd sluice-rss
+mkdir -p ~/.config/containers/systemd ~/.config/sluice
+cp deploy/quadlet/sluice.container deploy/quadlet/sluice-data.volume ~/.config/containers/systemd/
+install -m 600 deploy/sluice.env.example ~/.config/sluice/sluice.env
+$EDITOR ~/.config/sluice/sluice.env     # set the first account's name and password
+systemctl --user daemon-reload && systemctl --user start sluice
+curl http://127.0.0.1:8090/healthz
+```
+
+Or with Docker Compose: `cd deploy && cp sluice.env.example sluice.env`,
+edit it, then `docker compose up -d`. Ports, HTTPS, tunnels, accounts,
+updates and backups: [deploy/README.md](deploy/README.md).
+
+Then point a reader at `http://127.0.0.1:8090`: Tailrace, or any Miniflux
+or Google Reader client ([docs/API.md](docs/API.md#connecting-existing-apps)).
 
 | Path | What |
 |---|---|

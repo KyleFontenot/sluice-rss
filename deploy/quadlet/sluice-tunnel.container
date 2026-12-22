@@ -1,6 +1,8 @@
-# Cloudflare Tunnel publishing Sluice at https://sluice.kylefontenot.com.
-# In the Cloudflare dashboard, give the tunnel a public hostname
-#   sluice.kylefontenot.com  ->  http://host.containers.internal:8090
+# Optional: a Cloudflare Tunnel publishing Sluice on your own hostname, with
+# no ports opened on your network. Skip it if you already run cloudflared or
+# a reverse proxy. In the Cloudflare dashboard, give the tunnel a public
+# hostname such as
+#   sluice.example.com  ->  http://host.containers.internal:8090
 # and put its token in ~/.config/sluice/tunnel.env as TUNNEL_TOKEN=...
 
 [Unit]

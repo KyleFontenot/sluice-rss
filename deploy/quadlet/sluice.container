@@ -1,5 +1,10 @@
-# Sluice as a rootless Podman systemd user service.
-# Install: make -C deploy install   (see deploy/README.md)
+# Sluice as a rootless Podman container run by a systemd user service.
+#
+#   cp deploy/quadlet/sluice.container deploy/quadlet/sluice-data.volume ~/.config/containers/systemd/
+#   mkdir -p ~/.config/sluice && cp deploy/sluice.env.example ~/.config/sluice/sluice.env
+#   systemctl --user daemon-reload && systemctl --user start sluice
+#
+# See deploy/README.md for the details.
 
 [Unit]
 Description=Sluice feed server
@@ -8,19 +13,17 @@ After=network-online.target
 
 [Container]
 ContainerName=sluice
-# Locally built image. For a published release use, for example:
-#   Image=ghcr.io/kylefontenot/sluice-rss:latest
-#   AutoUpdate=registry
-Image=localhost/sluice-rss:latest
-AutoUpdate=local
+Image=ghcr.io/kylefontenot/sluice-rss:latest
+# `podman auto-update` (or its systemd timer) pulls new releases.
+AutoUpdate=registry
 
-# pasta with host loopback mapped to host.containers.internal (169.254.1.2), so
-# Sluice can reach services that listen only on the host's 127.0.0.1, such as
-# llama-swap at http://host.containers.internal:8012/v1.
+# pasta with the host's loopback mapped to host.containers.internal, so Sluice
+# can reach an LLM that listens only on the host's 127.0.0.1 (llama.cpp,
+# llama-swap, Ollama...): http://host.containers.internal:<port>/v1
 Network=pasta:--map-host-loopback,169.254.1.2
 Volume=sluice-data.volume:/data
-# Localhost only (8080 on the host is taken by OpenWebUI); public traffic
-# arrives through the Cloudflare Tunnel.
+# Reachable from this machine only. Put a reverse proxy or a tunnel in front
+# for other devices, or use 8090:8080 to listen on every interface.
 PublishPort=127.0.0.1:8090:8080
 EnvironmentFile=%h/.config/sluice/sluice.env
 

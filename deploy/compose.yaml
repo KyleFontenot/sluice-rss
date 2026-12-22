@@ -1,0 +1,32 @@
+# Sluice with Docker Compose or Podman Compose:
+#
+#   cp sluice.env.example sluice.env   # then edit it
+#   docker compose up -d
+#
+services:
+  sluice:
+    image: ghcr.io/kylefontenot/sluice-rss:latest
+    container_name: sluice
+    restart: unless-stopped
+    env_file: sluice.env
+    ports:
+      # Reachable from this machine only; drop "127.0.0.1:" to listen on
+      # every interface.
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - sluice-data:/data
+    # Lets SLUICE_AI_BASE_URL=http://host.docker.internal:<port>/v1 reach an
+    # LLM running on the host (it must listen on an address the container can
+    # reach, not only 127.0.0.1).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/sluice", "healthcheck"]
+      interval: 30s
+      start_period: 10s
+
+volumes:
+  sluice-data:
