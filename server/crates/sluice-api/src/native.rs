@@ -62,6 +62,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::stream::router())
         .merge(crate::curation::router())
         .merge(crate::ai::router())
+        .merge(crate::newsletters::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }
@@ -82,6 +83,10 @@ impl FromRequestParts<AppState> for NativeUser {
 impl NativeUser {
     pub(crate) fn id(&self) -> i64 {
         self.0.user.id
+    }
+
+    pub(crate) fn username(&self) -> &str {
+        &self.0.user.username
     }
 }
 
@@ -130,7 +135,8 @@ pub struct ChannelJson {
     created_at: String,
     /// The Feeds the channel is in, in Feed order.
     feed_ids: Vec<i64>,
-    /// rss, website, reddit, youtube, github, hackernews, mastodon or bluesky.
+    /// rss, website, reddit, youtube, github, hackernews, mastodon, bluesky
+    /// or newsletter (received by email).
     channel_type: String,
     /// The type's settings (e.g. `{"target": {...}, "sort": "top", "min_score": 500}`); null for rss.
     config: Option<serde_json::Value>,
@@ -156,7 +162,7 @@ impl ChannelContext {
         })
     }
 
-    fn json(&self, c: &Channel) -> ChannelJson {
+    pub(crate) fn json(&self, c: &Channel) -> ChannelJson {
         ChannelJson {
             id: c.id,
             title: c.display_title().to_owned(),
@@ -633,6 +639,11 @@ async fn update_channel(
     }
     let uid = user.id();
     let current = state.store.channel(uid, id).await?;
+    if current.is_newsletter() && (update.feed_url.is_some() || body.config.is_some()) {
+        return Err(ApiError::bad_request(
+            "a newsletter channel is identified by its sender; its url and config can't change",
+        ));
+    }
     if let Some(changes) = body.config {
         let serde_json::Value::Object(changes) = changes else {
             return Err(ApiError::bad_request("config must be an object"));

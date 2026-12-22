@@ -86,7 +86,8 @@ pub struct Channel {
     pub icon_checked_at: Option<String>,
     /// What the channel is: `rss` (fetched through the feed pipeline), or
     /// one of the kinds sluice-channels fetches (`website`, `reddit`,
-    /// `youtube`, `github`, `hackernews`, `mastodon`, `bluesky`).
+    /// `youtube`, `github`, `hackernews`, `mastodon`, `bluesky`), or
+    /// `newsletter` (received by email, never fetched).
     pub channel_type: String,
     /// Kind-specific configuration (JSON); `None` for `rss`.
     pub config: Option<String>,
@@ -110,6 +111,10 @@ impl Channel {
 /// The channel type of plain feeds.
 pub const RSS_TYPE: &str = "rss";
 
+/// The channel type of newsletters received by email: never polled, its
+/// entries arrive through the inbound email endpoint.
+pub const NEWSLETTER_TYPE: &str = "newsletter";
+
 /// A channel icon. Shared by every channel whose icon has the same bytes.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Icon {
@@ -130,9 +135,20 @@ pub const SAVED_KIND: &str = "saved";
 pub const DIGEST_KIND: &str = "digest";
 
 impl Channel {
-    /// Whether the scheduler fetches this channel.
+    /// Whether this is a regular channel (fetched by the scheduler, unless
+    /// it is a newsletter, which arrives by email: see [`Channel::is_polled`]).
     pub fn is_fetched(&self) -> bool {
         self.kind == REGULAR_KIND
+    }
+
+    /// Whether the scheduler polls this channel for new entries.
+    pub fn is_polled(&self) -> bool {
+        self.is_fetched() && !self.is_newsletter()
+    }
+
+    /// A newsletter received by email.
+    pub fn is_newsletter(&self) -> bool {
+        self.channel_type == NEWSLETTER_TYPE
     }
 
     /// A plain RSS, Atom or JSON feed, fetched through the feed pipeline.

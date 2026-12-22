@@ -40,7 +40,8 @@ pub enum Style {
 pub fn style_for(channel_type: &str, feed_url: &str) -> Style {
     match channel_type {
         "mastodon" | "bluesky" | "reddit" => return Style::Social,
-        "youtube" | "github" => return Style::Never,
+        // Newsletters carry the whole post (the point of receiving them by email).
+        "youtube" | "github" | "newsletter" => return Style::Never,
         "rss" => {}
         _ => return Style::Article,
     }

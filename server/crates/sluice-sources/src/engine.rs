@@ -192,6 +192,9 @@ pub struct Engine {
 /// feed wasn't parsed (304 or failure), else the icon URL it gives, if any.
 type IconHint = Option<Option<String>>;
 
+mod inbound;
+pub use inbound::{EmailError, EmailOutcome};
+
 /// A feed resolved from user input: where it lives and what's in it.
 struct Resolved {
     url: Url,
@@ -371,7 +374,7 @@ impl Engine {
             }
             let mut entries = resolved.parsed.entries.clone();
             social::mark_feed_entries(&channel.feed_url, &resolved.parsed, &mut entries);
-            self.ingest(&channel, entries, true).await?;
+            self.ingest(&channel, entries, true, false).await?;
             // A site address that led to this feed finds it in lookups too.
             self.store
                 .add_lookup_keys(
@@ -418,11 +421,16 @@ impl Engine {
 
     /// Runs new entries through the pipeline (stale-on-arrival, dedup,
     /// rules) and stores them. Entries the channel already had are only refreshed.
+    ///
+    /// With `supersede`, a new entry repeating another channel's entry is
+    /// kept, and the earlier one gives way to it instead (newsletters: the
+    /// email has the whole post, the feed often only a teaser).
     async fn ingest(
         &self,
         channel: &Channel,
         mut entries: Vec<NewEntry>,
         first_fetch: bool,
+        supersede: bool,
     ) -> Result<UpsertOutcome, StoreError> {
         let guids: Vec<&str> = entries.iter().map(|e| e.guid.as_str()).collect();
         let known = self.store.known_guids(channel.id, &guids).await?;
@@ -445,6 +453,8 @@ impl Engine {
         // Thin entries with an article to fetch, by index.
         let mut auto_full_text = Vec::new();
         let style = thin::style_for(&channel.channel_type, &channel.feed_url);
+        // (new entry's index, the other channel's entry it replaces)
+        let mut superseded: Vec<(usize, i64)> = Vec::new();
 
         for (index, e) in entries.iter_mut().enumerate() {
             // Known entries too: a refresh that changes the text updates it.
@@ -475,9 +485,19 @@ impl Engine {
                 continue;
             }
             if let Some(dup) = self.duplicate_of(channel, e).await? {
-                e.ingest.duplicate_of = Some(dup);
-                e.ingest.status = Some(EntryStatus::Removed);
-                continue;
+                let elsewhere = supersede
+                    && self
+                        .store
+                        .entry(channel.user_id, dup)
+                        .await
+                        .is_ok_and(|d| d.channel_id != channel.id);
+                if elsewhere {
+                    superseded.push((index, dup));
+                } else {
+                    e.ingest.duplicate_of = Some(dup);
+                    e.ingest.status = Some(EntryStatus::Removed);
+                    continue;
+                }
             }
             if let (Some(cutoff), Some(published)) = (&stale_cutoff, &e.published_at)
                 && published < cutoff
@@ -504,6 +524,13 @@ impl Engine {
             .store
             .upsert_entries(channel.user_id, channel.id, &entries)
             .await?;
+        for (index, id) in &inserted {
+            if let Some((_, old)) = superseded.iter().find(|(i, _)| i == index) {
+                self.store
+                    .supersede_entry(channel.user_id, *old, *id)
+                    .await?;
+            }
+        }
         // Rule-requested full text is remembered as pending on the entry list;
         // channels with full text on get it for every new entry.
         let mut pending = self.pending_full_text.lock().await;
@@ -901,7 +928,8 @@ impl Engine {
     }
 
     async fn check(&self, channel: &Channel) -> (RefreshOutcome, IconHint) {
-        if !channel.is_fetched() {
+        // Newsletters arrive by email; there is nothing to fetch.
+        if !channel.is_polled() {
             return (RefreshOutcome::NotModified, None);
         }
         if !channel.is_rss() {
@@ -939,7 +967,7 @@ impl Engine {
                     let first_fetch = channel.last_checked_at.is_none();
                     let mut entries = parsed.entries.clone();
                     social::mark_feed_entries(&channel.feed_url, &parsed, &mut entries);
-                    let outcome = self.ingest(channel, entries, first_fetch).await?;
+                    let outcome = self.ingest(channel, entries, first_fetch, false).await?;
                     self.store
                         .record_fetch_ok(
                             channel.id,
@@ -1260,7 +1288,7 @@ impl Engine {
         if to_store.is_empty() {
             return Ok(UpsertOutcome::default());
         }
-        self.ingest(channel, to_store, first_fetch).await
+        self.ingest(channel, to_store, first_fetch, false).await
     }
 
     /// Resolves and fetches a channel without storing anything. Kept a few
@@ -1670,6 +1698,8 @@ impl Engine {
     ) -> Option<(&'static str, Vec<u8>)> {
         let feed_icon = match hint {
             Some(url) => url,
+            // A newsletter's address isn't fetchable: go to its site.
+            None if channel.is_newsletter() => None,
             None => match self.fetcher.get(&channel.feed_url, None, None).await {
                 Ok(Fetched::Body(r)) => parse::parse_feed(&r.body, &r.url)
                     .ok()

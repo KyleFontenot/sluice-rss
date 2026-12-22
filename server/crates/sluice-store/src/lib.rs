@@ -9,6 +9,7 @@ mod feeds;
 mod icons;
 mod integrations;
 pub mod model;
+mod newsletters;
 mod retention;
 mod rules;
 mod saved;
@@ -27,6 +28,7 @@ pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, Up
 pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
 pub use integrations::{REDDIT_CLIENT_ID, REDDIT_DEVICE_ID};
 pub use model::*;
+pub use newsletters::{InboundSettings, NOTICES_KEPT, NewNotice, Notice};
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
 pub use saved::{NewPage, SAVED_CHANNEL_URL};

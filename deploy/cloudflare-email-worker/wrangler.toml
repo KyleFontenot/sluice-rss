@@ -1,0 +1,20 @@
+# Cloudflare Email Worker for Sluice's newsletter inbox.
+# Deploy with `npx wrangler deploy` from this directory (see README.md).
+# No account id is needed here: wrangler uses the account you log in with.
+
+name = "sluice-newsletters"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Receiving mail needs no binding. Secrets are set with
+#   npx wrangler secret put SLUICE_URL
+#   npx wrangler secret put SLUICE_INBOUND_SECRET
+# and never written in this file.
+
+# Optional: where messages go when Sluice can't take them. Must be a
+# verified destination address in Email Routing.
+# [vars]
+# FALLBACK_ADDRESS = "you@example.net"
+
+[observability]
+enabled = true

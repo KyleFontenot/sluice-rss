@@ -68,6 +68,16 @@ Cloudflare Tunnel without installing anything else:
 If `cloudflared` already runs on the host, point the hostname at
 `http://127.0.0.1:8090` instead and skip the tunnel container.
 
+## Newsletters by email
+
+Sluice can receive newsletters by email, so paid Substack posts (and any
+other newsletter) arrive in full: Cloudflare Email Routing hands mail sent
+to an address on your domain to a small Email Worker, which POSTs it to
+Sluice. Needs `SLUICE_BASE_URL` and a public HTTPS address (the tunnel
+above). Setup, step by step: [cloudflare-email-worker/README.md](cloudflare-email-worker/README.md);
+Tailrace shows the same steps with your address filled in (Settings >
+Newsletters).
+
 ## Accounts
 
 ```sh

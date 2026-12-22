@@ -1,0 +1,11 @@
+From: Jane's Notes <jane@buttondown.email>
+To: news@example.org
+Subject: Confirm your subscription to Jane's Notes
+Date: Sat, 19 Dec 2026 08:00:00 +0000
+Message-ID: <confirm-77.jane@buttondown.email>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<p>Thanks for signing up! Please confirm your email address:</p>
+<p><a href="https://buttondown.com/jane/confirm/0123-4567">Confirm my subscription</a></p>
+<img src="https://buttondown.com/open/77.gif" width="1" height="1">
