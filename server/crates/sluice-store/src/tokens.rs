@@ -91,4 +91,18 @@ impl Store {
         .await?;
         Ok(done.rows_affected())
     }
+
+    /// Revokes every token of a user except `keep` (the device asking).
+    pub async fn revoke_other_tokens(&self, user_id: i64, keep: Option<i64>) -> Result<u64> {
+        let done = sqlx::query(
+            "UPDATE api_tokens SET revoked_at = ? \
+             WHERE user_id = ? AND revoked_at IS NULL AND id IS NOT ?",
+        )
+        .bind(time::now_string())
+        .bind(user_id)
+        .bind(keep)
+        .execute(&self.pool)
+        .await?;
+        Ok(done.rows_affected())
+    }
 }

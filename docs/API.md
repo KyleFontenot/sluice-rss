@@ -36,6 +36,7 @@ Times are RFC 3339 UTC.
 | `POST /auth/login` | `{username, password, device_name?}` | 201 `{token, user}` |
 | `POST /auth/logout` | | 204, revokes the token used |
 | `GET /me` | | user |
+| `POST /me/password` | `{current_password, new_password}` (8 to 1024 characters) | `{signed_out_devices}`: every other device is signed out; 403 if the current password is wrong |
 | `GET /tokens` / `POST /tokens` / `DELETE /tokens/{id}` | `{name}` to create | list (`current` marks yours) / 201 `{id, token}` / 204 |
 | `GET /categories` | | `{categories: [{id, title, feed_count, unread_count}]}` |
 | `POST /categories`, `PATCH /categories/{id}`, `DELETE /categories/{id}` | `{title}` | deleting moves its feeds to "Uncategorized" |

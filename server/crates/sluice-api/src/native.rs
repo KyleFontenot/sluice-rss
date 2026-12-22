@@ -25,6 +25,7 @@ pub fn router() -> Router<AppState> {
         .route("/auth/login", post(login))
         .route("/auth/logout", post(logout))
         .route("/me", get(me))
+        .route("/me/password", post(change_password))
         .route("/tokens", get(list_tokens).post(create_token))
         .route("/tokens/{id}", delete(revoke_token))
         .route("/categories", get(list_categories).post(create_category))
@@ -273,6 +274,56 @@ async fn logout(State(state): State<AppState>, user: NativeUser) -> ApiResult<St
         state.store.revoke_token(user.id(), token_id).await?;
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct PasswordBody {
+    current_password: String,
+    new_password: String,
+}
+
+/// Changes the signed-in user's password. The current password is checked
+/// like a login (and rate limited the same way); every other device is
+/// signed out, the one asking stays signed in.
+async fn change_password(
+    State(state): State<AppState>,
+    parts: Parts,
+    user: NativeUser,
+    Json(body): Json<PasswordBody>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let length = body.new_password.chars().count();
+    if !(8..=1024).contains(&length) {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "the new password must be 8 to 1024 characters",
+        ));
+    }
+    let client = auth::client_ip(&parts, state.trust_proxy);
+    auth::login(
+        &state,
+        &user.0.user.username,
+        &body.current_password,
+        &client,
+    )
+    .await
+    .map_err(|e| {
+        if e.status == StatusCode::UNAUTHORIZED {
+            ApiError::new(StatusCode::FORBIDDEN, "the current password is wrong")
+        } else {
+            e
+        }
+    })?;
+    let password = body.new_password;
+    let hash = tokio::task::spawn_blocking(move || sluice_core::auth::hash_password(&password))
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(ApiError::internal)?;
+    state.store.set_password_hash(user.id(), &hash).await?;
+    let revoked = state
+        .store
+        .revoke_other_tokens(user.id(), user.0.token_id)
+        .await?;
+    Ok(Json(serde_json::json!({ "signed_out_devices": revoked })))
 }
 
 async fn me(user: NativeUser) -> Json<UserJson> {

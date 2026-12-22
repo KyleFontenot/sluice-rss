@@ -1972,3 +1972,78 @@ async fn feed_icons_are_found_stored_and_served() {
     assert_eq!(logo.mime_type, "image/gif");
     assert_eq!(logo.data, GIF_LOGO);
 }
+
+#[tokio::test]
+async fn change_password_keeps_this_device_and_signs_out_others() {
+    let t = TestApp::new().await;
+    let this = format!("Bearer {}", t.token().await);
+    let other = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", this.as_str())];
+
+    let (status, body) = t
+        .json(
+            Method::POST,
+            "/api/v1/me/password",
+            &auth,
+            json!({"current_password": "wrong one", "new_password": "a new password"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = t
+        .json(
+            Method::POST,
+            "/api/v1/me/password",
+            &auth,
+            json!({"current_password": PASSWORD, "new_password": "short"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+
+    let (status, body) = t
+        .json(
+            Method::POST,
+            "/api/v1/me/password",
+            &auth,
+            json!({"current_password": PASSWORD, "new_password": "a new password"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["signed_out_devices"], 1);
+
+    let (status, _) = t
+        .send(Method::GET, "/api/v1/me", &auth, Body::empty())
+        .await;
+    assert_eq!(status, StatusCode::OK, "this device stays signed in");
+    let (status, _) = t
+        .send(
+            Method::GET,
+            "/api/v1/me",
+            &[("authorization", other.as_str())],
+            Body::empty(),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "other devices are signed out"
+    );
+
+    let (status, _) = t
+        .json(
+            Method::POST,
+            "/api/v1/auth/login",
+            &[],
+            json!({"username": "kyle", "password": PASSWORD}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _) = t
+        .json(
+            Method::POST,
+            "/api/v1/auth/login",
+            &[],
+            json!({"username": "kyle", "password": "a new password"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+}
