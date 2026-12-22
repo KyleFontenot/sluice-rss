@@ -22,10 +22,12 @@ axum = { version = "0.8", features = ["macros"] }
 base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
+dom_smoothie = "0.20"
 feed-rs = "3"
 getrandom = "0.4"
 hex = "0.4"
 opml = "1"
+regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "charset", "http2"] }
 scraper = "0.29"
 serde = { version = "1", features = ["derive"] }

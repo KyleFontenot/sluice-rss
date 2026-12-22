@@ -1,0 +1,20 @@
+# Fetches every feed in the bundled catalog and fails if any is dead, so dead
+# or moved feeds are noticed. Weekly, and whenever the catalog changes.
+name: catalog
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    paths: ["server/catalog/**"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 server/catalog/check.py server/catalog/feeds.json

@@ -9,11 +9,14 @@ and Google Reader APIs, so existing reader apps work with it.
 **Tailrace** is the iOS app built for it. It lives in its own repository
 (`tailrace`) under a separate license.
 
-Status: phases 1 and 2 done. Sluice subscribes to feeds (or finds them from
+Status: phases 1 to 3 done. Sluice subscribes to feeds (or finds them from
 a web page address), keeps them fresh in the background, imports and exports
 OPML, and serves its native API plus Miniflux- and Google Reader-compatible
-APIs, so existing reader apps already work with it. Curation (rules,
-full-text, AI triage, budgets) comes next. See [docs/PLAN.md](docs/PLAN.md)
+APIs, so existing reader apps already work with it. It merges the same story
+from different feeds, applies your rules (mute to a Filtered bin, star,
+boost, fetch full text), extracts full articles from teaser feeds, cleans up
+old entries by policy, and ships a verified catalog of feeds by topic with
+suggestions. The Tailrace app and AI triage come next. See [docs/PLAN.md](docs/PLAN.md)
 and [docs/API.md](docs/API.md).
 
 | Path | What |

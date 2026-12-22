@@ -37,6 +37,7 @@ pub async fn feed_server() -> String {
 
 pub struct TestApp {
     pub app: Router,
+    pub store: Store,
 }
 
 pub const PASSWORD: &str = "correct horse battery";
@@ -49,6 +50,7 @@ impl TestApp {
         let engine = Engine::new(store.clone(), 30, 2).unwrap();
         Self {
             app: router(AppState::new(engine, false)),
+            store,
         }
     }
 
@@ -880,4 +882,311 @@ async fn google_reader_rejects_bad_token() {
         )
         .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
+}
+
+// ---- curation ----------------------------------------------------------------
+
+#[tokio::test]
+async fn rules_filtered_bin_and_rescue() {
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+    let feed_url = feed_server().await;
+    let (_, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"url": feed_url}),
+        )
+        .await;
+    let feed_id = feed["id"].as_i64().unwrap();
+
+    let (status, body) = t
+        .json(Method::POST, "/api/v1/rules", &auth, json!({"field": "title", "match_type": "regex", "pattern": "(unclosed", "action": "mute"}))
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    let (status, body) = t
+        .json(
+            Method::POST,
+            "/api/v1/rules",
+            &auth,
+            json!({"field": "title", "pattern": "x", "action": "explode"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+
+    // Preview first, then save and run over stored entries.
+    let (_, preview) = t
+        .json(
+            Method::POST,
+            "/api/v1/rules/test",
+            &auth,
+            json!({"field": "any", "pattern": "ERGONOMICS"}),
+        )
+        .await;
+    assert_eq!(preview["count"], 1);
+    assert_eq!(preview["entries"][0]["title"], "Split boards");
+
+    let (status, rule) = t
+        .json(
+            Method::POST,
+            "/api/v1/rules",
+            &auth,
+            json!({"name": "No split talk", "field": "title", "pattern": "split", "action": "mute", "feed_id": feed_id}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{rule}");
+    let rule_id = rule["id"].as_i64().unwrap();
+    let (_, ran) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/rules/{rule_id}/run"),
+            &auth,
+            json!({}),
+        )
+        .await;
+    assert_eq!(ran["matched"], 1);
+
+    let (_, unread) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?status=unread",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(unread["total"], 2);
+    let (_, bin) = t
+        .json(
+            Method::GET,
+            "/api/v1/entries?filtered=true",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(bin["total"], 1);
+    assert_eq!(bin["entries"][0]["filtered_reason"], "Rule: No split talk");
+    let muted = bin["entries"][0]["id"].as_i64().unwrap();
+
+    let (status, rescued) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/entries/{muted}/rescue"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (
+            rescued["status"].as_str(),
+            rescued["filtered_reason"].as_str()
+        ),
+        (Some("unread"), None)
+    );
+    let (status, _) = t
+        .json(
+            Method::POST,
+            &format!("/api/v1/entries/{muted}/rescue"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "not in the bin any more");
+
+    let (_, updated) = t
+        .json(
+            Method::PATCH,
+            &format!("/api/v1/rules/{rule_id}"),
+            &auth,
+            json!({"enabled": false}),
+        )
+        .await;
+    assert_eq!(
+        (updated["enabled"].as_bool(), updated["pattern"].as_str()),
+        (Some(false), Some("split"))
+    );
+    let (_, list) = t
+        .json(Method::GET, "/api/v1/rules", &auth, Value::Null)
+        .await;
+    assert_eq!(list["rules"].as_array().unwrap().len(), 1);
+    let (status, _) = t
+        .json(
+            Method::DELETE,
+            &format!("/api/v1/rules/{rule_id}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn feed_settings_and_retention() {
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+    let feed_url = feed_server().await;
+    let (_, feed) = t
+        .json(
+            Method::POST,
+            "/api/v1/feeds",
+            &auth,
+            json!({"url": feed_url}),
+        )
+        .await;
+    let id = feed["id"].as_i64().unwrap();
+
+    let (status, _) = t
+        .json(
+            Method::PATCH,
+            &format!("/api/v1/feeds/{id}"),
+            &auth,
+            json!({"scraper_selector": "[[["}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (_, feed) = t
+        .json(
+            Method::PATCH,
+            &format!("/api/v1/feeds/{id}"),
+            &auth,
+            json!({"full_text": true, "scraper_selector": "article .body"}),
+        )
+        .await;
+    assert_eq!(
+        (
+            feed["full_text"].as_bool(),
+            feed["scraper_selector"].as_str()
+        ),
+        (Some(true), Some("article .body"))
+    );
+    // The Miniflux API shows the same settings under its own names.
+    let header = basic("kyle", PASSWORD);
+    let (_, mf) = t
+        .json(
+            Method::GET,
+            &format!("/v1/feeds/{id}"),
+            &[("authorization", header.as_str())],
+            Value::Null,
+        )
+        .await;
+    assert_eq!(
+        (mf["crawler"].as_bool(), mf["scraper_rules"].as_str()),
+        (Some(true), Some("article .body"))
+    );
+
+    let (_, defaults) = t
+        .json(Method::GET, "/api/v1/retention", &auth, Value::Null)
+        .await;
+    assert_eq!(defaults["effective"]["keep_read_days"], 60);
+    assert_eq!(defaults["policy"]["keep_read_days"], Value::Null);
+
+    let (_, user) = t
+        .json(
+            Method::PUT,
+            "/api/v1/retention",
+            &auth,
+            json!({"keep_read_days": 30}),
+        )
+        .await;
+    assert_eq!(user["effective"]["keep_read_days"], 30);
+    let (_, per_feed) = t
+        .json(
+            Method::PUT,
+            &format!("/api/v1/feeds/{id}/retention"),
+            &auth,
+            json!({"keep_last": 2, "expire_unread_days": 0}),
+        )
+        .await;
+    assert_eq!(per_feed["policy"]["keep_last"], 2);
+    assert_eq!(
+        per_feed["effective"]["keep_read_days"], 30,
+        "inherited from the user"
+    );
+    assert_eq!(
+        per_feed["effective"]["expire_unread_days"], 0,
+        "0 means never"
+    );
+    let (status, _) = t
+        .json(
+            Method::PUT,
+            &format!("/api/v1/feeds/{id}/retention"),
+            &auth,
+            json!({"keep_last": -1}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = t
+        .json(
+            Method::GET,
+            "/api/v1/feeds/999/retention",
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn sync_reports_removed_entries_and_resets_old_cursors() {
+    let t = TestApp::new().await;
+    let bearer = format!("Bearer {}", t.token().await);
+    let auth = [("authorization", bearer.as_str())];
+    let feed_url = feed_server().await;
+    t.json(
+        Method::POST,
+        "/api/v1/feeds",
+        &auth,
+        json!({"url": feed_url}),
+    )
+    .await;
+
+    let (_, first) = t
+        .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
+        .await;
+    assert_eq!(first["reset"], false);
+    assert_eq!(first["entries"].as_array().unwrap().len(), 3);
+    let cursor = first["cursor"].as_i64().unwrap();
+    let removed = first["entries"][0]["id"].as_i64().unwrap();
+
+    t.json(
+        Method::POST,
+        "/api/v1/entries/state",
+        &auth,
+        json!({"ids": [removed], "status": "removed"}),
+    )
+    .await;
+    let (_, next) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/sync?since={cursor}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(next["deleted"]["entries"], json!([removed]));
+    assert!(next["entries"].as_array().unwrap().is_empty());
+
+    // Once old tombstones are compacted away, an older cursor must start over.
+    sqlx::query("INSERT INTO changes (user_id, object_type, object_id, op, at) VALUES (1, 'feed', 77, 'delete', '2020-01-01T00:00:00.000Z')")
+        .execute(t.store.pool())
+        .await
+        .unwrap();
+    t.store.compact_changes().await.unwrap();
+    let (_, stale) = t
+        .json(
+            Method::GET,
+            &format!("/api/v1/sync?since={cursor}"),
+            &auth,
+            Value::Null,
+        )
+        .await;
+    assert_eq!(stale["reset"], true);
+    let (_, fresh) = t
+        .json(Method::GET, "/api/v1/sync?since=0", &auth, Value::Null)
+        .await;
+    assert_eq!(fresh["reset"], false);
+    assert_eq!(fresh["entries"].as_array().unwrap().len(), 2);
 }

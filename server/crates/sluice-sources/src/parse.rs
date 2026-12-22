@@ -151,6 +151,7 @@ fn convert_entry(e: model::Entry, base: &Url) -> NewEntry {
         published_at: published,
         comments_url,
         enclosures,
+        ingest: sluice_store::Ingest::default(),
     }
 }
 

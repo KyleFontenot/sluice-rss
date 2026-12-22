@@ -3,7 +3,8 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use sluice_sources::SubscribeError;
+use sluice_sources::rules::RuleError;
+use sluice_sources::{FullTextError, SubscribeError};
 use sluice_store::StoreError;
 
 #[derive(Debug)]
@@ -54,6 +55,25 @@ impl From<SubscribeError> for ApiError {
             // Fetch failures and "no feed here" are the caller's input problem.
             other => Self::bad_request(other.to_string()),
         }
+    }
+}
+
+impl From<FullTextError> for ApiError {
+    fn from(err: FullTextError) -> Self {
+        match err {
+            FullTextError::Store(e) => e.into(),
+            FullTextError::Fetch(e) => Self::new(
+                StatusCode::BAD_GATEWAY,
+                format!("could not fetch the page: {e}"),
+            ),
+            other => Self::new(StatusCode::UNPROCESSABLE_ENTITY, other.to_string()),
+        }
+    }
+}
+
+impl From<RuleError> for ApiError {
+    fn from(err: RuleError) -> Self {
+        Self::bad_request(err.to_string())
     }
 }
 

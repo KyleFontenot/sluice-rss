@@ -7,7 +7,8 @@ use crate::{Feed, Result, Store, StoreError};
 macro_rules! columns {
     () => {
         "id, user_id, category_id, feed_url, site_url, title, etag, last_modified, \
-     last_checked_at, next_check_at, error_count, last_error, created_at, disabled"
+     last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
+     full_text, scraper_selector"
     };
 }
 
@@ -20,6 +21,9 @@ pub struct FeedUpdate {
     pub site_url: Option<String>,
     pub category_id: Option<Option<i64>>,
     pub disabled: Option<bool>,
+    pub full_text: Option<bool>,
+    /// `Some(None)` clears the selector.
+    pub scraper_selector: Option<Option<String>>,
 }
 
 /// Per-feed entry counts.
@@ -79,6 +83,15 @@ impl Store {
         .await?)
     }
 
+    /// Every feed of every user, for maintenance jobs.
+    pub async fn all_feeds(&self) -> Result<Vec<Feed>> {
+        Ok(
+            sqlx::query_as::<_, Feed>(concat!("SELECT ", columns!(), " FROM feeds ORDER BY id"))
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
     /// Feed by id regardless of owner, for the background fetcher.
     pub async fn feed_any_user(&self, id: i64) -> Result<Feed> {
         sqlx::query_as::<_, Feed>(concat!("SELECT ", columns!(), " FROM feeds WHERE id = ?"))
@@ -123,7 +136,8 @@ impl Store {
             None => feed.category_id,
         };
         sqlx::query_as::<_, Feed>(concat!(
-            "UPDATE feeds SET title = ?, feed_url = ?, site_url = ?, category_id = ?, disabled = ?
+            "UPDATE feeds SET title = ?, feed_url = ?, site_url = ?, category_id = ?, disabled = ?,
+                 full_text = ?, scraper_selector = ?
              WHERE id = ? AND user_id = ? RETURNING ",
             columns!(),
             ""
@@ -133,6 +147,13 @@ impl Store {
         .bind(update.site_url.or(feed.site_url))
         .bind(category_id)
         .bind(update.disabled.unwrap_or(feed.disabled))
+        .bind(update.full_text.unwrap_or(feed.full_text))
+        .bind(
+            update
+                .scraper_selector
+                .unwrap_or(feed.scraper_selector)
+                .filter(|s| !s.trim().is_empty()),
+        )
         .bind(id)
         .bind(user_id)
         .fetch_one(&self.pool)
@@ -247,6 +268,17 @@ impl Store {
         .bind(user_id)
         .fetch_all(&self.pool)
         .await?)
+    }
+
+    /// Starred entries per feed.
+    pub async fn starred_counts(&self, user_id: i64) -> Result<HashMap<i64, i64>> {
+        let rows: Vec<(i64, i64)> = sqlx::query_as(
+            "SELECT feed_id, count(*) FROM entries WHERE user_id = ? AND starred = 1 GROUP BY feed_id",
+        )
+        .bind(user_id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows.into_iter().collect())
     }
 
     pub async fn entry_counts(&self, user_id: i64) -> Result<UnreadCounts> {

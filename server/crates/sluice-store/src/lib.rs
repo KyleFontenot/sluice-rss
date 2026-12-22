@@ -6,15 +6,19 @@ mod changes;
 mod entries;
 mod feeds;
 pub mod model;
+mod retention;
+mod rules;
 #[cfg(test)]
 mod store_tests;
 mod tokens;
 mod users;
 
 pub use categories::{CategoryWithCounts, DEFAULT_CATEGORY};
-pub use entries::{Direction, EntryFilter, EntryOrder, MarkScope, UpsertOutcome};
+pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use feeds::{FeedUpdate, UnreadCounts};
 pub use model::*;
+pub use retention::{PruneReport, RetentionScope};
+pub use rules::NewRule;
 
 use std::path::Path;
 use std::str::FromStr;

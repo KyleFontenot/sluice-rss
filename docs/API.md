@@ -53,6 +53,53 @@ Times are RFC 3339 UTC.
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
 | `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}` |
 
+Entries also carry `filtered_reason` (why it's in the Filtered bin), `score`
+(raised by boost rules, lowered by demote rules), `full_text` (whether
+`content` is the extracted article) and `also_in` (other feeds that carried
+the same story). Feeds carry `full_text` and `scraper_selector`, settable
+with `PATCH /feeds/{id}`.
+
+### Curation
+
+| Method and path | Body / query | Result |
+|---|---|---|
+| `GET /entries?filtered=true` | | the Filtered bin: entries hidden by rules |
+| `POST /entries/{id}/rescue` | | takes it out of the bin, as unread |
+| `POST /entries/{id}/fetch-content` | | fetches the full article now and stores it; 422 if the page has less than the feed, 502 if the page can't be fetched |
+| `GET /rules` / `POST /rules` | see below | `{rules}` / 201 rule |
+| `PATCH /rules/{id}`, `DELETE /rules/{id}` | any rule fields | rule / 204 |
+| `POST /rules/test` | rule fields, `days?` | `{count, entries}`: recent entries it would match, without saving |
+| `POST /rules/{id}/run` | `{days?}` (default 30) | `{matched}`: applies a saved rule to stored entries |
+| `GET /retention`, `PUT /retention` | retention fields | `{policy, effective}` for your defaults |
+| `GET`/`PUT /categories/{id}/retention`, `GET`/`PUT /feeds/{id}/retention` | retention fields | `{policy, effective}` |
+| `GET /catalog` | `topic?`, `q?` | `{version, updated, topics, feeds}`; each feed has `subscribed`. Subscribe with `POST /feeds {url: feed_url}` |
+| `GET /catalog/suggestions` | `limit?` (20) | `{suggestions}`: catalog feeds ranked by overlap with what you follow and star, with `score` and `because` (shared tags) |
+
+**Rules** have `name`, `enabled`, an optional scope (`feed_id` or
+`category_id`; neither means every feed), `field` (title, author, url,
+content, any), `match_type` (contains, or regex; both ignore case),
+`pattern`, `action` and `position` (lower runs first). Actions:
+
+| Action | Effect on a new entry |
+|---|---|
+| `mute` | hidden in the Filtered bin with the rule's name as the reason; nothing is deleted |
+| `mark_read` | arrives read |
+| `star` | arrives starred |
+| `boost` / `demote` | score ±10 |
+| `full_text` | fetch the full article |
+| `skip_ai` | AI triage (phase 5) leaves it alone |
+
+**Retention** fields: `keep_read_days`, `expire_unread_days`, `keep_last`
+(per feed), `stale_after_days` (when subscribing, entries published longer
+ago arrive read). `null` inherits (feed, then category, then your defaults,
+then built-in: 60, 180, never, 14); `0` means never. Starred entries are
+never removed. A removed entry keeps a stub (address and title) so it is
+never delivered again; its body is cleared.
+
+**Dedup** is automatic: the same story from a second feed (same address
+once tracking parameters are stripped, or the same title within three days)
+is stored hidden and listed in the original's `also_in`.
+
 ### Delta sync
 
 `GET /api/v1/sync?since=<cursor>` returns everything that changed after the
@@ -70,15 +117,23 @@ cursor:
 ```
 
 Store `cursor` and pass it next time; repeat while `has_more` is true.
-Upserts carry the full current object; deletions carry ids.
+Upserts carry the full current object; deletions carry ids. Entries that
+leave view (read and pruned by retention, filtered, duplicates, removed) come
+as deletions too. Deletions are kept for 30 days: if a cursor is older than
+that, the answer is just `{"reset": true}` and the client should drop its
+local copy and sync again from 0.
 
 ## Compatibility notes
 
 What differs from Miniflux and FreshRSS:
 
 - Feed icons aren't stored yet: icon endpoints answer 404.
-- `GET /v1/entries/{id}/fetch-content` returns the stored content until
-  full-text extraction arrives (phase 3).
+- Miniflux's `crawler` and `scraper_rules` feed settings map to Sluice's
+  full text and CSS selector. `fetch-content` always stores the article it
+  fetches (Miniflux only does with `update_content=true`), and returns the
+  stored content when the page has nothing better.
+- Filtered entries and duplicates are hidden from Miniflux and Google
+  Reader clients (they look removed); the Filtered bin is in the native API.
 - Deleting a category through the Miniflux API keeps its feeds (moved to
   "Uncategorized"); Miniflux itself deletes them.
 - Sluice doesn't support per-item labels: Google Reader `edit-tag` with a

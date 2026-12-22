@@ -1,0 +1,4353 @@
+{
+  "version": 1,
+  "updated": "2026-12-21",
+  "topics": [
+    {
+      "id": "tech-news",
+      "title": "Tech news",
+      "group": "Tech"
+    },
+    {
+      "id": "programming",
+      "title": "Programming & web dev",
+      "group": "Tech"
+    },
+    {
+      "id": "svelte",
+      "title": "Svelte",
+      "group": "Tech"
+    },
+    {
+      "id": "video-games",
+      "title": "Video games",
+      "group": "Games"
+    },
+    {
+      "id": "board-games",
+      "title": "Board games",
+      "group": "Games"
+    },
+    {
+      "id": "world-news",
+      "title": "World news",
+      "group": "News"
+    },
+    {
+      "id": "new-york-times",
+      "title": "New York Times",
+      "group": "News"
+    },
+    {
+      "id": "opinion",
+      "title": "Opinion & editorials",
+      "group": "News"
+    },
+    {
+      "id": "diy",
+      "title": "DIY & making",
+      "group": "Making"
+    },
+    {
+      "id": "woodworking",
+      "title": "Woodworking",
+      "group": "Making"
+    },
+    {
+      "id": "building-trades",
+      "title": "Building & trades",
+      "group": "Making"
+    },
+    {
+      "id": "learning",
+      "title": "Learning & fundamentals",
+      "group": "Making"
+    },
+    {
+      "id": "mechanical-keyboards",
+      "title": "Mechanical keyboards",
+      "group": "Hobbies"
+    },
+    {
+      "id": "drag",
+      "title": "Drag Race & drag news",
+      "group": "Drag"
+    },
+    {
+      "id": "science",
+      "title": "Science",
+      "group": "Science"
+    },
+    {
+      "id": "space",
+      "title": "Space",
+      "group": "Science"
+    },
+    {
+      "id": "health",
+      "title": "Health",
+      "group": "Science"
+    },
+    {
+      "id": "climate",
+      "title": "Climate",
+      "group": "Science"
+    },
+    {
+      "id": "business-finance",
+      "title": "Business & finance",
+      "group": "Money"
+    },
+    {
+      "id": "personal-finance",
+      "title": "Personal finance",
+      "group": "Money"
+    },
+    {
+      "id": "movies-tv",
+      "title": "Movies & TV",
+      "group": "Culture"
+    },
+    {
+      "id": "music",
+      "title": "Music",
+      "group": "Culture"
+    },
+    {
+      "id": "books",
+      "title": "Books",
+      "group": "Culture"
+    },
+    {
+      "id": "design",
+      "title": "Design",
+      "group": "Culture"
+    },
+    {
+      "id": "photography",
+      "title": "Photography",
+      "group": "Culture"
+    },
+    {
+      "id": "sports",
+      "title": "Sports",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "food",
+      "title": "Food & cooking",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "cars",
+      "title": "Cars",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "travel",
+      "title": "Travel",
+      "group": "Lifestyle"
+    }
+  ],
+  "feeds": [
+    {
+      "title": "Board Game Barrage",
+      "feed_url": "https://boardgamebarrage.com/feed/",
+      "site_url": "https://boardgamebarrage.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "podcast",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Board game reviews and podcast.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Board Game Quest",
+      "feed_url": "https://www.boardgamequest.com/feed/",
+      "site_url": "https://www.boardgamequest.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "news"
+      ],
+      "language": "en",
+      "description": "Board game reviews, previews and news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Board Games Insider",
+      "feed_url": "https://boardgamesinsider.com/feed/",
+      "site_url": "https://boardgamesinsider.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "podcast",
+        "game-design"
+      ],
+      "language": "en",
+      "description": "Podcast on the business and craft of board game design.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "BoardGameGeek News",
+      "feed_url": "https://boardgamegeek.com/rss/blog/1",
+      "site_url": "https://boardgamegeek.com/blog/1",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "tabletop",
+        "news"
+      ],
+      "language": "en",
+      "description": "Board game news from BoardGameGeek.",
+      "posts_per_week": 5.8
+    },
+    {
+      "title": "BoardGameWire",
+      "feed_url": "https://boardgamewire.com/index.php/feed/",
+      "site_url": "https://boardgamewire.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "industry",
+        "news"
+      ],
+      "language": "en",
+      "description": "Tabletop games industry news.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "Jamey Stegmaier's Newsletter",
+      "feed_url": "https://jamey.substack.com/feed",
+      "site_url": "https://jamey.substack.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "game-design",
+        "newsletter"
+      ],
+      "language": "en",
+      "description": "Stonemaier Games co-founder on designing and publishing games.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Meeple Mountain",
+      "feed_url": "https://www.meeplemountain.com/feed/",
+      "site_url": "https://www.meeplemountain.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "tabletop"
+      ],
+      "language": "en",
+      "description": "Board game reviews and features.",
+      "posts_per_week": 3.2
+    },
+    {
+      "title": "Shut Up & Sit Down",
+      "feed_url": "https://www.shutupandsitdown.com/feed/",
+      "site_url": "https://www.shutupandsitdown.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "tabletop"
+      ],
+      "language": "en",
+      "description": "Witty, thoughtful board game reviews.",
+      "posts_per_week": 0.3
+    },
+    {
+      "title": "Shut Up & Sit Down (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCyRhIGDUKdIOw07Pd8pHxCw",
+      "site_url": "https://www.youtube.com/@shutupandsitdown",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "video"
+      ],
+      "language": "en",
+      "description": "Board game video reviews.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Stonemaier Games",
+      "feed_url": "https://stonemaiergames.com/feed/",
+      "site_url": "https://stonemaiergames.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "game-design"
+      ],
+      "language": "en",
+      "description": "Publisher of Wingspan and Scythe, with design insights.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "Tabletop Gaming News",
+      "feed_url": "https://www.tabletopgamingnews.com/feed/",
+      "site_url": "https://www.tabletopgamingnews.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "tabletop",
+        "news"
+      ],
+      "language": "en",
+      "description": "Daily tabletop and miniatures game news.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "The Dice Tower",
+      "feed_url": "https://dicetower.com/rss.xml",
+      "site_url": "https://dicetower.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "news"
+      ],
+      "language": "en",
+      "description": "Board game reviews and news.",
+      "posts_per_week": 2.2
+    },
+    {
+      "title": "What's Eric Playing?",
+      "feed_url": "https://whatsericplaying.com/feed/",
+      "site_url": "https://whatsericplaying.com/",
+      "topic": "board-games",
+      "tags": [
+        "board-games",
+        "reviews",
+        "tabletop"
+      ],
+      "language": "en",
+      "description": "Detailed board game reviews.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "Book Riot",
+      "feed_url": "https://bookriot.com/feed/",
+      "site_url": "https://bookriot.com/",
+      "topic": "books",
+      "tags": [
+        "books",
+        "news"
+      ],
+      "language": "en",
+      "description": "Books and reading news, lists and recommendations.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Literary Hub",
+      "feed_url": "https://lithub.com/feed/",
+      "site_url": "https://lithub.com/",
+      "topic": "books",
+      "tags": [
+        "books",
+        "literature",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Literary news, essays and excerpts.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "NPR: Books",
+      "feed_url": "https://feeds.npr.org/1032/rss.xml",
+      "site_url": "https://www.npr.org/books/",
+      "topic": "books",
+      "tags": [
+        "books",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Book reviews and author interviews from NPR.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Reactor",
+      "feed_url": "https://reactormag.com/feed/",
+      "site_url": "https://reactormag.com/",
+      "topic": "books",
+      "tags": [
+        "books",
+        "sci-fi"
+      ],
+      "language": "en",
+      "description": "Science fiction and fantasy books and culture.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "The Guardian: Books",
+      "feed_url": "https://www.theguardian.com/books/rss",
+      "site_url": "https://www.theguardian.com/books",
+      "topic": "books",
+      "tags": [
+        "books",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Book news and reviews from The Guardian.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Paris Review",
+      "feed_url": "https://www.theparisreview.org/blog/feed/",
+      "site_url": "https://www.theparisreview.org/blog/",
+      "topic": "books",
+      "tags": [
+        "books",
+        "literature"
+      ],
+      "language": "en",
+      "description": "Essays and writing from The Paris Review Daily.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Building Science Corporation",
+      "feed_url": "https://www.buildingscience.com/rss.xml",
+      "site_url": "https://buildingscience.com/",
+      "topic": "building-trades",
+      "tags": [
+        "building-science",
+        "construction",
+        "fundamentals"
+      ],
+      "language": "en",
+      "description": "Building science articles and research; posts rarely.",
+      "posts_per_week": 0.1
+    },
+    {
+      "title": "BuildingGreen",
+      "feed_url": "https://www.buildinggreen.com/rss.xml",
+      "site_url": "https://www.buildinggreen.com/",
+      "topic": "building-trades",
+      "tags": [
+        "building-science",
+        "energy",
+        "architecture"
+      ],
+      "language": "en",
+      "description": "Research on sustainable building practice.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Construction Dive",
+      "feed_url": "https://www.constructiondive.com/feeds/news/",
+      "site_url": "https://www.constructiondive.com/",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "industry",
+        "news"
+      ],
+      "language": "en",
+      "description": "Construction industry news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Engineering News-Record",
+      "feed_url": "https://www.enr.com/rss/articles",
+      "site_url": "https://www.enr.com/",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "industry",
+        "engineering"
+      ],
+      "language": "en",
+      "description": "Construction and engineering industry news.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Essential Craftsman (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCzr30osBdTmuFUS8IfXtXmg",
+      "site_url": "https://www.youtube.com/@EssentialCraftsman",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "fundamentals",
+        "video"
+      ],
+      "language": "en",
+      "description": "Building trades fundamentals from a veteran contractor.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Fine Homebuilding",
+      "feed_url": "https://www.finehomebuilding.com/feed",
+      "site_url": "https://www.finehomebuilding.com/",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "home-improvement",
+        "building-science"
+      ],
+      "language": "en",
+      "description": "Residential construction techniques for builders.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Fine Homebuilding (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCPoqanqHbWlBnZPrKggS34A",
+      "site_url": "https://www.youtube.com/@FineHomebuildingMagazine",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "home-improvement",
+        "video"
+      ],
+      "language": "en",
+      "description": "Construction techniques on video.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "For Construction Pros",
+      "feed_url": "https://www.forconstructionpros.com/rss",
+      "site_url": "https://www.forconstructionpros.com/",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "tools",
+        "industry"
+      ],
+      "language": "en",
+      "description": "Equipment and business news for contractors.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Green Building Advisor",
+      "feed_url": "https://www.greenbuildingadvisor.com/feed",
+      "site_url": "https://www.greenbuildingadvisor.com/",
+      "topic": "building-trades",
+      "tags": [
+        "building-science",
+        "energy",
+        "construction"
+      ],
+      "language": "en",
+      "description": "Energy-efficient and sustainable home building.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Journal of Light Construction",
+      "feed_url": "https://www.jlconline.com/feed/",
+      "site_url": "https://www.jlconline.com/",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "building-science"
+      ],
+      "language": "en",
+      "description": "Practical know-how for residential contractors.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Matt Risinger: The Build Show (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCFCTrfb1JUJjs3Im8OZDtBw",
+      "site_url": "https://www.youtube.com/@buildshow",
+      "topic": "building-trades",
+      "tags": [
+        "construction",
+        "building-science",
+        "video"
+      ],
+      "language": "en",
+      "description": "Building science and better construction methods.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Pro Tool Reviews",
+      "feed_url": "https://www.protoolreviews.com/feed/",
+      "site_url": "https://www.protoolreviews.com/",
+      "topic": "building-trades",
+      "tags": [
+        "tools",
+        "reviews",
+        "construction"
+      ],
+      "language": "en",
+      "description": "Power tool reviews for the trades.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "This Old House (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCUtWNBWbFL9We-cdXkiAuJA",
+      "site_url": "https://www.youtube.com/@thisoldhouse",
+      "topic": "building-trades",
+      "tags": [
+        "home-improvement",
+        "construction",
+        "video"
+      ],
+      "language": "en",
+      "description": "Home renovation and repair videos.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "ToolGuyd",
+      "feed_url": "https://toolguyd.com/feed/",
+      "site_url": "https://toolguyd.com/",
+      "topic": "building-trades",
+      "tags": [
+        "tools",
+        "news",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Tool news, deals and reviews.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Bloomberg Markets",
+      "feed_url": "https://www.bloomberg.com/feeds/markets/news.rss",
+      "site_url": "https://www.bloomberg.com/markets",
+      "topic": "business-finance",
+      "tags": [
+        "markets",
+        "finance",
+        "business"
+      ],
+      "language": "en",
+      "description": "Markets news from Bloomberg.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Calculated Risk",
+      "feed_url": "https://calculatedrisk.substack.com/feed",
+      "site_url": "https://www.calculatedriskblog.com/",
+      "topic": "business-finance",
+      "tags": [
+        "economics",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "Economic data and housing market analysis.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "CNBC: Top News",
+      "feed_url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+      "site_url": "https://www.cnbc.com/",
+      "topic": "business-finance",
+      "tags": [
+        "business",
+        "markets",
+        "news"
+      ],
+      "language": "en",
+      "description": "Business and markets headlines from CNBC.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "MarketWatch: Top Stories",
+      "feed_url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+      "site_url": "https://www.marketwatch.com/",
+      "topic": "business-finance",
+      "tags": [
+        "markets",
+        "finance",
+        "news"
+      ],
+      "language": "en",
+      "description": "Markets and personal finance headlines.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "NPR: Business",
+      "feed_url": "https://feeds.npr.org/1006/rss.xml",
+      "site_url": "https://www.npr.org/sections/business/",
+      "topic": "business-finance",
+      "tags": [
+        "business",
+        "economics",
+        "news"
+      ],
+      "language": "en",
+      "description": "Business news from NPR.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Big Picture",
+      "feed_url": "https://ritholtz.com/feed/",
+      "site_url": "https://ritholtz.com/",
+      "topic": "business-finance",
+      "tags": [
+        "markets",
+        "investing",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "Barry Ritholtz on markets and investing.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Economist: Finance & economics",
+      "feed_url": "https://www.economist.com/finance-and-economics/rss.xml",
+      "site_url": "https://www.economist.com/finance-and-economics",
+      "topic": "business-finance",
+      "tags": [
+        "economics",
+        "finance",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "Finance and economics analysis from The Economist.",
+      "posts_per_week": 6.8
+    },
+    {
+      "title": "The Guardian: Business",
+      "feed_url": "https://www.theguardian.com/business/rss",
+      "site_url": "https://www.theguardian.com/business",
+      "topic": "business-finance",
+      "tags": [
+        "business",
+        "economics",
+        "news"
+      ],
+      "language": "en",
+      "description": "Business news from The Guardian.",
+      "posts_per_week": 4.2
+    },
+    {
+      "title": "Autocar",
+      "feed_url": "https://www.autocar.co.uk/rss",
+      "site_url": "https://www.autocar.co.uk/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "reviews",
+        "news"
+      ],
+      "language": "en",
+      "description": "British car news and reviews.",
+      "posts_per_week": 11.0
+    },
+    {
+      "title": "Car and Driver",
+      "feed_url": "https://www.caranddriver.com/rss/all.xml/",
+      "site_url": "https://www.caranddriver.com/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "reviews",
+        "news"
+      ],
+      "language": "en",
+      "description": "Car reviews, tests and news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Electrek",
+      "feed_url": "https://electrek.co/feed/",
+      "site_url": "https://electrek.co/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "energy"
+      ],
+      "language": "en",
+      "description": "Electric vehicle and clean energy news.",
+      "posts_per_week": 37.5
+    },
+    {
+      "title": "Hagerty Media",
+      "feed_url": "https://www.hagerty.com/media/feed/",
+      "site_url": "https://www.hagerty.com/media/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Classic and enthusiast car stories.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "Jalopnik",
+      "feed_url": "https://www.jalopnik.com/feed/",
+      "site_url": "https://www.jalopnik.com/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "news",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Car news and culture.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Road & Track",
+      "feed_url": "https://www.roadandtrack.com/rss/all.xml/",
+      "site_url": "https://www.roadandtrack.com/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Car culture, reviews and motorsport.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "The Drive",
+      "feed_url": "https://www.thedrive.com/feed",
+      "site_url": "https://www.thedrive.com/",
+      "topic": "cars",
+      "tags": [
+        "cars",
+        "news"
+      ],
+      "language": "en",
+      "description": "Car news, reviews and features.",
+      "posts_per_week": 2.8
+    },
+    {
+      "title": "Canary Media",
+      "feed_url": "https://www.canarymedia.com/rss.rss",
+      "site_url": "https://www.canarymedia.com/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "energy",
+        "news"
+      ],
+      "language": "en",
+      "description": "Clean energy transition news.",
+      "posts_per_week": 14.0
+    },
+    {
+      "title": "Carbon Brief",
+      "feed_url": "https://www.carbonbrief.org/feed",
+      "site_url": "https://www.carbonbrief.org/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "energy",
+        "science"
+      ],
+      "language": "en",
+      "description": "Climate science and policy analysis.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "Grist",
+      "feed_url": "https://grist.org/feed/",
+      "site_url": "https://grist.org/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "environment",
+        "news"
+      ],
+      "language": "en",
+      "description": "Climate, justice and solutions journalism.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "HEATED",
+      "feed_url": "https://heated.world/feed",
+      "site_url": "https://heated.world/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "newsletter",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Emily Atkin on climate accountability.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Heatmap",
+      "feed_url": "https://heatmap.news/feeds/feed.rss",
+      "site_url": "https://heatmap.news/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "energy",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Climate news and analysis.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Inside Climate News",
+      "feed_url": "https://insideclimatenews.org/feed/",
+      "site_url": "https://insideclimatenews.org/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "environment",
+        "news"
+      ],
+      "language": "en",
+      "description": "Pulitzer-winning climate and energy journalism.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Guardian: Climate crisis",
+      "feed_url": "https://www.theguardian.com/environment/climate-crisis/rss",
+      "site_url": "https://www.theguardian.com/environment/climate-crisis",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "environment",
+        "news"
+      ],
+      "language": "en",
+      "description": "Climate coverage from The Guardian.",
+      "posts_per_week": 3.2
+    },
+    {
+      "title": "Yale Environment 360",
+      "feed_url": "https://e360.yale.edu/feed.xml",
+      "site_url": "https://e360.yale.edu/",
+      "topic": "climate",
+      "tags": [
+        "climate",
+        "environment",
+        "science"
+      ],
+      "language": "en",
+      "description": "Environmental reporting and analysis from Yale.",
+      "posts_per_week": 4.8
+    },
+    {
+      "title": "99% Invisible",
+      "feed_url": "https://99percentinvisible.org/feed/",
+      "site_url": "https://99percentinvisible.org/",
+      "topic": "design",
+      "tags": [
+        "design",
+        "architecture",
+        "podcast"
+      ],
+      "language": "en",
+      "description": "Stories about the design of everyday things.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "ArchDaily",
+      "feed_url": "https://www.archdaily.com/feed",
+      "site_url": "https://www.archdaily.com/",
+      "topic": "design",
+      "tags": [
+        "architecture",
+        "design"
+      ],
+      "language": "en",
+      "description": "Architecture projects and news.",
+      "posts_per_week": 6.0
+    },
+    {
+      "title": "Core77",
+      "feed_url": "https://feeds.feedburner.com/core77/blog",
+      "site_url": "https://www.core77.com/",
+      "topic": "design",
+      "tags": [
+        "design",
+        "tools"
+      ],
+      "language": "en",
+      "description": "Industrial design news and inspiration.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Creative Bloq",
+      "feed_url": "https://www.creativebloq.com/feed",
+      "site_url": "https://www.creativebloq.com/",
+      "topic": "design",
+      "tags": [
+        "design",
+        "art"
+      ],
+      "language": "en",
+      "description": "Art and design inspiration and tutorials.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "designboom",
+      "feed_url": "https://www.designboom.com/feed/",
+      "site_url": "https://www.designboom.com/",
+      "topic": "design",
+      "tags": [
+        "design",
+        "architecture",
+        "art"
+      ],
+      "language": "en",
+      "description": "Architecture, design and art news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Dezeen",
+      "feed_url": "https://www.dezeen.com/feed/",
+      "site_url": "https://www.dezeen.com/",
+      "topic": "design",
+      "tags": [
+        "design",
+        "architecture"
+      ],
+      "language": "en",
+      "description": "Architecture and design news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Fast Company: Co.Design",
+      "feed_url": "https://www.fastcompany.com/co-design/rss",
+      "site_url": "https://www.fastcompany.com/co-design",
+      "topic": "design",
+      "tags": [
+        "design",
+        "business",
+        "ux"
+      ],
+      "language": "en",
+      "description": "Design news and business of design.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Nielsen Norman Group",
+      "feed_url": "https://www.nngroup.com/feed/rss/",
+      "site_url": "https://www.nngroup.com/",
+      "topic": "design",
+      "tags": [
+        "ux",
+        "design",
+        "research"
+      ],
+      "language": "en",
+      "description": "Evidence-based user experience research.",
+      "posts_per_week": 2.2
+    },
+    {
+      "title": "Adafruit Blog",
+      "feed_url": "https://blog.adafruit.com/feed/",
+      "site_url": "https://blog.adafruit.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "electronics",
+        "makers"
+      ],
+      "language": "en",
+      "description": "Electronics projects, products and maker news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Bob Vila",
+      "feed_url": "https://www.bobvila.com/feed/",
+      "site_url": "https://www.bobvila.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "home-improvement",
+        "tools"
+      ],
+      "language": "en",
+      "description": "Home improvement advice and project guides.",
+      "posts_per_week": 11.5
+    },
+    {
+      "title": "Family Handyman",
+      "feed_url": "https://www.familyhandyman.com/feed/",
+      "site_url": "https://www.familyhandyman.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "home-improvement",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Home repair and improvement how-tos.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Fix This Build That (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCHYSw4XKO_q1GaChw5pxa-w",
+      "site_url": "https://www.youtube.com/@FixThisBuildThat",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "woodworking",
+        "video"
+      ],
+      "language": "en",
+      "description": "DIY furniture and home projects on video.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Hackaday",
+      "feed_url": "https://hackaday.com/blog/feed/",
+      "site_url": "https://hackaday.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "electronics",
+        "hardware"
+      ],
+      "language": "en",
+      "description": "Fresh hardware hacks every day.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Make:",
+      "feed_url": "https://makezine.com/feed/",
+      "site_url": "https://makezine.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "makers",
+        "electronics"
+      ],
+      "language": "en",
+      "description": "Projects and news for makers.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Popular Mechanics",
+      "feed_url": "https://www.popularmechanics.com/rss/home.xml/",
+      "site_url": "https://www.popularmechanics.com/",
+      "topic": "diy",
+      "tags": [
+        "diy",
+        "science",
+        "technology"
+      ],
+      "language": "en",
+      "description": "Science, technology, DIY and cars.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Attitude: RuPaul's Drag Race",
+      "feed_url": "https://www.attitude.co.uk/tag/rupauls-drag-race/feed/",
+      "site_url": "https://www.attitude.co.uk/tag/rupauls-drag-race/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "lgbtq"
+      ],
+      "language": "en",
+      "description": "Drag Race interviews and news from Attitude.",
+      "posts_per_week": 0.3
+    },
+    {
+      "title": "Deadline: RuPaul's Drag Race",
+      "feed_url": "https://deadline.com/tag/rupauls-drag-race/feed/",
+      "site_url": "https://deadline.com/tag/rupauls-drag-race/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "tv"
+      ],
+      "language": "en",
+      "description": "Drag Race industry and casting news.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Drag Her! A RuPaul's Drag Race Podcast",
+      "feed_url": "https://feeds.megaphone.fm/IMP8716330518",
+      "site_url": "https://www.goodget.xyz/shows",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "podcast"
+      ],
+      "language": "en",
+      "description": "Comedic Drag Race recaps and herstory episodes.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Gold Derby: RuPaul's Drag Race",
+      "feed_url": "https://www.goldderby.com/t/rupauls-drag-race/feed/",
+      "site_url": "https://www.goldderby.com/t/rupauls-drag-race/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "tv"
+      ],
+      "language": "en",
+      "description": "Drag Race rankings, predictions and recaps.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Google News: Drag queens",
+      "feed_url": "https://news.google.com/rss/search?q=%22drag+queen%22&hl=en-US&gl=US&ceid=US:en",
+      "site_url": "https://news.google.com/search?q=%22drag%20queen%22",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "news",
+        "lgbtq"
+      ],
+      "language": "en",
+      "description": "Headlines about drag queens and drag culture.",
+      "posts_per_week": 8.2
+    },
+    {
+      "title": "Google News: Drag Race",
+      "feed_url": "https://news.google.com/rss/search?q=%22Drag+Race%22+RuPaul&hl=en-US&gl=US&ceid=US:en",
+      "site_url": "https://news.google.com/search?q=%22Drag%20Race%22%20RuPaul",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "news"
+      ],
+      "language": "en",
+      "description": "Headlines mentioning RuPaul's Drag Race from many outlets.",
+      "posts_per_week": 7.2
+    },
+    {
+      "title": "Google News: Dragula",
+      "feed_url": "https://news.google.com/rss/search?q=Dragula+Boulet&hl=en-US&gl=US&ceid=US:en",
+      "site_url": "https://news.google.com/search?q=Dragula%20Boulet",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "dragula",
+        "news"
+      ],
+      "language": "en",
+      "description": "Headlines about the Boulet Brothers' Dragula.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "PinkNews: RuPaul's Drag Race",
+      "feed_url": "https://www.thepinknews.com/topic/rupauls-drag-race/feed/",
+      "site_url": "https://www.thepinknews.com/topic/rupauls-drag-race/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "lgbtq"
+      ],
+      "language": "en",
+      "description": "Drag Race coverage from PinkNews.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Queerty: RuPaul's Drag Race",
+      "feed_url": "https://www.queerty.com/tag/rupauls-drag-race/feed/",
+      "site_url": "https://www.queerty.com/tag/rupauls-drag-race",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "lgbtq"
+      ],
+      "language": "en",
+      "description": "Drag Race news and gossip from Queerty.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Race Chaser with Alaska & Willam",
+      "feed_url": "https://rss.art19.com/racechaser",
+      "site_url": "https://art19.com/shows/racechaser",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "podcast"
+      ],
+      "language": "en",
+      "description": "Drag Race alumni recap every episode.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "RuPaul's Drag Race (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC0sEIyXXalzD1lbwm3D2xpA",
+      "site_url": "https://www.youtube.com/@rupaulsdragrace",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "video"
+      ],
+      "language": "en",
+      "description": "Official Drag Race clips, trailers and extras.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "RuPaul's Drag Race Recap",
+      "feed_url": "https://feeds.megaphone.fm/dragracerecap",
+      "site_url": "https://www.dragracerecap.com/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "podcast"
+      ],
+      "language": "en",
+      "description": "Episode-by-episode Drag Race recap podcast.",
+      "posts_per_week": 0.7
+    },
+    {
+      "title": "Sibling Rivalry",
+      "feed_url": "https://rss.libsyn.com/shows/624380/destinations/5495210.xml",
+      "site_url": "https://siblingrivalrypodcast.com/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "podcast"
+      ],
+      "language": "en",
+      "description": "Bob the Drag Queen and Monét X Change talk drag and life.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "The Boulet Brothers (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:c74pg4mzm46kps5ox5vm6ebz/rss",
+      "site_url": "https://bsky.app/profile/bouletbrothers.bsky.social",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "dragula",
+        "social"
+      ],
+      "language": "en",
+      "description": "Posts from the creators and hosts of Dragula.",
+      "posts_per_week": 1.1
+    },
+    {
+      "title": "The Hollywood Reporter: RuPaul's Drag Race",
+      "feed_url": "https://www.hollywoodreporter.com/t/rupauls-drag-race/feed/",
+      "site_url": "https://www.hollywoodreporter.com/t/rupauls-drag-race/",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "tv"
+      ],
+      "language": "en",
+      "description": "Drag Race interviews and news from THR.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "WOW Presents (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCUUUpaMp8DV6KUOfQwoIiLg",
+      "site_url": "https://www.youtube.com/@WOWPresents",
+      "topic": "drag",
+      "tags": [
+        "drag",
+        "drag-race",
+        "video"
+      ],
+      "language": "en",
+      "description": "World of Wonder shows including Untucked, UNHhhh and The Pit Stop.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "101 Cookbooks",
+      "feed_url": "https://www.101cookbooks.com/feed",
+      "site_url": "https://www.101cookbooks.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes"
+      ],
+      "language": "en",
+      "description": "Vegetarian recipes from Heidi Swanson.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "Bon Appétit",
+      "feed_url": "https://www.bonappetit.com/feed/rss",
+      "site_url": "https://www.bonappetit.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes",
+        "cooking"
+      ],
+      "language": "en",
+      "description": "Recipes, cooking tips and food culture.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Budget Bytes",
+      "feed_url": "https://www.budgetbytes.com/feed/",
+      "site_url": "https://www.budgetbytes.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes",
+        "budget"
+      ],
+      "language": "en",
+      "description": "Inexpensive, tested recipes.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Eater",
+      "feed_url": "https://www.eater.com/rss/index.xml",
+      "site_url": "https://www.eater.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "news"
+      ],
+      "language": "en",
+      "description": "Restaurant and food news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Epicurious",
+      "feed_url": "https://www.epicurious.com/feed/rss",
+      "site_url": "https://www.epicurious.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes",
+        "cooking"
+      ],
+      "language": "en",
+      "description": "Recipes and cooking guides.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Just One Cookbook",
+      "feed_url": "https://www.justonecookbook.com/feed/",
+      "site_url": "https://www.justonecookbook.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes",
+        "japan"
+      ],
+      "language": "en",
+      "description": "Japanese home-cooking recipes.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Smitten Kitchen",
+      "feed_url": "https://smittenkitchen.com/feed/",
+      "site_url": "https://smittenkitchen.com/",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes"
+      ],
+      "language": "en",
+      "description": "Home-cooking recipes from Deb Perelman.",
+      "posts_per_week": 0.4
+    },
+    {
+      "title": "The Guardian: Food",
+      "feed_url": "https://www.theguardian.com/food/rss",
+      "site_url": "https://www.theguardian.com/food",
+      "topic": "food",
+      "tags": [
+        "food",
+        "recipes",
+        "cooking"
+      ],
+      "language": "en",
+      "description": "Recipes and food writing from The Guardian.",
+      "posts_per_week": 4.2
+    },
+    {
+      "title": "KFF Health News",
+      "feed_url": "https://kffhealthnews.org/feed/",
+      "site_url": "https://kffhealthnews.org/",
+      "topic": "health",
+      "tags": [
+        "health",
+        "policy",
+        "news"
+      ],
+      "language": "en",
+      "description": "Health policy journalism.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "NPR: Health",
+      "feed_url": "https://feeds.npr.org/1128/rss.xml",
+      "site_url": "https://www.npr.org/sections/health/",
+      "topic": "health",
+      "tags": [
+        "health",
+        "news"
+      ],
+      "language": "en",
+      "description": "Health news from NPR.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "NYT: Well",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Well.xml",
+      "site_url": "https://www.nytimes.com/section/well",
+      "topic": "health",
+      "tags": [
+        "health",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Health, fitness and wellness from The New York Times.",
+      "posts_per_week": 5.5
+    },
+    {
+      "title": "Science-Based Medicine",
+      "feed_url": "https://sciencebasedmedicine.org/feed/",
+      "site_url": "https://sciencebasedmedicine.org/",
+      "topic": "health",
+      "tags": [
+        "health",
+        "medicine",
+        "science"
+      ],
+      "language": "en",
+      "description": "Evidence-based analysis of medical claims.",
+      "posts_per_week": 4.8
+    },
+    {
+      "title": "ScienceDaily: Health & Medicine",
+      "feed_url": "https://www.sciencedaily.com/rss/health_medicine.xml",
+      "site_url": "https://www.sciencedaily.com/news/health_medicine/",
+      "topic": "health",
+      "tags": [
+        "health",
+        "medicine",
+        "research"
+      ],
+      "language": "en",
+      "description": "Medical research news.",
+      "posts_per_week": 15.0
+    },
+    {
+      "title": "STAT",
+      "feed_url": "https://www.statnews.com/feed/",
+      "site_url": "https://www.statnews.com/",
+      "topic": "health",
+      "tags": [
+        "health",
+        "medicine"
+      ],
+      "language": "en",
+      "description": "Health, medicine and life sciences journalism.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Guardian: Health",
+      "feed_url": "https://www.theguardian.com/society/health/rss",
+      "site_url": "https://www.theguardian.com/society/health",
+      "topic": "health",
+      "tags": [
+        "health",
+        "news"
+      ],
+      "language": "en",
+      "description": "Health news from The Guardian.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "3Blue1Brown (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCYO_jab_esuFRV4b17AJtAw",
+      "site_url": "https://www.youtube.com/@3blue1brown",
+      "topic": "learning",
+      "tags": [
+        "math",
+        "learning",
+        "video"
+      ],
+      "language": "en",
+      "description": "Visual explanations of mathematics.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Aeon",
+      "feed_url": "https://aeon.co/feed.rss",
+      "site_url": "https://aeon.co/",
+      "topic": "learning",
+      "tags": [
+        "philosophy",
+        "science",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Essays on philosophy, science and culture.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "CrashCourse (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCX6b17PVsYBQ0ip5gyeme-Q",
+      "site_url": "https://www.youtube.com/@crashcourse",
+      "topic": "learning",
+      "tags": [
+        "education",
+        "learning",
+        "video"
+      ],
+      "language": "en",
+      "description": "Short courses across sciences and humanities.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Farnam Street",
+      "feed_url": "https://fs.blog/feed/",
+      "site_url": "https://fs.blog/",
+      "topic": "learning",
+      "tags": [
+        "learning",
+        "fundamentals"
+      ],
+      "language": "en",
+      "description": "Mental models and timeless ideas for better thinking.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Kurzgesagt (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCsXVk37bltHxD1rDPwtNM8Q",
+      "site_url": "https://www.youtube.com/@kurzgesagt",
+      "topic": "learning",
+      "tags": [
+        "science",
+        "learning",
+        "video"
+      ],
+      "language": "en",
+      "description": "Animated science explainers.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Open Culture",
+      "feed_url": "https://www.openculture.com/feed",
+      "site_url": "https://www.openculture.com/",
+      "topic": "learning",
+      "tags": [
+        "learning",
+        "culture",
+        "education"
+      ],
+      "language": "en",
+      "description": "Free courses, books and cultural media online.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Practical Engineering (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCMOqf8ab-42UUQIdVoKwjlQ",
+      "site_url": "https://www.youtube.com/@PracticalEngineeringChannel",
+      "topic": "learning",
+      "tags": [
+        "engineering",
+        "fundamentals",
+        "video"
+      ],
+      "language": "en",
+      "description": "How civil engineering and infrastructure work.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Scott H Young",
+      "feed_url": "https://www.scotthyoung.com/blog/feed/",
+      "site_url": "https://www.scotthyoung.com/",
+      "topic": "learning",
+      "tags": [
+        "learning",
+        "fundamentals"
+      ],
+      "language": "en",
+      "description": "Essays on learning faster and deliberate practice.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "SmarterEveryDay (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC6107grRI4m0o2-emgoDnAA",
+      "site_url": "https://www.youtube.com/@smartereveryday",
+      "topic": "learning",
+      "tags": [
+        "science",
+        "engineering",
+        "video"
+      ],
+      "language": "en",
+      "description": "Curiosity-driven science and engineering videos.",
+      "posts_per_week": 0.1
+    },
+    {
+      "title": "The Learning Scientists",
+      "feed_url": "https://www.learningscientists.org/blog?format=rss",
+      "site_url": "https://www.learningscientists.org/",
+      "topic": "learning",
+      "tags": [
+        "learning",
+        "education",
+        "science"
+      ],
+      "language": "en",
+      "description": "Evidence-based study and teaching strategies.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Veritasium (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA",
+      "site_url": "https://www.youtube.com/@veritasium",
+      "topic": "learning",
+      "tags": [
+        "science",
+        "learning",
+        "video"
+      ],
+      "language": "en",
+      "description": "Science and engineering explainers.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Alexotos (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCxOdCYPuEPY996im9u_tFBQ",
+      "site_url": "https://www.youtube.com/@Alexotos",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "reviews",
+        "video"
+      ],
+      "language": "en",
+      "description": "Keyboard builds, sound tests and reviews.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Chyrosran22 (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCD0y51PJfvkZNe3y3FR5riw",
+      "site_url": "https://www.youtube.com/@Chyrosran22",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "vintage",
+        "video"
+      ],
+      "language": "en",
+      "description": "Vintage and modern keyboard reviews and switch deep dives.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "Deskthority",
+      "feed_url": "https://deskthority.net/app.php/feed",
+      "site_url": "https://deskthority.net/",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "community",
+        "vintage"
+      ],
+      "language": "en",
+      "description": "Enthusiast forum and wiki for keyboards.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "geekhack",
+      "feed_url": "https://geekhack.org/index.php?action=.xml;type=rss",
+      "site_url": "https://geekhack.org/",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "community",
+        "group-buys"
+      ],
+      "language": "en",
+      "description": "Long-running forum for keyboard group buys and builds.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Glarses (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCFtOX-21N1earf-K58C7HjQ",
+      "site_url": "https://www.youtube.com/@Glarses",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "reviews",
+        "video"
+      ],
+      "language": "en",
+      "description": "Keyboard reviews and enthusiast commentary.",
+      "posts_per_week": 0.3
+    },
+    {
+      "title": "Hackaday: Keyboards",
+      "feed_url": "https://hackaday.com/tag/keyboard/feed/",
+      "site_url": "https://hackaday.com/tag/keyboard/",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "diy",
+        "electronics"
+      ],
+      "language": "en",
+      "description": "Keyboard hacks and builds on Hackaday.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "KBDfans News",
+      "feed_url": "https://kbdfans.com/blogs/news.atom",
+      "site_url": "https://kbdfans.com/blogs/news",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "custom",
+        "group-buys"
+      ],
+      "language": "en",
+      "description": "New kits, keycaps and switches from KBDfans.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "KeebTalk",
+      "feed_url": "https://www.keebtalk.com/latest.rss",
+      "site_url": "https://www.keebtalk.com/",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "community"
+      ],
+      "language": "en",
+      "description": "Forum for keyboard enthusiasts.",
+      "posts_per_week": 4.0
+    },
+    {
+      "title": "Taeha Types (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCMHXMAeKkI6HXlPfLiYvo9g",
+      "site_url": "https://www.youtube.com/@TaehaTypes",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "video",
+        "custom"
+      ],
+      "language": "en",
+      "description": "High-end custom keyboard builds.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "The Verge: Keyboards",
+      "feed_url": "https://www.theverge.com/rss/keyboards/index.xml",
+      "site_url": "https://www.theverge.com/keyboards",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "reviews",
+        "gadgets"
+      ],
+      "language": "en",
+      "description": "Keyboard news and reviews from The Verge.",
+      "posts_per_week": 0.4
+    },
+    {
+      "title": "ZMK Firmware Blog",
+      "feed_url": "https://zmk.dev/blog/rss.xml",
+      "site_url": "https://zmk.dev/blog",
+      "topic": "mechanical-keyboards",
+      "tags": [
+        "keyboards",
+        "firmware",
+        "open-source"
+      ],
+      "language": "en",
+      "description": "Updates from the ZMK wireless keyboard firmware; posts rarely.",
+      "posts_per_week": 0.1
+    },
+    {
+      "title": "/Film",
+      "feed_url": "https://www.slashfilm.com/feed/",
+      "site_url": "https://www.slashfilm.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "tv",
+        "news"
+      ],
+      "language": "en",
+      "description": "Movie and TV news, trailers and interviews.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Deadline",
+      "feed_url": "https://deadline.com/feed/",
+      "site_url": "https://deadline.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "tv",
+        "industry"
+      ],
+      "language": "en",
+      "description": "Breaking Hollywood business news.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "IndieWire",
+      "feed_url": "https://www.indiewire.com/feed/",
+      "site_url": "https://www.indiewire.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "tv",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Film and TV news, reviews and awards.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "RogerEbert.com",
+      "feed_url": "https://www.rogerebert.com/feed",
+      "site_url": "https://www.rogerebert.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Film reviews and essays.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Guardian: Film",
+      "feed_url": "https://www.theguardian.com/film/rss",
+      "site_url": "https://www.theguardian.com/film",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Film news and reviews from The Guardian.",
+      "posts_per_week": 4.8
+    },
+    {
+      "title": "The Hollywood Reporter",
+      "feed_url": "https://www.hollywoodreporter.com/feed/",
+      "site_url": "https://www.hollywoodreporter.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "tv",
+        "entertainment"
+      ],
+      "language": "en",
+      "description": "Film and TV industry news and reviews.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "TVLine",
+      "feed_url": "https://www.tvline.com/feed/",
+      "site_url": "https://www.tvline.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "tv",
+        "news",
+        "entertainment"
+      ],
+      "language": "en",
+      "description": "TV news, scoops and recaps.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Variety",
+      "feed_url": "https://variety.com/feed/",
+      "site_url": "https://variety.com/",
+      "topic": "movies-tv",
+      "tags": [
+        "movies",
+        "tv",
+        "entertainment"
+      ],
+      "language": "en",
+      "description": "Entertainment industry news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Bandcamp Daily",
+      "feed_url": "https://daily.bandcamp.com/feed",
+      "site_url": "https://daily.bandcamp.com/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "indie",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Music discovery features from Bandcamp.",
+      "posts_per_week": 9.5
+    },
+    {
+      "title": "Billboard",
+      "feed_url": "https://www.billboard.com/feed/",
+      "site_url": "https://www.billboard.com/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "news"
+      ],
+      "language": "en",
+      "description": "Music charts, news and industry coverage.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Consequence",
+      "feed_url": "https://consequence.net/feed/",
+      "site_url": "https://consequence.net/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "news",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Music, film and TV news.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "NPR: Music",
+      "feed_url": "https://feeds.npr.org/1039/rss.xml",
+      "site_url": "https://www.npr.org/music/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Music stories and sessions from NPR.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Pitchfork: News",
+      "feed_url": "https://pitchfork.com/feed/feed-news/rss",
+      "site_url": "https://pitchfork.com/news/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "news"
+      ],
+      "language": "en",
+      "description": "Music news from Pitchfork.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Rolling Stone: Music",
+      "feed_url": "https://www.rollingstone.com/music/feed/",
+      "site_url": "https://www.rollingstone.com/music/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "news",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Music news and features from Rolling Stone.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Stereogum",
+      "feed_url": "https://stereogum.com/feed",
+      "site_url": "https://stereogum.com/",
+      "topic": "music",
+      "tags": [
+        "music",
+        "indie",
+        "news"
+      ],
+      "language": "en",
+      "description": "Indie and alternative music news.",
+      "posts_per_week": 10.0
+    },
+    {
+      "title": "The Guardian: Music",
+      "feed_url": "https://www.theguardian.com/music/rss",
+      "site_url": "https://www.theguardian.com/music",
+      "topic": "music",
+      "tags": [
+        "music",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Music news and reviews from The Guardian.",
+      "posts_per_week": 7.2
+    },
+    {
+      "title": "NYT: Arts",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml",
+      "site_url": "https://www.nytimes.com/section/arts",
+      "topic": "new-york-times",
+      "tags": [
+        "culture",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Arts coverage from The New York Times.",
+      "posts_per_week": 14.8
+    },
+    {
+      "title": "NYT: Book Review",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Books/Review.xml",
+      "site_url": "https://www.nytimes.com/section/books/review",
+      "topic": "new-york-times",
+      "tags": [
+        "books",
+        "reviews",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "The New York Times Book Review.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "NYT: Business",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+      "site_url": "https://www.nytimes.com/section/business",
+      "topic": "new-york-times",
+      "tags": [
+        "business",
+        "economics",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Business and economy news from The New York Times.",
+      "posts_per_week": 12.2
+    },
+    {
+      "title": "NYT: Climate",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Climate.xml",
+      "site_url": "https://www.nytimes.com/section/climate",
+      "topic": "new-york-times",
+      "tags": [
+        "climate",
+        "environment",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Climate and environment coverage from The New York Times.",
+      "posts_per_week": 10.2
+    },
+    {
+      "title": "NYT: Food",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/DiningandWine.xml",
+      "site_url": "https://www.nytimes.com/section/food",
+      "topic": "new-york-times",
+      "tags": [
+        "food",
+        "recipes",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Food and dining coverage from The New York Times.",
+      "posts_per_week": 6.5
+    },
+    {
+      "title": "NYT: Health",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Health.xml",
+      "site_url": "https://www.nytimes.com/section/health",
+      "topic": "new-york-times",
+      "tags": [
+        "health",
+        "news",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Health coverage from The New York Times.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "NYT: Movies",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml",
+      "site_url": "https://www.nytimes.com/section/movies",
+      "topic": "new-york-times",
+      "tags": [
+        "movies",
+        "reviews",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Film reviews and news from The New York Times.",
+      "posts_per_week": 9.0
+    },
+    {
+      "title": "NYT: Opinion",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Opinion.xml",
+      "site_url": "https://www.nytimes.com/section/opinion",
+      "topic": "new-york-times",
+      "tags": [
+        "opinion",
+        "politics",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Columns, editorials and guest essays from NYT Opinion.",
+      "posts_per_week": 12.2
+    },
+    {
+      "title": "NYT: Politics",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml",
+      "site_url": "https://www.nytimes.com/section/politics",
+      "topic": "new-york-times",
+      "tags": [
+        "politics",
+        "us",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "U.S. politics from The New York Times.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "NYT: Science",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml",
+      "site_url": "https://www.nytimes.com/section/science",
+      "topic": "new-york-times",
+      "tags": [
+        "science",
+        "news",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Science coverage from The New York Times.",
+      "posts_per_week": 6.8
+    },
+    {
+      "title": "NYT: Sunday Opinion",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/sunday-review.xml",
+      "site_url": "https://www.nytimes.com/section/opinion/sunday",
+      "topic": "new-york-times",
+      "tags": [
+        "opinion",
+        "analysis",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Long-form essays from NYT Sunday Opinion.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "NYT: Technology",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml",
+      "site_url": "https://www.nytimes.com/section/technology",
+      "topic": "new-york-times",
+      "tags": [
+        "technology",
+        "news",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Technology coverage from The New York Times.",
+      "posts_per_week": 8.0
+    },
+    {
+      "title": "NYT: Top Stories",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+      "site_url": "https://www.nytimes.com/",
+      "topic": "new-york-times",
+      "tags": [
+        "news",
+        "us",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "Top stories from The New York Times home page.",
+      "posts_per_week": 4.0
+    },
+    {
+      "title": "NYT: U.S.",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml",
+      "site_url": "https://www.nytimes.com/section/us",
+      "topic": "new-york-times",
+      "tags": [
+        "news",
+        "us",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "U.S. news from The New York Times.",
+      "posts_per_week": 5.8
+    },
+    {
+      "title": "NYT: World",
+      "feed_url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+      "site_url": "https://www.nytimes.com/section/world",
+      "topic": "new-york-times",
+      "tags": [
+        "news",
+        "world",
+        "nyt"
+      ],
+      "language": "en",
+      "description": "World news from The New York Times.",
+      "posts_per_week": 14.2
+    },
+    {
+      "title": "Financial Times: Opinion",
+      "feed_url": "https://www.ft.com/opinion?format=rss",
+      "site_url": "https://www.ft.com/opinion",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "economics",
+        "world"
+      ],
+      "language": "en",
+      "description": "Columns and editorials from the Financial Times.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Los Angeles Times: Opinion",
+      "feed_url": "https://www.latimes.com/opinion/rss2.0.xml",
+      "site_url": "https://www.latimes.com/opinion",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "editorials",
+        "us"
+      ],
+      "language": "en",
+      "description": "Editorials, op-eds and letters from the LA Times.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "National Review",
+      "feed_url": "https://www.nationalreview.com/feed/",
+      "site_url": "https://www.nationalreview.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Conservative commentary and news analysis.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "New Statesman",
+      "feed_url": "https://www.newstatesman.com/feed",
+      "site_url": "https://www.newstatesman.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics"
+      ],
+      "language": "en",
+      "description": "British politics and culture commentary.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Project Syndicate",
+      "feed_url": "https://www.project-syndicate.org/rss",
+      "site_url": "https://www.project-syndicate.org/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "economics",
+        "world"
+      ],
+      "language": "en",
+      "description": "Commentary from global leaders and economists.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Reason",
+      "feed_url": "https://reason.com/feed/",
+      "site_url": "https://reason.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Libertarian news and commentary.",
+      "posts_per_week": 12.0
+    },
+    {
+      "title": "Slow Boring",
+      "feed_url": "https://www.slowboring.com/feed",
+      "site_url": "https://www.slowboring.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics",
+        "economics"
+      ],
+      "language": "en",
+      "description": "Matthew Yglesias on policy and politics.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Atlantic: Ideas",
+      "feed_url": "https://www.theatlantic.com/feed/channel/ideas/",
+      "site_url": "https://www.theatlantic.com/ideas/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "analysis",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Essays and arguments from The Atlantic.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "The Bulwark",
+      "feed_url": "https://www.thebulwark.com/feed",
+      "site_url": "https://www.thebulwark.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics",
+        "us"
+      ],
+      "language": "en",
+      "description": "Center-right, anti-populist political commentary.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Economist: Leaders",
+      "feed_url": "https://www.economist.com/leaders/rss.xml",
+      "site_url": "https://www.economist.com/leaders",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "editorials",
+        "economics"
+      ],
+      "language": "en",
+      "description": "The Economist's lead editorials.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Free Press",
+      "feed_url": "https://www.thefp.com/feed",
+      "site_url": "https://www.thefp.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Independent commentary and reporting.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Guardian: Editorials",
+      "feed_url": "https://www.theguardian.com/profile/editorial/rss",
+      "site_url": "https://www.theguardian.com/profile/editorial",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "editorials"
+      ],
+      "language": "en",
+      "description": "The Guardian's official editorial view.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Guardian: Opinion",
+      "feed_url": "https://www.theguardian.com/commentisfree/rss",
+      "site_url": "https://www.theguardian.com/commentisfree",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Columns and comment from The Guardian.",
+      "posts_per_week": 9.0
+    },
+    {
+      "title": "The Nation",
+      "feed_url": "https://www.thenation.com/feed/?post_type=article",
+      "site_url": "https://www.thenation.com/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics"
+      ],
+      "language": "en",
+      "description": "Progressive politics and culture commentary.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "The Washington Post: Opinions",
+      "feed_url": "https://feeds.washingtonpost.com/rss/opinions",
+      "site_url": "https://www.washingtonpost.com/opinions/",
+      "topic": "opinion",
+      "tags": [
+        "opinion",
+        "politics",
+        "us"
+      ],
+      "language": "en",
+      "description": "Editorials and columns from The Washington Post.",
+      "posts_per_week": 5.2
+    },
+    {
+      "title": "A Wealth of Common Sense",
+      "feed_url": "https://awealthofcommonsense.com/feed/",
+      "site_url": "https://awealthofcommonsense.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "investing",
+        "personal-finance",
+        "markets"
+      ],
+      "language": "en",
+      "description": "Ben Carlson on investing and market history.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Financial Samurai",
+      "feed_url": "https://www.financialsamurai.com/feed/",
+      "site_url": "https://www.financialsamurai.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "investing",
+        "fire"
+      ],
+      "language": "en",
+      "description": "Personal finance, real estate and early retirement.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Kiplinger",
+      "feed_url": "https://www.kiplinger.com/feed/all",
+      "site_url": "https://www.kiplinger.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "investing",
+        "taxes"
+      ],
+      "language": "en",
+      "description": "Personal finance, investing and tax advice.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Mad Fientist",
+      "feed_url": "https://www.madfientist.com/feed/",
+      "site_url": "https://www.madfientist.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "fire",
+        "taxes"
+      ],
+      "language": "en",
+      "description": "Tax-efficient paths to financial independence; posts rarely.",
+      "posts_per_week": 0.1
+    },
+    {
+      "title": "Mr. Money Mustache",
+      "feed_url": "https://www.mrmoneymustache.com/feed/",
+      "site_url": "https://www.mrmoneymustache.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "fire"
+      ],
+      "language": "en",
+      "description": "Frugality and early retirement essays; posts rarely.",
+      "posts_per_week": 0.1
+    },
+    {
+      "title": "NerdWallet",
+      "feed_url": "https://www.nerdwallet.com/blog/feed/",
+      "site_url": "https://www.nerdwallet.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "credit"
+      ],
+      "language": "en",
+      "description": "Money advice on credit, banking and loans.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Guardian: Money",
+      "feed_url": "https://www.theguardian.com/money/rss",
+      "site_url": "https://www.theguardian.com/money",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "news"
+      ],
+      "language": "en",
+      "description": "Personal finance news from The Guardian.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The White Coat Investor",
+      "feed_url": "https://www.whitecoatinvestor.com/feed/",
+      "site_url": "https://www.whitecoatinvestor.com/",
+      "topic": "personal-finance",
+      "tags": [
+        "personal-finance",
+        "investing"
+      ],
+      "language": "en",
+      "description": "Investing and personal finance for high earners.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Amateur Photographer",
+      "feed_url": "https://amateurphotographer.com/feed/",
+      "site_url": "https://amateurphotographer.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "cameras",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Camera reviews, techniques and news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Digital Photography School",
+      "feed_url": "https://digital-photography-school.com/feed/",
+      "site_url": "https://digital-photography-school.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "tutorials",
+        "fundamentals"
+      ],
+      "language": "en",
+      "description": "Photography tips and tutorials.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "DPReview",
+      "feed_url": "https://www.dpreview.com/feed/",
+      "site_url": "https://www.dpreview.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "cameras",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Camera reviews and photography news.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Fstoppers",
+      "feed_url": "https://fstoppers.com/feed",
+      "site_url": "https://fstoppers.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "tutorials",
+        "cameras"
+      ],
+      "language": "en",
+      "description": "Photography and video tutorials and news.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Lensrentals Blog",
+      "feed_url": "https://www.lensrentals.com/blog/feed.xml",
+      "site_url": "https://www.lensrentals.com/blog/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "cameras"
+      ],
+      "language": "en",
+      "description": "Lens teardowns, testing and gear analysis.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "PetaPixel",
+      "feed_url": "https://petapixel.com/feed/",
+      "site_url": "https://petapixel.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "cameras",
+        "news"
+      ],
+      "language": "en",
+      "description": "Photography news, gear and techniques.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "The Phoblographer",
+      "feed_url": "https://www.thephoblographer.com/feed/",
+      "site_url": "https://www.thephoblographer.com/",
+      "topic": "photography",
+      "tags": [
+        "photography",
+        "cameras",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Photography reviews and features.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Bram.us",
+      "feed_url": "https://www.bram.us/feed/",
+      "site_url": "https://www.bram.us/",
+      "topic": "programming",
+      "tags": [
+        "css",
+        "web-development",
+        "browsers"
+      ],
+      "language": "en",
+      "description": "New CSS and web platform features explained.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "CSS-Tricks",
+      "feed_url": "https://css-tricks.com/feed/",
+      "site_url": "https://css-tricks.com/",
+      "topic": "programming",
+      "tags": [
+        "css",
+        "web-development",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Articles and tutorials on CSS and front-end development.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Frontend Focus",
+      "feed_url": "https://frontendfoc.us/rss",
+      "site_url": "https://frontendfoc.us/",
+      "topic": "programming",
+      "tags": [
+        "css",
+        "web-development",
+        "newsletter"
+      ],
+      "language": "en",
+      "description": "Weekly newsletter on HTML, CSS and browser tech.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "JavaScript Weekly",
+      "feed_url": "https://javascriptweekly.com/rss/",
+      "site_url": "https://javascriptweekly.com/",
+      "topic": "programming",
+      "tags": [
+        "javascript",
+        "web-development",
+        "newsletter"
+      ],
+      "language": "en",
+      "description": "Weekly newsletter of JavaScript news and articles.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Josh W. Comeau",
+      "feed_url": "https://www.joshwcomeau.com/rss.xml",
+      "site_url": "https://www.joshwcomeau.com/",
+      "topic": "programming",
+      "tags": [
+        "css",
+        "javascript",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Interactive tutorials on CSS, React and animation.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Julia Evans",
+      "feed_url": "https://jvns.ca/atom.xml",
+      "site_url": "https://jvns.ca/",
+      "topic": "programming",
+      "tags": [
+        "programming",
+        "linux",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Friendly deep dives into how computers and tools work.",
+      "posts_per_week": 0.2
+    },
+    {
+      "title": "Lobsters",
+      "feed_url": "https://lobste.rs/rss",
+      "site_url": "https://lobste.rs/",
+      "topic": "programming",
+      "tags": [
+        "programming",
+        "community",
+        "technology"
+      ],
+      "language": "en",
+      "description": "Community-curated computing links and discussion.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Node.js Blog",
+      "feed_url": "https://nodejs.org/en/feed/blog.xml",
+      "site_url": "https://nodejs.org/en/blog",
+      "topic": "programming",
+      "tags": [
+        "javascript",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Node.js releases, security notes and announcements.",
+      "posts_per_week": 2.8
+    },
+    {
+      "title": "Python Insider",
+      "feed_url": "https://blog.python.org/feeds/posts/default",
+      "site_url": "https://blog.python.org/",
+      "topic": "programming",
+      "tags": [
+        "python",
+        "programming",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Python core development news and releases.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Rust Blog",
+      "feed_url": "https://blog.rust-lang.org/feed.xml",
+      "site_url": "https://blog.rust-lang.org/",
+      "topic": "programming",
+      "tags": [
+        "rust",
+        "programming",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Official announcements from the Rust project.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Simon Willison's Weblog",
+      "feed_url": "https://simonwillison.net/atom/everything/",
+      "site_url": "https://simonwillison.net/",
+      "topic": "programming",
+      "tags": [
+        "ai",
+        "programming",
+        "python"
+      ],
+      "language": "en",
+      "description": "Prolific notes on LLMs, Python, SQLite and the web.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Smashing Magazine",
+      "feed_url": "https://www.smashingmagazine.com/feed/",
+      "site_url": "https://www.smashingmagazine.com/",
+      "topic": "programming",
+      "tags": [
+        "web-development",
+        "design",
+        "ux"
+      ],
+      "language": "en",
+      "description": "Practical articles for web designers and developers.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "The Go Blog",
+      "feed_url": "https://go.dev/blog/feed.atom",
+      "site_url": "https://go.dev/blog/",
+      "topic": "programming",
+      "tags": [
+        "go",
+        "programming",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Official blog of the Go programming language.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "The Pragmatic Engineer",
+      "feed_url": "https://blog.pragmaticengineer.com/rss/",
+      "site_url": "https://blog.pragmaticengineer.com/",
+      "topic": "programming",
+      "tags": [
+        "programming",
+        "industry"
+      ],
+      "language": "en",
+      "description": "Insights on software engineering teams and Big Tech.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "This Week in Rust",
+      "feed_url": "https://this-week-in-rust.org/rss.xml",
+      "site_url": "https://this-week-in-rust.org/",
+      "topic": "programming",
+      "tags": [
+        "rust",
+        "programming",
+        "newsletter"
+      ],
+      "language": "en",
+      "description": "Weekly roundup of Rust news, crates and events.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "TypeScript Blog",
+      "feed_url": "https://devblogs.microsoft.com/typescript/feed/",
+      "site_url": "https://devblogs.microsoft.com/typescript/",
+      "topic": "programming",
+      "tags": [
+        "typescript",
+        "javascript",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Official TypeScript release announcements.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "web.dev",
+      "feed_url": "https://web.dev/static/blog/feed.xml",
+      "site_url": "https://web.dev/",
+      "topic": "programming",
+      "tags": [
+        "web-development",
+        "browsers"
+      ],
+      "language": "en",
+      "description": "Google's guidance on building modern web experiences.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "WebKit Blog",
+      "feed_url": "https://webkit.org/feed/",
+      "site_url": "https://webkit.org/blog/",
+      "topic": "programming",
+      "tags": [
+        "browsers",
+        "web-development",
+        "css"
+      ],
+      "language": "en",
+      "description": "Safari and WebKit engine features and releases.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Ars Technica: Science",
+      "feed_url": "https://arstechnica.com/science/feed/",
+      "site_url": "https://arstechnica.com/science/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "news"
+      ],
+      "language": "en",
+      "description": "Science coverage from Ars Technica.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Nature",
+      "feed_url": "https://www.nature.com/nature.rss",
+      "site_url": "https://www.nature.com/nature",
+      "topic": "science",
+      "tags": [
+        "science",
+        "research"
+      ],
+      "language": "en",
+      "description": "News and papers from the journal Nature.",
+      "posts_per_week": 18.8
+    },
+    {
+      "title": "Nautilus",
+      "feed_url": "https://nautil.us/feed",
+      "site_url": "https://nautil.us/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "culture",
+        "philosophy"
+      ],
+      "language": "en",
+      "description": "Science essays connected to culture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "New Scientist",
+      "feed_url": "https://www.newscientist.com/feed/",
+      "site_url": "https://www.newscientist.com/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "news",
+        "technology"
+      ],
+      "language": "en",
+      "description": "Science and technology news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Quanta Magazine",
+      "feed_url": "https://www.quantamagazine.org/feed/",
+      "site_url": "https://www.quantamagazine.org/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "math",
+        "physics"
+      ],
+      "language": "en",
+      "description": "In-depth stories on math, physics, biology and CS.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Science News",
+      "feed_url": "https://www.sciencenews.org/feed",
+      "site_url": "https://www.sciencenews.org/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "news"
+      ],
+      "language": "en",
+      "description": "Independent science journalism since 1921.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "ScienceDaily",
+      "feed_url": "https://www.sciencedaily.com/rss/all.xml",
+      "site_url": "https://www.sciencedaily.com/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "research",
+        "news"
+      ],
+      "language": "en",
+      "description": "Research news across the sciences.",
+      "posts_per_week": 15.0
+    },
+    {
+      "title": "Scientific American",
+      "feed_url": "https://www.scientificamerican.com/platform/syndication/rss/",
+      "site_url": "https://www.scientificamerican.com/",
+      "topic": "science",
+      "tags": [
+        "science",
+        "news",
+        "health"
+      ],
+      "language": "en",
+      "description": "Science news and analysis.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Ars Technica: Space",
+      "feed_url": "https://arstechnica.com/space/feed/",
+      "site_url": "https://arstechnica.com/space/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "launches",
+        "news"
+      ],
+      "language": "en",
+      "description": "Space coverage from Ars Technica.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "NASA",
+      "feed_url": "https://www.nasa.gov/feed/",
+      "site_url": "https://www.nasa.gov/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "nasa",
+        "science"
+      ],
+      "language": "en",
+      "description": "News and features from NASA.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "NASASpaceFlight.com",
+      "feed_url": "https://www.nasaspaceflight.com/feed/",
+      "site_url": "https://www.nasaspaceflight.com/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "launches",
+        "news"
+      ],
+      "language": "en",
+      "description": "Detailed spaceflight and launch reporting.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Space.com",
+      "feed_url": "https://www.space.com/feeds.xml",
+      "site_url": "https://www.space.com/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "astronomy",
+        "news"
+      ],
+      "language": "en",
+      "description": "Space exploration and astronomy news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Spaceflight Now",
+      "feed_url": "https://spaceflightnow.com/feed/",
+      "site_url": "https://spaceflightnow.com/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "launches",
+        "news"
+      ],
+      "language": "en",
+      "description": "Launch coverage and spaceflight news.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "SpaceNews",
+      "feed_url": "https://spacenews.com/feed/",
+      "site_url": "https://spacenews.com/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "industry",
+        "news"
+      ],
+      "language": "en",
+      "description": "Space industry and policy news.",
+      "posts_per_week": 2.8
+    },
+    {
+      "title": "The Planetary Society",
+      "feed_url": "https://www.planetary.org/rss/articles",
+      "site_url": "https://www.planetary.org/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "astronomy",
+        "science"
+      ],
+      "language": "en",
+      "description": "Planetary science and space advocacy.",
+      "posts_per_week": 4.0
+    },
+    {
+      "title": "Universe Today",
+      "feed_url": "https://www.universetoday.com/rss.xml",
+      "site_url": "https://www.universetoday.com/",
+      "topic": "space",
+      "tags": [
+        "space",
+        "astronomy",
+        "science"
+      ],
+      "language": "en",
+      "description": "Space and astronomy news.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "BBC Sport",
+      "feed_url": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "site_url": "https://www.bbc.com/sport",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "Sports news from the BBC.",
+      "posts_per_week": 15.0
+    },
+    {
+      "title": "CBS Sports",
+      "feed_url": "https://www.cbssports.com/rss/headlines/",
+      "site_url": "https://www.cbssports.com/",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news"
+      ],
+      "language": "en",
+      "description": "Sports headlines from CBS Sports.",
+      "posts_per_week": 9.0
+    },
+    {
+      "title": "Defector",
+      "feed_url": "https://defector.com/feed",
+      "site_url": "https://defector.com/",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "culture",
+        "opinion"
+      ],
+      "language": "en",
+      "description": "Worker-owned sports and culture blog.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "ESPN",
+      "feed_url": "https://www.espn.com/espn/rss/news",
+      "site_url": "https://www.espn.com/",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news"
+      ],
+      "language": "en",
+      "description": "Top sports headlines from ESPN.",
+      "posts_per_week": 10.0
+    },
+    {
+      "title": "The Athletic",
+      "feed_url": "https://www.nytimes.com/athletic/rss/news/",
+      "site_url": "https://www.nytimes.com/athletic/",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "In-depth sports journalism.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "The Guardian: Sport",
+      "feed_url": "https://www.theguardian.com/sport/rss",
+      "site_url": "https://www.theguardian.com/sport",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news"
+      ],
+      "language": "en",
+      "description": "Sports news from The Guardian.",
+      "posts_per_week": 6.0
+    },
+    {
+      "title": "Yahoo Sports",
+      "feed_url": "https://sports.yahoo.com/rss/",
+      "site_url": "https://sports.yahoo.com/",
+      "topic": "sports",
+      "tags": [
+        "sports",
+        "news"
+      ],
+      "language": "en",
+      "description": "Sports news from Yahoo.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Ben McCann (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:w4h3l5oc675o4whokim75ill/rss",
+      "site_url": "https://bsky.app/profile/benmccann.com",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "javascript",
+        "social"
+      ],
+      "language": "en",
+      "description": "Posts from a Svelte and SvelteKit maintainer.",
+      "posts_per_week": 0.2
+    },
+    {
+      "title": "DEV Community: #svelte",
+      "feed_url": "https://dev.to/feed/tag/svelte",
+      "site_url": "https://dev.to/t/svelte",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "community",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Community posts tagged svelte on DEV.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "Hacker News: Svelte",
+      "feed_url": "https://hnrss.org/newest?q=svelte",
+      "site_url": "https://news.ycombinator.com/",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "community",
+        "technology"
+      ],
+      "language": "en",
+      "description": "New Hacker News submissions mentioning Svelte.",
+      "posts_per_week": 1.5
+    },
+    {
+      "title": "Joy of Code",
+      "feed_url": "https://joyofcode.xyz/rss.xml",
+      "site_url": "https://joyofcode.xyz/",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "tutorials",
+        "web-development"
+      ],
+      "language": "en",
+      "description": "Svelte and web development tutorials.",
+      "posts_per_week": 0.4
+    },
+    {
+      "title": "Joy of Code (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC6wpjLSLn2dhlaDjn6_V0rw",
+      "site_url": "https://www.youtube.com/@JoyofCodeDev",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "video",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Video tutorials focused on Svelte and SvelteKit.",
+      "posts_per_week": 0.2
+    },
+    {
+      "title": "Paolo Ricciuti (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:ezyrzvz3yoglekd4j2szmiys/rss",
+      "site_url": "https://bsky.app/profile/paolo.ricciuti.me",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "javascript",
+        "social"
+      ],
+      "language": "en",
+      "description": "Posts from a Svelte maintainer and Svelte Radio host.",
+      "posts_per_week": 7.2
+    },
+    {
+      "title": "Rich Harris (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:anvvmj5rdxhzo26gmhkgshnn/rss",
+      "site_url": "https://bsky.app/profile/rich-harris.dev",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "javascript",
+        "social"
+      ],
+      "language": "en",
+      "description": "Posts from the creator of Svelte.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "Scott Spence",
+      "feed_url": "https://scottspence.com/rss.xml",
+      "site_url": "https://scottspence.com/",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "web-development",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Blog of a developer writing often about SvelteKit.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Simon H (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:evph6ayag33r37opfma7ctz3/rss",
+      "site_url": "https://bsky.app/profile/dummdidumm.bsky.social",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "javascript",
+        "social"
+      ],
+      "language": "en",
+      "description": "Posts from a Svelte core maintainer.",
+      "posts_per_week": 1.8
+    },
+    {
+      "title": "Svelte (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:b6gbde64ngpelprsvnphc2l2/rss",
+      "site_url": "https://bsky.app/profile/svelte.dev",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "social",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Official Svelte account posts.",
+      "posts_per_week": 0.2
+    },
+    {
+      "title": "Svelte Blog",
+      "feed_url": "https://svelte.dev/blog/rss.xml",
+      "site_url": "https://svelte.dev/blog",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "javascript",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Official Svelte news, including the monthly 'What's new in Svelte'.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Svelte Radio",
+      "feed_url": "https://feeds.transistor.fm/svelte-radio",
+      "site_url": "https://www.svelteradio.com/",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "podcast",
+        "community"
+      ],
+      "language": "en",
+      "description": "Podcast about Svelte and its ecosystem.",
+      "posts_per_week": 0.3
+    },
+    {
+      "title": "Svelte releases",
+      "feed_url": "https://github.com/sveltejs/svelte/releases.atom",
+      "site_url": "https://github.com/sveltejs/svelte/releases",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "releases",
+        "open-source"
+      ],
+      "language": "en",
+      "description": "Release notes for the svelte package on GitHub.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "Svelte Society (Bluesky)",
+      "feed_url": "https://bsky.app/profile/did:plc:7zxwd3u7qsknnraxnlb3dhjm/rss",
+      "site_url": "https://bsky.app/profile/sveltesociety.dev",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "community",
+        "social"
+      ],
+      "language": "en",
+      "description": "Community news and events from Svelte Society.",
+      "posts_per_week": 3.2
+    },
+    {
+      "title": "Svelte Society (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCZSr5B0l07JXK2FIeWA0-jw",
+      "site_url": "https://www.youtube.com/@SvelteSociety",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "video",
+        "community"
+      ],
+      "language": "en",
+      "description": "Svelte Summit talks and community videos.",
+      "posts_per_week": 3.5
+    },
+    {
+      "title": "SvelteKit releases",
+      "feed_url": "https://github.com/sveltejs/kit/releases.atom",
+      "site_url": "https://github.com/sveltejs/kit/releases",
+      "topic": "svelte",
+      "tags": [
+        "svelte",
+        "sveltekit",
+        "releases"
+      ],
+      "language": "en",
+      "description": "Release notes for SvelteKit packages on GitHub.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "404 Media",
+      "feed_url": "https://www.404media.co/rss/",
+      "site_url": "https://www.404media.co/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "ai"
+      ],
+      "language": "en",
+      "description": "Independent journalist-owned outlet investigating technology.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "9to5Mac",
+      "feed_url": "https://9to5mac.com/feed/",
+      "site_url": "https://9to5mac.com/",
+      "topic": "tech-news",
+      "tags": [
+        "apple",
+        "gadgets",
+        "news"
+      ],
+      "language": "en",
+      "description": "Apple news, rumors and reviews.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "Ars Technica",
+      "feed_url": "https://feeds.arstechnica.com/arstechnica/index",
+      "site_url": "https://arstechnica.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "science",
+        "news"
+      ],
+      "language": "en",
+      "description": "In-depth technology, science and policy reporting.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Engadget",
+      "feed_url": "https://www.engadget.com/rss.xml",
+      "site_url": "https://www.engadget.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "gadgets",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Consumer technology news and gadget reviews.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Hacker News: Front Page",
+      "feed_url": "https://hnrss.org/frontpage",
+      "site_url": "https://news.ycombinator.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "programming",
+        "community"
+      ],
+      "language": "en",
+      "description": "Stories on the Hacker News front page.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "LWN.net",
+      "feed_url": "https://lwn.net/headlines/rss",
+      "site_url": "https://lwn.net/",
+      "topic": "tech-news",
+      "tags": [
+        "linux",
+        "open-source",
+        "programming"
+      ],
+      "language": "en",
+      "description": "Linux and free software development news.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "MIT Technology Review",
+      "feed_url": "https://www.technologyreview.com/feed/",
+      "site_url": "https://www.technologyreview.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "ai",
+        "science"
+      ],
+      "language": "en",
+      "description": "Analysis of emerging technologies and their impact.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Rest of World",
+      "feed_url": "https://restofworld.org/feed/latest/",
+      "site_url": "https://restofworld.org/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "world",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Technology's impact beyond the Western world.",
+      "posts_per_week": 2.2
+    },
+    {
+      "title": "TechCrunch",
+      "feed_url": "https://techcrunch.com/feed/",
+      "site_url": "https://techcrunch.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "startups",
+        "business"
+      ],
+      "language": "en",
+      "description": "Startup and technology industry news.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Techmeme",
+      "feed_url": "https://www.techmeme.com/feed.xml",
+      "site_url": "https://www.techmeme.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "news",
+        "business"
+      ],
+      "language": "en",
+      "description": "Curated summary of the day's top tech stories.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "The Register",
+      "feed_url": "https://www.theregister.com/headlines.atom",
+      "site_url": "https://www.theregister.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "security"
+      ],
+      "language": "en",
+      "description": "Irreverent enterprise IT and technology news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "The Verge",
+      "feed_url": "https://www.theverge.com/rss/index.xml",
+      "site_url": "https://www.theverge.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "news",
+        "gadgets"
+      ],
+      "language": "en",
+      "description": "Technology, science and culture news and reviews.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Tom's Hardware",
+      "feed_url": "https://www.tomshardware.com/feeds.xml",
+      "site_url": "https://www.tomshardware.com/",
+      "topic": "tech-news",
+      "tags": [
+        "hardware",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "PC hardware news, reviews and buying guides.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "WIRED",
+      "feed_url": "https://www.wired.com/feed/rss",
+      "site_url": "https://www.wired.com/",
+      "topic": "tech-news",
+      "tags": [
+        "technology",
+        "science",
+        "culture"
+      ],
+      "language": "en",
+      "description": "How technology is changing culture, business and politics.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Atlas Obscura",
+      "feed_url": "https://www.atlasobscura.com/feeds/latest",
+      "site_url": "https://www.atlasobscura.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Curious and wondrous places around the world.",
+      "posts_per_week": 6.0
+    },
+    {
+      "title": "Condé Nast Traveler",
+      "feed_url": "https://www.cntraveler.com/feed/rss",
+      "site_url": "https://www.cntraveler.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "destinations"
+      ],
+      "language": "en",
+      "description": "Travel inspiration and guides.",
+      "posts_per_week": 7.5
+    },
+    {
+      "title": "Nomadic Matt",
+      "feed_url": "https://www.nomadicmatt.com/feed/",
+      "site_url": "https://www.nomadicmatt.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "budget",
+        "destinations"
+      ],
+      "language": "en",
+      "description": "Budget travel tips and guides.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "One Mile at a Time",
+      "feed_url": "https://onemileatatime.com/feed/",
+      "site_url": "https://onemileatatime.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "airlines",
+        "hotels"
+      ],
+      "language": "en",
+      "description": "Airline, hotel and loyalty program news.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Skift",
+      "feed_url": "https://skift.com/feed/",
+      "site_url": "https://skift.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "industry",
+        "business"
+      ],
+      "language": "en",
+      "description": "Travel industry news and analysis.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Guardian: Travel",
+      "feed_url": "https://www.theguardian.com/travel/rss",
+      "site_url": "https://www.theguardian.com/travel",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "destinations"
+      ],
+      "language": "en",
+      "description": "Travel writing and tips from The Guardian.",
+      "posts_per_week": 3.2
+    },
+    {
+      "title": "The Points Guy",
+      "feed_url": "https://thepointsguy.com/feed",
+      "site_url": "https://thepointsguy.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "airlines",
+        "credit"
+      ],
+      "language": "en",
+      "description": "Points, miles and travel deals.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "View from the Wing",
+      "feed_url": "https://viewfromthewing.com/feed/",
+      "site_url": "https://viewfromthewing.com/",
+      "topic": "travel",
+      "tags": [
+        "travel",
+        "airlines",
+        "hotels"
+      ],
+      "language": "en",
+      "description": "Airline and travel industry commentary.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Aftermath",
+      "feed_url": "https://aftermath.site/rss/",
+      "site_url": "https://aftermath.site/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "culture",
+        "news"
+      ],
+      "language": "en",
+      "description": "Worker-owned site covering games and culture.",
+      "posts_per_week": 3.8
+    },
+    {
+      "title": "Eurogamer",
+      "feed_url": "https://www.eurogamer.net/feed",
+      "site_url": "https://www.eurogamer.net/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "European games news, reviews and Digital Foundry analysis.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "Game Developer",
+      "feed_url": "https://www.gamedeveloper.com/rss.xml",
+      "site_url": "https://www.gamedeveloper.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "industry",
+        "game-design"
+      ],
+      "language": "en",
+      "description": "News and craft articles for game developers.",
+      "posts_per_week": 11.8
+    },
+    {
+      "title": "GamesIndustry.biz",
+      "feed_url": "https://www.gamesindustry.biz/feed",
+      "site_url": "https://www.gamesindustry.biz/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "industry",
+        "business"
+      ],
+      "language": "en",
+      "description": "Business news for the games industry.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "GameSpot",
+      "feed_url": "https://www.gamespot.com/feeds/mashup/",
+      "site_url": "https://www.gamespot.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Video game news, reviews and trailers.",
+      "posts_per_week": 3.5
+    },
+    {
+      "title": "Gematsu",
+      "feed_url": "https://www.gematsu.com/feed",
+      "site_url": "https://www.gematsu.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "japan",
+        "news"
+      ],
+      "language": "en",
+      "description": "Video game news with a focus on Japanese releases.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Giant Bomb",
+      "feed_url": "https://giantbomb.com/feeds/articles",
+      "site_url": "https://www.giantbomb.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Video game news and opinion.",
+      "posts_per_week": 2.8
+    },
+    {
+      "title": "IGN",
+      "feed_url": "https://feeds.feedburner.com/ign/all",
+      "site_url": "https://www.ign.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "entertainment",
+        "news"
+      ],
+      "language": "en",
+      "description": "Games, movies and TV news and reviews.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Kotaku",
+      "feed_url": "https://kotaku.com/feed",
+      "site_url": "https://kotaku.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "culture"
+      ],
+      "language": "en",
+      "description": "Gaming news and culture.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Nintendo Life",
+      "feed_url": "https://www.nintendolife.com/feeds/latest",
+      "site_url": "https://www.nintendolife.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "nintendo",
+        "news"
+      ],
+      "language": "en",
+      "description": "Nintendo news and reviews.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "PC Gamer",
+      "feed_url": "https://www.pcgamer.com/rss/",
+      "site_url": "https://www.pcgamer.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "pc-gaming",
+        "hardware"
+      ],
+      "language": "en",
+      "description": "PC gaming news, reviews and hardware.",
+      "posts_per_week": 12.5
+    },
+    {
+      "title": "Polygon",
+      "feed_url": "https://www.polygon.com/feed/",
+      "site_url": "https://www.polygon.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "Video game news, reviews and culture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Push Square",
+      "feed_url": "https://www.pushsquare.com/feeds/latest",
+      "site_url": "https://www.pushsquare.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "playstation",
+        "news"
+      ],
+      "language": "en",
+      "description": "PlayStation news and reviews.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Rock Paper Shotgun",
+      "feed_url": "https://www.rockpapershotgun.com/feed",
+      "site_url": "https://www.rockpapershotgun.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "pc-gaming",
+        "reviews"
+      ],
+      "language": "en",
+      "description": "PC gaming news, reviews and features.",
+      "posts_per_week": 25.0
+    },
+    {
+      "title": "Video Games Chronicle",
+      "feed_url": "https://www.videogameschronicle.com/feed/",
+      "site_url": "https://www.videogameschronicle.com/",
+      "topic": "video-games",
+      "tags": [
+        "gaming",
+        "news",
+        "industry"
+      ],
+      "language": "en",
+      "description": "Video game news and industry scoops.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Fine Woodworking",
+      "feed_url": "https://www.finewoodworking.com/feed",
+      "site_url": "https://www.finewoodworking.com/",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "furniture",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Techniques, projects and tool reviews from the classic magazine.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Inspire Woodcraft (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCnWK_xB1w1G6KMfgYnx-Uxw",
+      "site_url": "https://www.youtube.com/@InspireWoodcraft",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "video",
+        "furniture"
+      ],
+      "language": "en",
+      "description": "Hand-tool and machine woodworking projects.",
+      "posts_per_week": 0.2
+    },
+    {
+      "title": "Lost Art Press",
+      "feed_url": "https://blog.lostartpress.com/feed/",
+      "site_url": "https://lostartpress.com/",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "hand-tools",
+        "books"
+      ],
+      "language": "en",
+      "description": "Traditional hand-tool woodworking and furniture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Matthias Wandel (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCckETVOT59aYw80B36aP9vw",
+      "site_url": "https://www.youtube.com/@matthiaswandel",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "engineering",
+        "video"
+      ],
+      "language": "en",
+      "description": "Inventive woodworking machines and experiments.",
+      "posts_per_week": 0.5
+    },
+    {
+      "title": "Paul Sellers (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCc3EpWncNq5QL0QhwUNQb7w",
+      "site_url": "https://www.youtube.com/@Paul.Sellers",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "hand-tools",
+        "video"
+      ],
+      "language": "en",
+      "description": "Hand-tool woodworking lessons from Paul Sellers.",
+      "posts_per_week": 0.8
+    },
+    {
+      "title": "Paul Sellers' Blog",
+      "feed_url": "https://paulsellers.com/blog/rss/",
+      "site_url": "https://paulsellers.com/",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "hand-tools",
+        "fundamentals"
+      ],
+      "language": "en",
+      "description": "Master craftsman on hand-tool woodworking.",
+      "posts_per_week": 1.2
+    },
+    {
+      "title": "Popular Woodworking",
+      "feed_url": "https://www.popularwoodworking.com/feed/",
+      "site_url": "https://www.popularwoodworking.com/",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "tools",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Woodworking projects, techniques and tools.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Rex Krueger (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCj4SLNED1DiNPHComZTCbzw",
+      "site_url": "https://www.youtube.com/@RexKrueger",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "hand-tools",
+        "video"
+      ],
+      "language": "en",
+      "description": "Low-cost woodworking fundamentals for beginners.",
+      "posts_per_week": 2.2
+    },
+    {
+      "title": "Rob Cosman (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCqp8oXLR84eiryfhNXK-nTA",
+      "site_url": "https://www.youtube.com/@robcosmanwoodworking",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "hand-tools",
+        "video"
+      ],
+      "language": "en",
+      "description": "Hand-tool technique, dovetails and sharpening.",
+      "posts_per_week": 1.5
+    },
+    {
+      "title": "Stumpy Nubs (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCstwpLSByklww1YojZN-KiQ",
+      "site_url": "https://www.youtube.com/@StumpyNubs",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "tools",
+        "video"
+      ],
+      "language": "en",
+      "description": "Woodworking tips, jigs and tool advice.",
+      "posts_per_week": 1.0
+    },
+    {
+      "title": "The Wood Whisperer",
+      "feed_url": "https://thewoodwhisperer.com/feed/",
+      "site_url": "https://thewoodwhisperer.com/",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "furniture",
+        "tutorials"
+      ],
+      "language": "en",
+      "description": "Woodworking articles, projects and techniques.",
+      "posts_per_week": 2.0
+    },
+    {
+      "title": "The Wood Whisperer (YouTube)",
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCKp44bWWZIiOPShPN_ytShw",
+      "site_url": "https://www.youtube.com/@woodwhisperer",
+      "topic": "woodworking",
+      "tags": [
+        "woodworking",
+        "furniture",
+        "video"
+      ],
+      "language": "en",
+      "description": "Furniture builds and woodworking techniques.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "Al Jazeera",
+      "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+      "site_url": "https://www.aljazeera.com/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "Global news with deep Middle East coverage.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "BBC News: World",
+      "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "site_url": "https://www.bbc.com/news/world",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "International news from the BBC.",
+      "posts_per_week": 9.2
+    },
+    {
+      "title": "Christian Science Monitor: World",
+      "feed_url": "https://rss.csmonitor.com/feeds/world",
+      "site_url": "https://www.csmonitor.com/World",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "Thoughtful world news from the Monitor.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Deutsche Welle: World",
+      "feed_url": "https://rss.dw.com/rdf/rss-en-world",
+      "site_url": "https://www.dw.com/en/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world",
+        "europe"
+      ],
+      "language": "en",
+      "description": "World news from Germany's international broadcaster.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "Financial Times: World",
+      "feed_url": "https://www.ft.com/world?format=rss",
+      "site_url": "https://www.ft.com/world",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world",
+        "economics"
+      ],
+      "language": "en",
+      "description": "World news from the Financial Times.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "Foreign Policy",
+      "feed_url": "https://foreignpolicy.com/feed/",
+      "site_url": "https://foreignpolicy.com/",
+      "topic": "world-news",
+      "tags": [
+        "world",
+        "politics",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "Global affairs analysis and commentary.",
+      "posts_per_week": 6.2
+    },
+    {
+      "title": "France 24",
+      "feed_url": "https://www.france24.com/en/rss",
+      "site_url": "https://www.france24.com/en/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world",
+        "europe"
+      ],
+      "language": "en",
+      "description": "International news from France 24 in English.",
+      "posts_per_week": 6.0
+    },
+    {
+      "title": "NPR: World",
+      "feed_url": "https://feeds.npr.org/1004/rss.xml",
+      "site_url": "https://www.npr.org/sections/world/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "World news from NPR.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "PBS NewsHour: World",
+      "feed_url": "https://www.pbs.org/newshour/feeds/rss/world",
+      "site_url": "https://www.pbs.org/newshour/world",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "World news from PBS NewsHour.",
+      "posts_per_week": 5.0
+    },
+    {
+      "title": "Sky News: World",
+      "feed_url": "https://feeds.skynews.com/feeds/rss/world.xml",
+      "site_url": "https://news.sky.com/world",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "World news from Sky News.",
+      "posts_per_week": 2.5
+    },
+    {
+      "title": "The Economist: International",
+      "feed_url": "https://www.economist.com/international/rss.xml",
+      "site_url": "https://www.economist.com/international",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world",
+        "analysis"
+      ],
+      "language": "en",
+      "description": "International analysis from The Economist.",
+      "posts_per_week": 3.0
+    },
+    {
+      "title": "The Guardian: World",
+      "feed_url": "https://www.theguardian.com/world/rss",
+      "site_url": "https://www.theguardian.com/world",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "World news from The Guardian.",
+      "posts_per_week": 11.2
+    },
+    {
+      "title": "The Washington Post: World",
+      "feed_url": "https://feeds.washingtonpost.com/rss/world",
+      "site_url": "https://www.washingtonpost.com/world/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "World news from The Washington Post.",
+      "posts_per_week": 3.5
+    },
+    {
+      "title": "UN News",
+      "feed_url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+      "site_url": "https://news.un.org/en/",
+      "topic": "world-news",
+      "tags": [
+        "news",
+        "world"
+      ],
+      "language": "en",
+      "description": "News from the United Nations.",
+      "posts_per_week": 7.5
+    }
+  ]
+}

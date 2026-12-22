@@ -1,10 +1,13 @@
 //! Subscribing, refreshing and the background scheduler.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use sluice_core::time;
-use sluice_store::{Feed, Store, StoreError};
+use sluice_store::{
+    Entry, EntryStatus, Feed, NewEntry, Retention, Store, StoreError, UpsertOutcome,
+};
 use tokio::sync::{Notify, Semaphore, watch};
 use tokio::task::JoinSet;
 use url::Url;
@@ -13,11 +16,37 @@ use crate::discover::{self, Candidate};
 use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
+use crate::{dedup, extract, rules};
 
 /// Longest wait between checks of a failing feed.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
 /// How often the scheduler looks for due feeds when nothing wakes it.
 const IDLE_TICK: Duration = Duration::from_secs(60);
+/// How often retention and log compaction run.
+const MAINTENANCE_EVERY: Duration = Duration::from_secs(6 * 3600);
+/// Title fingerprints only count as duplicates within this many days.
+const FINGERPRINT_DAYS: i64 = 3;
+/// Most articles fetched for full text in one refresh of one feed.
+const FULL_TEXT_PER_REFRESH: usize = 10;
+
+#[derive(Debug, thiserror::Error)]
+pub enum FullTextError {
+    #[error(transparent)]
+    Fetch(#[from] FetchError),
+    #[error("no article found on the page")]
+    NothingFound,
+    #[error("the entry has no web address")]
+    NoUrl,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct MaintenanceReport {
+    pub feeds: usize,
+    pub prune: sluice_store::PruneReport,
+    pub log_rows_compacted: u64,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum SubscribeError {
@@ -51,6 +80,8 @@ pub struct Engine {
     poll_interval: Duration,
     concurrency: usize,
     wake: Notify,
+    /// Entry ids waiting for full-text extraction, by feed.
+    pending_full_text: tokio::sync::Mutex<HashMap<i64, Vec<i64>>>,
 }
 
 /// A feed resolved from user input: where it lives and what's in it.
@@ -72,6 +103,7 @@ impl Engine {
             poll_interval: Duration::from_secs(u64::from(poll_interval_minutes) * 60),
             concurrency: concurrency.max(1),
             wake: Notify::new(),
+            pending_full_text: tokio::sync::Mutex::default(),
         }))
     }
 
@@ -217,8 +249,7 @@ impl Engine {
             })?;
         // Don't leave a half-created feed behind if storing its entries fails.
         let stored = async {
-            self.store
-                .upsert_entries(user_id, feed.id, &resolved.parsed.entries)
+            self.ingest(&feed, resolved.parsed.entries.clone(), true)
                 .await?;
             self.store
                 .record_fetch_ok(
@@ -239,6 +270,7 @@ impl Engine {
             return Err(err.into());
         }
         tracing::info!(feed_id = feed.id, url = %feed.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
+        self.fetch_full_texts_for(&feed).await;
         Ok(self.store.feed(user_id, feed.id).await?)
     }
 
@@ -253,6 +285,158 @@ impl Engine {
         let jitter = Duration::from_secs(u64::try_from(feed.id.rem_euclid(300)).unwrap_or(0));
         let delta = chrono::Duration::from_std(base + jitter).unwrap_or(chrono::Duration::hours(1));
         time::format(time::now() + delta)
+    }
+
+    /// Runs new entries through the pipeline (stale-on-arrival, dedup,
+    /// rules) and stores them. Entries the feed already had are only refreshed.
+    async fn ingest(
+        &self,
+        feed: &Feed,
+        mut entries: Vec<NewEntry>,
+        first_fetch: bool,
+    ) -> Result<UpsertOutcome, StoreError> {
+        let guids: Vec<&str> = entries.iter().map(|e| e.guid.as_str()).collect();
+        let known = self.store.known_guids(feed.id, &guids).await?;
+        let compiled = rules::compile(self.store.rules(feed.user_id).await?);
+        let stale_cutoff = if first_fetch {
+            Retention::days(self.store.effective_retention(feed).await?.stale_after_days)
+                .map(|d| time::format(time::now() - chrono::Duration::days(d)))
+        } else {
+            None
+        };
+        // Within one fetch: (canonical URL, fingerprint) already seen.
+        let mut batch: HashMap<(Option<String>, Option<String>), ()> = HashMap::new();
+        let mut wants_full_text = Vec::new();
+
+        for (index, e) in entries.iter_mut().enumerate() {
+            if known.contains(&e.guid) {
+                continue;
+            }
+            let ingest = &mut e.ingest;
+            ingest.canonical_url = dedup::canonical_url(&e.url);
+            ingest.fingerprint = dedup::fingerprint(&e.title);
+
+            let key = (ingest.canonical_url.clone(), ingest.fingerprint.clone());
+            if (key.0.is_some() || key.1.is_some()) && batch.insert(key, ()).is_some() {
+                ingest.status = Some(EntryStatus::Removed);
+                continue;
+            }
+            if let Some(dup) = self.duplicate_of(feed, e).await? {
+                e.ingest.duplicate_of = Some(dup);
+                e.ingest.status = Some(EntryStatus::Removed);
+                continue;
+            }
+            if let (Some(cutoff), Some(published)) = (&stale_cutoff, &e.published_at)
+                && published < cutoff
+            {
+                e.ingest.status = Some(EntryStatus::Read);
+            }
+            let subject = rules::Subject {
+                feed_id: feed.id,
+                category_id: feed.category_id,
+                title: &e.title,
+                author: e.author.as_deref().unwrap_or(""),
+                url: &e.url,
+                content: &e.content,
+            };
+            let mut ingest = std::mem::take(&mut e.ingest);
+            let effects = rules::apply(&compiled, &subject, &mut ingest);
+            e.ingest = ingest;
+            if effects.full_text {
+                wants_full_text.push(index);
+            }
+        }
+
+        let (outcome, inserted) = self
+            .store
+            .upsert_entries(feed.user_id, feed.id, &entries)
+            .await?;
+        // Rule-requested full text is remembered as pending on the entry list;
+        // feeds with full text on get it for every new entry.
+        let mut pending = self.pending_full_text.lock().await;
+        for (index, id) in inserted {
+            let removed = entries[index].ingest.status == Some(EntryStatus::Removed);
+            if !removed && (feed.full_text || wants_full_text.contains(&index)) {
+                pending.entry(feed.id).or_default().push(id);
+            }
+        }
+        Ok(outcome)
+    }
+
+    /// An earlier entry that `e` repeats. Across feeds a shared canonical URL
+    /// is enough; within one feed the title must match too, because some
+    /// feeds link every item to the same page.
+    async fn duplicate_of(&self, feed: &Feed, e: &NewEntry) -> Result<Option<i64>, StoreError> {
+        let since = time::format(time::now() - chrono::Duration::days(FINGERPRINT_DAYS));
+        let Some((id, other_feed, other_fp)) = self
+            .store
+            .find_duplicate(
+                feed.user_id,
+                e.ingest.canonical_url.as_deref(),
+                e.ingest.fingerprint.as_deref(),
+                &since,
+            )
+            .await?
+        else {
+            return Ok(None);
+        };
+        if other_feed == feed.id && other_fp != e.ingest.fingerprint {
+            return Ok(None);
+        }
+        Ok(Some(id))
+    }
+
+    /// Fetches full text for entries queued during the last ingest of `feed`.
+    async fn fetch_full_texts_for(&self, feed: &Feed) {
+        let ids = self
+            .pending_full_text
+            .lock()
+            .await
+            .remove(&feed.id)
+            .unwrap_or_default();
+        for id in ids.into_iter().take(FULL_TEXT_PER_REFRESH) {
+            if let Err(e) = self.full_text(feed.user_id, id).await {
+                tracing::debug!(entry_id = id, error = %e, "full text extraction failed");
+            }
+        }
+    }
+
+    /// Fetches the entry's web page, extracts the article and stores it in
+    /// place of the feed's content when it has more to say.
+    pub async fn full_text(&self, user_id: i64, entry_id: i64) -> Result<Entry, FullTextError> {
+        let entry = self.store.entry(user_id, entry_id).await?;
+        let feed = self.store.feed(user_id, entry.feed_id).await?;
+        let page_url = Url::parse(&entry.url).map_err(|_| FullTextError::NoUrl)?;
+        let response = match self.fetcher.get(page_url.as_str(), None, None).await? {
+            Fetched::Body(r) => r,
+            Fetched::NotModified => return Err(FullTextError::NothingFound),
+        };
+        let html = String::from_utf8_lossy(&response.body);
+        let article =
+            extract::extract_article(&html, &response.url, feed.scraper_selector.as_deref())
+                .ok_or(FullTextError::NothingFound)?;
+        // Keep the feed's own text when the page yields less (a paywall stub,
+        // a cookie wall). A second extraction always replaces the first.
+        if entry.full_text_at.is_none()
+            && extract::word_count(&article) <= extract::word_count(&entry.content)
+        {
+            return Err(FullTextError::NothingFound);
+        }
+        self.store.set_full_content(entry.id, &article).await?;
+        Ok(self.store.entry(user_id, entry_id).await?)
+    }
+
+    /// Retention for every feed, then change-log compaction.
+    pub async fn maintain(&self) -> Result<MaintenanceReport, StoreError> {
+        let mut report = MaintenanceReport::default();
+        for feed in self.store.all_feeds().await? {
+            let policy = self.store.effective_retention(&feed).await?;
+            report.prune += self.store.prune_feed(feed.id, policy).await?;
+            report.feeds += 1;
+        }
+        report.log_rows_compacted = self.store.compact_changes().await?;
+        self.store.optimize().await?;
+        Ok(report)
     }
 
     /// Checks one feed for new entries.
@@ -284,9 +468,9 @@ impl Engine {
                 Fetched::Body(response) => {
                     let parsed = parse::parse_feed(&response.body, &response.url)
                         .map_err(|e| FetchError::Network(e.to_string()))?;
+                    let first_fetch = feed.last_checked_at.is_none();
                     let outcome = self
-                        .store
-                        .upsert_entries(feed.user_id, feed.id, &parsed.entries)
+                        .ingest(feed, parsed.entries.clone(), first_fetch)
                         .await
                         .map_err(|e| FetchError::Network(e.to_string()))?;
                     self.store
@@ -315,6 +499,9 @@ impl Engine {
                     && inserted + updated > 0
                 {
                     tracing::info!(feed_id = feed.id, inserted, updated, "feed refreshed");
+                    if inserted > 0 {
+                        self.fetch_full_texts_for(feed).await;
+                    }
                 }
                 outcome
             }
@@ -343,9 +530,24 @@ impl Engine {
             "scheduler started"
         );
         let permits = Arc::new(Semaphore::new(self.concurrency));
+        // First pass a minute after startup, then every few hours.
+        let mut next_maintenance = tokio::time::Instant::now() + Duration::from_secs(60);
         loop {
             if *shutdown.borrow() {
                 break;
+            }
+            if tokio::time::Instant::now() >= next_maintenance {
+                next_maintenance = tokio::time::Instant::now() + MAINTENANCE_EVERY;
+                match self.maintain().await {
+                    Ok(r) => tracing::info!(
+                        feeds = r.feeds,
+                        removed = r.prune.removed,
+                        cleared = r.prune.cleared,
+                        log_rows_compacted = r.log_rows_compacted,
+                        "maintenance done"
+                    ),
+                    Err(e) => tracing::error!(error = %e, "maintenance failed"),
+                }
             }
             let due = match self.store.due_feeds(200).await {
                 Ok(due) => due,
@@ -356,8 +558,10 @@ impl Engine {
             };
 
             if due.is_empty() {
+                let until_maintenance =
+                    next_maintenance.saturating_duration_since(tokio::time::Instant::now());
                 tokio::select! {
-                    () = tokio::time::sleep(IDLE_TICK) => {}
+                    () = tokio::time::sleep(IDLE_TICK.min(until_maintenance)) => {}
                     () = self.wake.notified() => {}
                     _ = shutdown.changed() => break,
                 }

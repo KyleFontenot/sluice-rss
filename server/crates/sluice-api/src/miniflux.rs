@@ -218,7 +218,7 @@ impl Lookup {
             "last_modified_header": f.last_modified.clone().unwrap_or_default(),
             "parsing_error_message": f.last_error.clone().unwrap_or_default(),
             "parsing_error_count": f.error_count,
-            "scraper_rules": "",
+            "scraper_rules": f.scraper_selector.clone().unwrap_or_default(),
             "rewrite_rules": "",
             "urlrewrite_rules": "",
             "blocklist_rules": "",
@@ -237,7 +237,7 @@ impl Lookup {
             "fetch_via_proxy": false,
             "hide_globally": false,
             "disable_http2": false,
-            "crawler": false,
+            "crawler": f.full_text,
             "ignore_entry_updates": false,
             "category": self.category(f.category_id, f.user_id),
             "icon": { "feed_id": f.id, "icon_id": 0, "external_icon_id": "" },
@@ -436,6 +436,9 @@ struct UpdateFeedBody {
     title: Option<String>,
     category_id: Option<i64>,
     disabled: Option<bool>,
+    /// Miniflux's name for full-text fetching.
+    crawler: Option<bool>,
+    scraper_rules: Option<String>,
 }
 
 async fn update_feed(
@@ -459,7 +462,16 @@ async fn update_feed(
         site_url: body.site_url,
         category_id: body.category_id.filter(|id| *id > 0).map(Some),
         disabled: body.disabled,
+        full_text: body.crawler,
+        scraper_selector: body
+            .scraper_rules
+            .map(|s| Some(s).filter(|s| !s.trim().is_empty())),
     };
+    if let Some(Some(sel)) = &update.scraper_selector
+        && !sluice_sources::extract::valid_selector(sel)
+    {
+        return Err(bad("invalid scraper rules"));
+    }
     state.store.update_feed(user.id, id, update).await?;
     let lookup = Lookup::load(&state, user.id).await?;
     let feed = lookup
@@ -860,13 +872,23 @@ async fn toggle_star(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Full-text extraction arrives in phase 3; until then this returns the stored content.
+/// Fetches the original article. Miniflux only stores it with
+/// `update_content=true`; Sluice always keeps it, since that's what a reader
+/// asking for it wants next time too. When the page has nothing better, the
+/// stored content is returned.
 async fn fetch_content(
     State(state): State<AppState>,
     MfUser(user): MfUser,
     Path(id): Path<i64>,
 ) -> MfResult<Json<Value>> {
-    let entry = state.store.entry(user.id, id).await?;
+    let entry = match state.engine.full_text(user.id, id).await {
+        Ok(entry) => entry,
+        Err(sluice_sources::FullTextError::Store(e)) => return Err(e.into()),
+        Err(e) => {
+            tracing::debug!(entry_id = id, error = %e, "full text unavailable");
+            state.store.entry(user.id, id).await?
+        }
+    };
     Ok(Json(
         json!({ "content": entry.content, "reading_time": entry.reading_time() }),
     ))

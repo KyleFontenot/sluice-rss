@@ -201,11 +201,15 @@ All three are thin layers over the same core, so they cannot drift apart.
 | 0 | Scaffold (done 2026-12-21) | `sluice-rss` repo (`server/`, `deploy/`, `docs/`) and `tailrace` repo, CI, container build, migrations, Quadlet units, Tailrace connection screen |
 | 1 | Core server (done 2026-12-21) | Subscribe, fetch, parse, store, native API, OPML import, runs in a container |
 | 2 | Compat APIs (done 2026-12-21) | Miniflux and Google Reader layers. **The server is usable day to day with an existing app from here on** |
-| 3 | Curation basics | Dedup, rules, full-text extraction, retention, feed catalog and add-by-URL discovery |
+| 3 | Curation basics (done 2026-12-21) | Dedup, rules, full-text extraction, retention, feed catalog and add-by-URL discovery |
 | 4 | Tailrace MVP | Sync, Today, Feeds, Discover, reader, offline, read and star state |
 | 5 | AI | OpenAI-compatible client, triage with filtered bin and feedback, entry summaries, digests, Hacker News adapter |
 | 6 | Budgets | River budgeter, mix profiles in the app |
 | 7 | Polish | Web admin, widgets, share extension, public image and docs on GitHub |
+
+Catalog notes: 305 feeds in 29 topics, all verified 2026-12-21 (`server/catalog/check.py`; a weekly CI job repeats it). Reddit blocks feed requests from this server's address (429 or an empty 404 for every subreddit), so subreddit feeds were left out of the catalog; drag coverage leans on news sites, YouTube and Bluesky instead. YouTube's feed endpoint returns 503 now and then; Sluice retries and backs off, and the check treats it as flaky, not dead.
+
+Left out of phase 3, to pick up later: the rule actions *tag* and *notify* (tags need their own model; notifications are postponed), dropping full-text bodies earlier than metadata, and per-host rate limits with adaptive polling intervals.
 
 Phases 1 to 3 need nothing from Apple, and phase 2 is placed early on purpose: it lets real clients test the server before the app exists. The server is developed on Linux; the app on the Mac.
 

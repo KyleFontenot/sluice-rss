@@ -1,13 +1,16 @@
 use sluice_core::time;
 use sqlx::{QueryBuilder, Sqlite};
 
-use crate::{Entry, EntryStatus, NewEntry, Result, Store, StoreError};
+use std::collections::{HashMap, HashSet};
+
+use crate::{Entry, EntryStatus, Ingest, NewEntry, Result, Store, StoreError};
 
 macro_rules! columns {
     () => {
         "e.id, e.user_id, e.feed_id, e.guid, e.url, e.title, e.author, e.content, \
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
-     e.status, e.starred, e.comments_url, e.enclosures"
+     e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
+     e.score, e.skip_ai, e.full_text_at, e.pruned_at"
     };
 }
 
@@ -34,6 +37,9 @@ pub struct EntryFilter {
     /// Empty means unread and read (never removed).
     pub statuses: Vec<EntryStatus>,
     pub starred: Option<bool>,
+    /// `Some(true)`: only the Filtered bin (any status unless `statuses` says
+    /// otherwise). `Some(false)`: leave filtered entries out.
+    pub filtered: Option<bool>,
     pub feed_id: Option<i64>,
     pub category_id: Option<i64>,
     pub ids: Option<Vec<i64>>,
@@ -62,11 +68,14 @@ pub enum MarkScope {
     Starred,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct UpsertOutcome {
     pub inserted: u64,
     pub updated: u64,
 }
+
+/// Ids of newly inserted entries, by their index in the input slice.
+pub type InsertedIds = Vec<(usize, i64)>;
 
 /// Quotes each search term so user input can't use FTS5 query syntax.
 fn fts_query(search: &str) -> Option<String> {
@@ -84,8 +93,15 @@ fn push_filter(qb: &mut QueryBuilder<Sqlite>, user_id: i64, f: &EntryFilter) {
     }
     qb.push(" WHERE e.user_id = ").push_bind(user_id);
 
+    if f.filtered == Some(true) {
+        qb.push(" AND e.filtered_reason IS NOT NULL");
+    } else if f.filtered == Some(false) {
+        qb.push(" AND e.filtered_reason IS NULL");
+    }
     if f.statuses.is_empty() {
-        qb.push(" AND e.status != 'removed'");
+        if f.filtered != Some(true) {
+            qb.push(" AND e.status != 'removed'");
+        }
     } else {
         qb.push(" AND e.status IN (");
         let mut sep = qb.separated(", ");
@@ -205,27 +221,35 @@ impl Store {
     }
 
     /// Inserts new entries and refreshes changed ones, matching on guid within
-    /// the feed. Read state and stars are never touched by a refresh.
+    /// the feed. A new entry is stored as its `ingest` decisions say; read
+    /// state and stars of existing entries are never touched by a refresh.
+    /// Where the full article was extracted, the feed's version is kept apart
+    /// so a refresh doesn't overwrite the article.
     pub async fn upsert_entries(
         &self,
         user_id: i64,
         feed_id: i64,
         entries: &[NewEntry],
-    ) -> Result<UpsertOutcome> {
+    ) -> Result<(UpsertOutcome, InsertedIds)> {
         let mut outcome = UpsertOutcome::default();
+        let mut ids = Vec::new();
         let now = time::now_string();
         let mut tx = self.pool.begin().await?;
-        for e in entries {
+        for (index, e) in entries.iter().enumerate() {
             let enclosures = if e.enclosures.is_empty() {
                 None
             } else {
                 serde_json::to_string(&e.enclosures).ok()
             };
-            let inserted = sqlx::query(
+            let i = &e.ingest;
+            let inserted: Option<(i64,)> = sqlx::query_as(
                 "INSERT INTO entries (user_id, feed_id, guid, url, title, author, content, published_at,
-                                      comments_url, enclosures, created_at, changed_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (feed_id, guid) DO NOTHING",
+                                      comments_url, enclosures, created_at, changed_at, canonical_url,
+                                      content_hash, status, starred, score, filtered_reason, duplicate_of,
+                                      skip_ai)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (feed_id, guid) DO NOTHING
+                 RETURNING id",
             )
             .bind(user_id)
             .bind(feed_id)
@@ -239,25 +263,38 @@ impl Store {
             .bind(&enclosures)
             .bind(&now)
             .bind(&now)
-            .execute(&mut *tx)
+            .bind(&i.canonical_url)
+            .bind(&i.fingerprint)
+            .bind(i.status.unwrap_or(EntryStatus::Unread).as_str())
+            .bind(i.starred)
+            .bind(i.score)
+            .bind(&i.filtered_reason)
+            .bind(i.duplicate_of)
+            .bind(i.skip_ai)
+            .fetch_optional(&mut *tx)
             .await?;
-            if inserted.rows_affected() == 1 {
+            if let Some((id,)) = inserted {
                 outcome.inserted += 1;
+                ids.push((index, id));
                 continue;
             }
             let updated = sqlx::query(
-                "UPDATE entries SET url = ?, title = ?, author = ?, content = ?, comments_url = ?,
-                        enclosures = ?, changed_at = ?
-                 WHERE feed_id = ? AND guid = ?
-                   AND (url IS NOT ? OR title IS NOT ? OR author IS NOT ? OR content IS NOT ?
+                "UPDATE entries SET url = ?, title = ?, author = ?, comments_url = ?, enclosures = ?,
+                        content = CASE WHEN full_text_at IS NULL THEN ? ELSE content END,
+                        feed_content = CASE WHEN full_text_at IS NULL THEN feed_content ELSE ? END,
+                        changed_at = ?
+                 WHERE feed_id = ? AND guid = ? AND pruned_at IS NULL
+                   AND (url IS NOT ? OR title IS NOT ? OR author IS NOT ?
+                        OR (CASE WHEN full_text_at IS NULL THEN content ELSE feed_content END) IS NOT ?
                         OR comments_url IS NOT ? OR enclosures IS NOT ?)",
             )
             .bind(&e.url)
             .bind(&e.title)
             .bind(&e.author)
-            .bind(&e.content)
             .bind(&e.comments_url)
             .bind(&enclosures)
+            .bind(&e.content)
+            .bind(&e.content)
             .bind(&now)
             .bind(feed_id)
             .bind(&e.guid)
@@ -272,7 +309,143 @@ impl Store {
             outcome.updated += updated.rows_affected();
         }
         tx.commit().await?;
-        Ok(outcome)
+        Ok((outcome, ids))
+    }
+
+    /// Which of `guids` the feed already has.
+    pub async fn known_guids(&self, feed_id: i64, guids: &[&str]) -> Result<HashSet<String>> {
+        let mut known = HashSet::new();
+        for chunk in guids.chunks(500) {
+            let mut qb = QueryBuilder::<Sqlite>::new("SELECT guid FROM entries WHERE feed_id = ");
+            qb.push_bind(feed_id).push(" AND guid IN (");
+            let mut sep = qb.separated(", ");
+            for g in chunk {
+                sep.push_bind(*g);
+            }
+            qb.push(")");
+            let rows: Vec<(String,)> = qb.build_query_as().fetch_all(&self.pool).await?;
+            known.extend(rows.into_iter().map(|(g,)| g));
+        }
+        Ok(known)
+    }
+
+    /// An earlier entry this one repeats: same canonical URL at any time, or
+    /// the same title fingerprint first seen after `fingerprint_since`.
+    /// Returns its id, feed and fingerprint.
+    pub async fn find_duplicate(
+        &self,
+        user_id: i64,
+        canonical_url: Option<&str>,
+        fingerprint: Option<&str>,
+        fingerprint_since: &str,
+    ) -> Result<Option<(i64, i64, Option<String>)>> {
+        if let Some(url) = canonical_url {
+            let found = sqlx::query_as(
+                "SELECT id, feed_id, content_hash FROM entries
+                 WHERE user_id = ? AND canonical_url = ? AND duplicate_of IS NULL
+                 ORDER BY id LIMIT 1",
+            )
+            .bind(user_id)
+            .bind(url)
+            .fetch_optional(&self.pool)
+            .await?;
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+        if let Some(fp) = fingerprint {
+            return Ok(sqlx::query_as(
+                "SELECT id, feed_id, content_hash FROM entries
+                 WHERE user_id = ? AND content_hash = ? AND duplicate_of IS NULL AND created_at > ?
+                 ORDER BY id LIMIT 1",
+            )
+            .bind(user_id)
+            .bind(fp)
+            .bind(fingerprint_since)
+            .fetch_optional(&self.pool)
+            .await?);
+        }
+        Ok(None)
+    }
+
+    /// Feeds that carried duplicates of each of `ids`.
+    pub async fn duplicate_sources(&self, ids: &[i64]) -> Result<HashMap<i64, Vec<i64>>> {
+        let mut map: HashMap<i64, Vec<i64>> = HashMap::new();
+        for chunk in ids.chunks(500) {
+            let mut qb = QueryBuilder::<Sqlite>::new(
+                "SELECT DISTINCT duplicate_of, feed_id FROM entries WHERE duplicate_of IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for id in chunk {
+                sep.push_bind(*id);
+            }
+            qb.push(")");
+            let rows: Vec<(i64, i64)> = qb.build_query_as().fetch_all(&self.pool).await?;
+            for (original, feed) in rows {
+                map.entry(original).or_default().push(feed);
+            }
+        }
+        Ok(map)
+    }
+
+    /// Stores an extracted article, keeping the feed's version aside.
+    pub async fn set_full_content(&self, id: i64, content: &str) -> Result<()> {
+        sqlx::query(
+            "UPDATE entries SET feed_content = COALESCE(feed_content, content), content = ?,
+                    full_text_at = ?, changed_at = ?
+             WHERE id = ?",
+        )
+        .bind(content)
+        .bind(time::now_string())
+        .bind(time::now_string())
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Applies rule effects to an existing entry (when a rule is run over
+    /// stored entries). Filtering moves the entry to the Filtered bin.
+    pub async fn apply_ingest(&self, user_id: i64, id: i64, ingest: &Ingest) -> Result<()> {
+        sqlx::query(
+            "UPDATE entries SET
+                status = COALESCE(?, status),
+                starred = MAX(starred, ?),
+                score = score + ?,
+                skip_ai = MAX(skip_ai, ?),
+                filtered_reason = COALESCE(filtered_reason, ?),
+                changed_at = ?
+             WHERE id = ? AND user_id = ?",
+        )
+        .bind(ingest.status.map(EntryStatus::as_str))
+        .bind(ingest.starred)
+        .bind(ingest.score)
+        .bind(ingest.skip_ai)
+        .bind(&ingest.filtered_reason)
+        .bind(time::now_string())
+        .bind(id)
+        .bind(user_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Takes an entry out of the Filtered bin as unread.
+    pub async fn rescue_entry(&self, user_id: i64, id: i64) -> Result<()> {
+        let done = sqlx::query(
+            "UPDATE entries SET status = 'unread', filtered_reason = NULL, duplicate_of = NULL,
+                    changed_at = ?
+             WHERE id = ? AND user_id = ? AND filtered_reason IS NOT NULL AND pruned_at IS NULL",
+        )
+        .bind(time::now_string())
+        .bind(id)
+        .bind(user_id)
+        .execute(&self.pool)
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(StoreError::NotFound);
+        }
+        Ok(())
     }
 
     /// Sets status and/or star on a batch of the user's entries. Unknown ids

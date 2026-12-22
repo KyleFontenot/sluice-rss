@@ -42,6 +42,10 @@ pub struct Feed {
     pub last_error: Option<String>,
     pub created_at: String,
     pub disabled: bool,
+    /// Fetch the full article for new entries.
+    pub full_text: bool,
+    /// CSS selector for the article body; automatic extraction when unset.
+    pub scraper_selector: Option<String>,
 }
 
 impl Feed {
@@ -109,6 +113,13 @@ pub struct Entry {
     pub starred: bool,
     pub comments_url: Option<String>,
     pub enclosures: Option<String>,
+    /// Why the entry is in the Filtered bin, if it is.
+    pub filtered_reason: Option<String>,
+    pub duplicate_of: Option<i64>,
+    pub score: i64,
+    pub skip_ai: bool,
+    pub full_text_at: Option<String>,
+    pub pruned_at: Option<String>,
 }
 
 impl Entry {
@@ -150,7 +161,7 @@ impl Entry {
 }
 
 /// An entry as parsed from a feed, before it is stored.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct NewEntry {
     pub guid: String,
     pub url: String,
@@ -160,6 +171,76 @@ pub struct NewEntry {
     pub published_at: Option<String>,
     pub comments_url: Option<String>,
     pub enclosures: Vec<Enclosure>,
+    /// Decisions made by the ingest pipeline (dedup, rules) before storing.
+    pub ingest: Ingest,
+}
+
+/// How a new entry is stored. Only applies when the entry is first inserted.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Ingest {
+    pub canonical_url: Option<String>,
+    pub fingerprint: Option<String>,
+    /// Defaults to unread.
+    pub status: Option<EntryStatus>,
+    pub starred: bool,
+    pub score: i64,
+    pub filtered_reason: Option<String>,
+    pub duplicate_of: Option<i64>,
+    pub skip_ai: bool,
+}
+
+/// A rule as stored. Matching lives in sluice-sources.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct Rule {
+    pub id: i64,
+    pub name: String,
+    pub enabled: bool,
+    pub feed_id: Option<i64>,
+    pub category_id: Option<i64>,
+    pub field: String,
+    pub match_type: String,
+    pub pattern: String,
+    pub action: String,
+    pub position: i64,
+    pub created_at: String,
+}
+
+/// Retention settings at one scope. `None` inherits; `Some(0)` means never.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+pub struct Retention {
+    /// Remove read entries first seen more than this many days ago.
+    pub keep_read_days: Option<i64>,
+    /// Remove unread entries first seen more than this many days ago.
+    pub expire_unread_days: Option<i64>,
+    /// Keep at most this many entries per feed.
+    pub keep_last: Option<i64>,
+    /// When subscribing, store entries published longer ago than this as read.
+    pub stale_after_days: Option<i64>,
+}
+
+impl Retention {
+    /// Built-in defaults, used where the user has set nothing.
+    pub const DEFAULT: Self = Self {
+        keep_read_days: Some(60),
+        expire_unread_days: Some(180),
+        keep_last: Some(0),
+        stale_after_days: Some(14),
+    };
+
+    /// Fills unset fields from `parent`.
+    pub fn or(self, parent: Self) -> Self {
+        Self {
+            keep_read_days: self.keep_read_days.or(parent.keep_read_days),
+            expire_unread_days: self.expire_unread_days.or(parent.expire_unread_days),
+            keep_last: self.keep_last.or(parent.keep_last),
+            stale_after_days: self.stale_after_days.or(parent.stale_after_days),
+        }
+    }
+
+    /// A field's effective value: `None` for "never".
+    pub fn days(value: Option<i64>) -> Option<i64> {
+        value.filter(|v| *v > 0)
+    }
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -193,6 +274,12 @@ mod tests {
             starred: false,
             comments_url: None,
             enclosures: None,
+            filtered_reason: None,
+            duplicate_of: None,
+            score: 0,
+            skip_ai: false,
+            full_text_at: None,
+            pruned_at: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

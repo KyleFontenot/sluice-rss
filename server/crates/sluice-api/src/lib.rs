@@ -6,6 +6,7 @@
 //! - Google Reader-compatible API at `/accounts/ClientLogin` and `/reader/api/0`.
 
 mod auth;
+mod curation;
 mod error;
 mod greader;
 mod miniflux;

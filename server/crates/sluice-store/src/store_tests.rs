@@ -16,6 +16,7 @@ fn entry(guid: &str, title: &str, content: &str, published: &str) -> NewEntry {
         published_at: Some(published.into()),
         comments_url: None,
         enclosures: vec![],
+        ingest: Ingest::default(),
     }
 }
 
@@ -182,7 +183,8 @@ async fn entry_upsert_filter_state_and_sync() {
     let out = store
         .upsert_entries(user.id, feed.id, &batch)
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     assert_eq!(
         out,
         UpsertOutcome {
@@ -196,7 +198,8 @@ async fn entry_upsert_filter_state_and_sync() {
         store
             .upsert_entries(user.id, feed.id, &batch)
             .await
-            .unwrap(),
+            .unwrap()
+            .0,
         UpsertOutcome::default()
     );
     assert_eq!(store.latest_seq(user.id).await.unwrap(), seq1);
@@ -258,6 +261,7 @@ async fn entry_upsert_filter_state_and_sync() {
             .upsert_entries(user.id, feed.id, &edited)
             .await
             .unwrap()
+            .0
             .updated,
         1
     );

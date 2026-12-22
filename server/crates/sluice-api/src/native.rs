@@ -46,10 +46,11 @@ pub fn router() -> Router<AppState> {
         .route("/entries/{id}", get(get_entry))
         .route("/sync", get(sync))
         .route("/opml", get(export_opml).post(import_opml))
+        .merge(crate::curation::router())
 }
 
 /// Authenticated user for native routes.
-struct NativeUser(Authed);
+pub(crate) struct NativeUser(Authed);
 
 impl FromRequestParts<AppState> for NativeUser {
     type Rejection = ApiError;
@@ -62,7 +63,7 @@ impl FromRequestParts<AppState> for NativeUser {
 }
 
 impl NativeUser {
-    fn id(&self) -> i64 {
+    pub(crate) fn id(&self) -> i64 {
         self.0.user.id
     }
 }
@@ -102,6 +103,8 @@ pub struct FeedJson {
     error_count: i64,
     last_error: Option<String>,
     created_at: String,
+    full_text: bool,
+    scraper_selector: Option<String>,
 }
 
 fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
@@ -118,11 +121,13 @@ fn feed_json(f: &Feed, unread: &HashMap<i64, i64>) -> FeedJson {
         error_count: f.error_count,
         last_error: f.last_error.clone(),
         created_at: f.created_at.clone(),
+        full_text: f.full_text,
+        scraper_selector: f.scraper_selector.clone(),
     }
 }
 
 #[derive(Serialize)]
-struct EntryJson {
+pub(crate) struct EntryJson {
     id: i64,
     feed_id: i64,
     url: String,
@@ -137,6 +142,33 @@ struct EntryJson {
     comments_url: Option<String>,
     enclosures: Vec<sluice_store::Enclosure>,
     reading_time: i64,
+    /// Why the entry is in the Filtered bin.
+    filtered_reason: Option<String>,
+    /// Raised by boost rules, lowered by demote rules.
+    score: i64,
+    /// Whether `content` is the extracted article rather than the feed's text.
+    full_text: bool,
+    /// Other feeds that carried the same story.
+    also_in: Vec<i64>,
+}
+
+/// Renders entries with the feeds their duplicates came from.
+pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResult<Vec<EntryJson>> {
+    let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
+    let mut sources = state.store.duplicate_sources(&ids).await?;
+    Ok(entries
+        .iter()
+        .map(|e| {
+            let mut json = entry_json(e);
+            if let Some(mut feeds) = sources.remove(&e.id) {
+                feeds.retain(|f| *f != e.feed_id);
+                feeds.sort_unstable();
+                feeds.dedup();
+                json.also_in = feeds;
+            }
+            json
+        })
+        .collect())
 }
 
 fn entry_json(e: &Entry) -> EntryJson {
@@ -155,11 +187,15 @@ fn entry_json(e: &Entry) -> EntryJson {
         comments_url: e.comments_url.clone(),
         enclosures: e.enclosures(),
         reading_time: e.reading_time(),
+        filtered_reason: e.filtered_reason.clone(),
+        score: e.score,
+        full_text: e.full_text_at.is_some(),
+        also_in: Vec::new(),
     }
 }
 
 /// Lets a JSON field distinguish "absent" (`None`) from `null` (`Some(None)`).
-fn double_option<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+pub(crate) fn double_option<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
@@ -362,6 +398,10 @@ struct UpdateFeedBody {
     #[serde(default, deserialize_with = "double_option")]
     category_id: Option<Option<i64>>,
     disabled: Option<bool>,
+    full_text: Option<bool>,
+    /// CSS selector for the article body; null clears it.
+    #[serde(default, deserialize_with = "double_option")]
+    scraper_selector: Option<Option<String>>,
 }
 
 async fn update_feed(
@@ -379,7 +419,17 @@ async fn update_feed(
         site_url: body.site_url,
         category_id: body.category_id,
         disabled: body.disabled,
+        full_text: body.full_text,
+        scraper_selector: body.scraper_selector,
     };
+    if let Some(Some(sel)) = &update.scraper_selector
+        && !sel.trim().is_empty()
+        && !sluice_sources::extract::valid_selector(sel)
+    {
+        return Err(ApiError::bad_request(
+            "scraper_selector is not a valid CSS selector",
+        ));
+    }
     let feed = state.store.update_feed(user.id(), id, update).await?;
     let counts = state.store.entry_counts(user.id()).await?;
     Ok(Json(feed_json(&feed, &counts.unread)))
@@ -443,6 +493,8 @@ struct EntriesQuery {
     /// Comma-separated: unread, read, removed.
     status: Option<String>,
     starred: Option<bool>,
+    /// true: only the Filtered bin; false: leave filtered entries out.
+    filtered: Option<bool>,
     feed_id: Option<i64>,
     category_id: Option<i64>,
     q: Option<String>,
@@ -494,6 +546,7 @@ async fn list_entries(
     let filter = EntryFilter {
         statuses,
         starred: q.starred,
+        filtered: q.filtered,
         feed_id: q.feed_id,
         category_id: q.category_id,
         search: q.q,
@@ -506,7 +559,7 @@ async fn list_entries(
         ..EntryFilter::default()
     };
     let (total, entries) = state.store.entries(user.id(), &filter).await?;
-    let list: Vec<_> = entries.iter().map(entry_json).collect();
+    let list = entries_json(&state, &entries).await?;
     Ok(Json(serde_json::json!({ "total": total, "entries": list })))
 }
 
@@ -515,7 +568,9 @@ async fn get_entry(
     user: NativeUser,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<EntryJson>> {
-    Ok(Json(entry_json(&state.store.entry(user.id(), id).await?)))
+    let entry = state.store.entry(user.id(), id).await?;
+    let mut list = entries_json(&state, std::slice::from_ref(&entry)).await?;
+    Ok(Json(list.remove(0)))
 }
 
 #[derive(Deserialize)]
@@ -603,6 +658,11 @@ async fn sync(
     Query(q): Query<SyncQuery>,
 ) -> ApiResult<Json<serde_json::Value>> {
     let limit = q.limit.unwrap_or(1000).clamp(1, 5000);
+    // Tombstones older than the floor are gone: an older cursor may have
+    // missed deletions, so the client must start over from 0.
+    if q.since > 0 && q.since < state.store.tombstone_floor().await? {
+        return Ok(Json(serde_json::json!({ "reset": true })));
+    }
     let changes = state
         .store
         .changes_since(user.id(), q.since.max(0), limit)
@@ -661,14 +721,18 @@ async fn sync(
             direction: Direction::Asc,
             ..EntryFilter::default()
         };
-        entries = state
-            .store
-            .entries(uid, &filter)
-            .await?
-            .1
-            .iter()
-            .map(entry_json)
-            .collect();
+        let (_, found) = state.store.entries(uid, &filter).await?;
+        // Removed entries (read and pruned, filtered, duplicates) leave the
+        // client's view, so they are reported as deletions.
+        let (removed, visible): (Vec<Entry>, Vec<Entry>) = found
+            .into_iter()
+            .partition(|e| e.status() == EntryStatus::Removed);
+        deleted.entries.extend(removed.iter().map(|e| e.id));
+        entries = entries_json(&state, &visible).await?;
+    }
+    // A first sync has nothing to delete.
+    if q.since <= 0 {
+        deleted = Deleted::default();
     }
     for list in [
         &mut deleted.feeds,
@@ -679,6 +743,7 @@ async fn sync(
     }
 
     Ok(Json(serde_json::json!({
+        "reset": false,
         "cursor": cursor,
         "has_more": has_more,
         "categories": categories,
