@@ -4,7 +4,7 @@ use regex::{Regex, RegexBuilder};
 use sluice_store::{EntryStatus, Ingest, Rule};
 
 pub const FIELDS: &[&str] = &["title", "author", "url", "content", "any"];
-pub const MATCH_TYPES: &[&str] = &["contains", "regex"];
+pub const MATCH_TYPES: &[&str] = &["contains", "words", "regex"];
 pub const ACTIONS: &[&str] = &[
     "mute",
     "mark_read",
@@ -44,6 +44,21 @@ fn matcher(match_type: &str, pattern: &str) -> Result<Matcher, RuleError> {
     }
     match match_type {
         "contains" => Ok(Matcher::Contains(pattern.to_lowercase())),
+        // Whole words or a phrase: the pattern may not continue a word on
+        // either side, except that its last word may be plural ("deal"
+        // matches "Deals" but not "ideal" or "dealer"). Spaces in it match
+        // any run of whitespace.
+        "words" => {
+            let words: Vec<String> = pattern.split_whitespace().map(regex::escape).collect();
+            RegexBuilder::new(&format!(
+                r"(?:^|[^\w])(?:{})(?:s|es|'s)?(?:$|[^\w])",
+                words.join(r"\s+")
+            ))
+            .case_insensitive(true)
+            .build()
+            .map(Matcher::Regex)
+            .map_err(|e| RuleError::Regex(e.to_string()))
+        }
         "regex" => RegexBuilder::new(pattern)
             .case_insensitive(true)
             .size_limit(1 << 20)
@@ -238,9 +253,38 @@ mod tests {
     #[test]
     fn validation() {
         assert!(validate("title", "regex", "(unclosed", "mute").is_err());
+        assert!(validate("title", "words", "deal", "mute").is_ok());
         assert!(validate("body", "contains", "x", "mute").is_err());
         assert!(validate("title", "contains", "  ", "mute").is_err());
         assert!(validate("title", "contains", "x", "delete").is_err());
         assert!(validate("any", "regex", "^ad:", "mute").is_ok());
+    }
+
+    #[test]
+    fn words_match_whole_words_only() {
+        let m = matcher("words", "deal").unwrap();
+        let hit = |s: &str| match &m {
+            Matcher::Regex(re) => re.is_match(s),
+            Matcher::Contains(_) => unreachable!(),
+        };
+        assert!(hit("Deals? No: Deal of the day"));
+        assert!(hit("deal"));
+        assert!(hit("Deals: Apple Watch $90 off"));
+        assert!(hit("A (deal)."));
+        assert!(!hit("Towards the ideal web app"));
+        assert!(!hit("dealer"));
+        let phrase = matcher("words", "  black   friday ").unwrap();
+        match phrase {
+            Matcher::Regex(re) => {
+                assert!(re.is_match("Best Black\nFriday deals"));
+                assert!(!re.is_match("blackfriday"));
+            }
+            Matcher::Contains(_) => unreachable!(),
+        }
+        let money = matcher("words", "$5").unwrap();
+        match money {
+            Matcher::Regex(re) => assert!(re.is_match("only $5 today")),
+            Matcher::Contains(_) => unreachable!(),
+        }
     }
 }

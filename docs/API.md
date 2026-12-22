@@ -122,7 +122,9 @@ most recently saved first.
 
 **Rules** have `name`, `enabled`, an optional scope (`feed_id` or
 `category_id`; neither means every feed), `field` (title, author, url,
-content, any), `match_type` (contains, or regex; both ignore case),
+content, any), `match_type` (`contains`: any text, even inside a word;
+`words`: whole words or a phrase, the last word may be plural, so "deal"
+matches "Deals" but not "ideal"; `regex`; all ignore case),
 `pattern`, `action` and `position` (lower runs first). Actions:
 
 | Action | Effect on a new entry |
