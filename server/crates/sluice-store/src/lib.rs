@@ -7,12 +7,14 @@ mod channels;
 mod entries;
 mod feeds;
 mod icons;
+mod integrations;
 pub mod model;
 mod retention;
 mod rules;
 mod saved;
 #[cfg(test)]
 mod store_tests;
+mod stream;
 mod tokens;
 mod users;
 
@@ -23,10 +25,12 @@ pub use ai::{
 pub use channels::{ChannelUpdate, UnreadCounts};
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
+pub use integrations::{REDDIT_CLIENT_ID, REDDIT_DEVICE_ID};
 pub use model::*;
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
 pub use saved::{NewPage, SAVED_CHANNEL_URL};
+pub use stream::{StreamFilter, StreamPost};
 
 use std::path::Path;
 use std::str::FromStr;

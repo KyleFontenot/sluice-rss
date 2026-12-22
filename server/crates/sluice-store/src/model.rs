@@ -84,7 +84,18 @@ pub struct Channel {
     pub icon_id: Option<i64>,
     /// When Sluice last looked for an icon, found or not.
     pub icon_checked_at: Option<String>,
+    /// What the channel is: `rss` (fetched through the feed pipeline), or
+    /// one of the kinds sluice-channels fetches (`website`, `reddit`,
+    /// `youtube`, `github`, `hackernews`, `mastodon`, `bluesky`).
+    pub channel_type: String,
+    /// Kind-specific configuration (JSON); `None` for `rss`.
+    pub config: Option<String>,
+    /// What the fetcher keeps between polls (JSON); `None` for `rss`.
+    pub fetch_state: Option<String>,
 }
+
+/// The channel type of plain feeds.
+pub const RSS_TYPE: &str = "rss";
 
 /// A channel icon. Shared by every channel whose icon has the same bytes.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -109,6 +120,11 @@ impl Channel {
     /// Whether the scheduler fetches this channel.
     pub fn is_fetched(&self) -> bool {
         self.kind == REGULAR_KIND
+    }
+
+    /// A plain RSS, Atom or JSON feed, fetched through the feed pipeline.
+    pub fn is_rss(&self) -> bool {
+        self.channel_type == RSS_TYPE
     }
 
     /// The channel's role as APIs show it: `regular`, `saved` or `digest`.
@@ -200,6 +216,8 @@ pub struct Entry {
     pub ai_confidence: Option<f64>,
     pub ai_reason: Option<String>,
     pub summary: Option<String>,
+    /// Raw engagement the source reports (points, upvotes, likes...).
+    pub engagement: Option<f64>,
 }
 
 impl Entry {
@@ -251,6 +269,8 @@ pub struct NewEntry {
     pub published_at: Option<String>,
     pub comments_url: Option<String>,
     pub enclosures: Vec<Enclosure>,
+    /// Raw engagement the source reports, for channel types that have one.
+    pub engagement: Option<f64>,
     /// Decisions made by the ingest pipeline (dedup, rules) before storing.
     pub ingest: Ingest,
 }
@@ -371,6 +391,7 @@ mod tests {
             ai_confidence: None,
             ai_reason: None,
             summary: None,
+            engagement: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

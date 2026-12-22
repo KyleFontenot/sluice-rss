@@ -16,6 +16,7 @@ fn entry(guid: &str, title: &str, content: &str, published: &str) -> NewEntry {
         published_at: Some(published.into()),
         comments_url: None,
         enclosures: vec![],
+        engagement: None,
         ingest: Ingest::default(),
     }
 }
@@ -946,4 +947,133 @@ async fn migration_0008_turns_categories_into_feeds() {
         .await
         .unwrap();
     assert_eq!(found.0, 1);
+}
+
+#[tokio::test]
+async fn stream_posts_page_by_key_even_within_one_second() {
+    let (store, user) = setup().await;
+    let channel = store
+        .create_typed_channel(
+            user.id,
+            "https://news.ycombinator.com/#hackernews",
+            Some("HN"),
+            None,
+            "hackernews",
+            Some("{\"list\":\"front\"}"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(channel.channel_type, "hackernews");
+    // Several entries in the same second, inserted so that millisecond
+    // order and id order disagree.
+    let mut entries = Vec::new();
+    for i in 0..9 {
+        let ms = 900 - i * 100;
+        let published = format!("2026-12-20T10:00:0{}.{ms:03}Z", i / 4);
+        let mut e = entry(&format!("g{i}"), &format!("t{i}"), "x", &published);
+        e.engagement = Some(f64::from(i * 10));
+        entries.push(e);
+    }
+    store
+        .upsert_entries(user.id, channel.id, &entries)
+        .await
+        .unwrap();
+    let all = store
+        .channel_posts(channel.id, None, 100, StreamFilter::default())
+        .await
+        .unwrap();
+    assert_eq!(all.len(), 9);
+    assert!(
+        all.windows(2)
+            .all(|w| (w[0].published, w[0].id) > (w[1].published, w[1].id))
+    );
+    // Paging in small batches gives the same sequence.
+    for batch in 1..5 {
+        let mut paged = Vec::new();
+        let mut before = None;
+        loop {
+            let page = store
+                .channel_posts(channel.id, before, batch, StreamFilter::default())
+                .await
+                .unwrap();
+            let Some(last) = page.last() else { break };
+            before = Some((last.published, last.id));
+            paged.extend(page);
+        }
+        assert_eq!(paged, all, "batch {batch}");
+    }
+
+    // Engagement refreshes leave read state alone.
+    let first = all.last().unwrap().id;
+    store
+        .set_entries_state(user.id, &[first], Some(EntryStatus::Read), None)
+        .await
+        .unwrap();
+    let guid = store.entry(user.id, first).await.unwrap().guid;
+    let changed = store
+        .update_engagement(channel.id, &[(guid.as_str(), 999.0)])
+        .await
+        .unwrap();
+    assert_eq!(changed, 1);
+    let e = store.entry(user.id, first).await.unwrap();
+    assert_eq!((e.engagement, e.status()), (Some(999.0), EntryStatus::Read));
+
+    // Hiding by AI verdict.
+    store
+        .set_ai_verdict(first, "ad", 0.9, "deal", None)
+        .await
+        .unwrap();
+    let hidden = store
+        .channel_posts(
+            channel.id,
+            None,
+            100,
+            StreamFilter {
+                hide_confidence: Some(0.8),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(hidden.len(), 8);
+    let since = store
+        .channel_posts_since(
+            channel.id,
+            "2026-12-20T10:00:01.000Z",
+            StreamFilter::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(since.len(), 5);
+}
+
+#[tokio::test]
+async fn integrations_and_reddit_device_id() {
+    let (store, user) = setup().await;
+    assert_eq!(
+        store.integration(user.id, REDDIT_CLIENT_ID).await.unwrap(),
+        None
+    );
+    store
+        .set_integration(user.id, REDDIT_CLIENT_ID, Some("abc"))
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .integration(user.id, REDDIT_CLIENT_ID)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("abc")
+    );
+    let device = store.reddit_device_id(user.id).await.unwrap();
+    assert!((20..=30).contains(&device.len()), "{device}");
+    assert_eq!(store.reddit_device_id(user.id).await.unwrap(), device);
+    store
+        .set_integration(user.id, REDDIT_CLIENT_ID, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        store.integration(user.id, REDDIT_CLIENT_ID).await.unwrap(),
+        None
+    );
 }

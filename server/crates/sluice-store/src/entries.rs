@@ -11,7 +11,7 @@ macro_rules! columns {
      COALESCE(e.published_at, e.created_at) AS published_at, e.created_at, e.changed_at, \
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
-     e.ai_confidence, e.ai_reason, e.summary"
+     e.ai_confidence, e.ai_reason, e.summary, e.engagement"
     };
 }
 
@@ -276,8 +276,8 @@ impl Store {
                 "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                       comments_url, enclosures, created_at, changed_at, canonical_url,
                                       content_hash, status, starred, score, filtered_reason, duplicate_of,
-                                      skip_ai)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      skip_ai, engagement)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (channel_id, guid) DO NOTHING
                  RETURNING id",
             )
@@ -301,6 +301,7 @@ impl Store {
             .bind(&i.filtered_reason)
             .bind(i.duplicate_of)
             .bind(i.skip_ai)
+            .bind(e.engagement)
             .fetch_optional(&mut *tx)
             .await?;
             if let Some((id,)) = inserted {
@@ -340,6 +341,30 @@ impl Store {
         }
         tx.commit().await?;
         Ok((outcome, ids))
+    }
+
+    /// Refreshes the engagement of entries the channel already has (by
+    /// guid). Nothing else changes: read state, rules and AI results stay.
+    /// Engagement isn't part of the sync log (it changes on every poll).
+    /// Returns how many entries changed.
+    pub async fn update_engagement(&self, channel_id: i64, items: &[(&str, f64)]) -> Result<u64> {
+        let mut changed = 0;
+        let mut tx = self.pool.begin().await?;
+        for (guid, engagement) in items {
+            changed += sqlx::query(
+                "UPDATE entries SET engagement = ?
+                 WHERE channel_id = ? AND guid = ? AND engagement IS NOT ?",
+            )
+            .bind(engagement)
+            .bind(channel_id)
+            .bind(guid)
+            .bind(engagement)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        }
+        tx.commit().await?;
+        Ok(changed)
     }
 
     /// Which of `guids` the channel already has.

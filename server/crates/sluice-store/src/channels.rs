@@ -10,7 +10,8 @@ macro_rules! columns {
     () => {
         "id, user_id, home_feed_id, feed_url, site_url, title, etag, last_modified, \
      last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
-     full_text, scraper_selector, kind, ai_triage, icon_id, icon_checked_at"
+     full_text, scraper_selector, kind, ai_triage, icon_id, icon_checked_at, channel_type, \
+     config, fetch_state"
     };
 }
 
@@ -133,6 +134,72 @@ impl Store {
         .fetch_one(&self.pool)
         .await
         .map_err(|e| StoreError::unique(e, "already subscribed to this feed"))
+    }
+
+    /// Adds a channel of another type than `rss` (see [`Channel::channel_type`]),
+    /// in no Feed. `feed_url` identifies it (unique per user); `config` is
+    /// its JSON configuration.
+    pub async fn create_typed_channel(
+        &self,
+        user_id: i64,
+        feed_url: &str,
+        title: Option<&str>,
+        site_url: Option<&str>,
+        channel_type: &str,
+        config: Option<&str>,
+    ) -> Result<Channel> {
+        sqlx::query_as::<_, Channel>(concat!(
+            "INSERT INTO channels (user_id, feed_url, title, site_url, kind, channel_type, config)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             RETURNING ",
+            columns!()
+        ))
+        .bind(user_id)
+        .bind(feed_url)
+        .bind(title)
+        .bind(site_url)
+        .bind(REGULAR_KIND)
+        .bind(channel_type)
+        .bind(config)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| StoreError::unique(e, "already subscribed to this channel"))
+    }
+
+    /// Replaces a typed channel's configuration (and with it the address
+    /// that identifies it), forgets what the fetcher remembered and makes
+    /// the channel due now.
+    pub async fn set_channel_config(
+        &self,
+        user_id: i64,
+        id: i64,
+        feed_url: &str,
+        config: &str,
+    ) -> Result<Channel> {
+        sqlx::query_as::<_, Channel>(concat!(
+            "UPDATE channels SET config = ?, feed_url = ?, fetch_state = NULL, next_check_at = ?
+             WHERE id = ? AND user_id = ? RETURNING ",
+            columns!()
+        ))
+        .bind(config)
+        .bind(feed_url)
+        .bind(time::now_string())
+        .bind(id)
+        .bind(user_id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| StoreError::unique(e, "already subscribed to this channel"))?
+        .ok_or(StoreError::NotFound)
+    }
+
+    /// Stores what a typed channel's fetcher keeps between polls.
+    pub async fn set_fetch_state(&self, channel_id: i64, fetch_state: Option<&str>) -> Result<()> {
+        sqlx::query("UPDATE channels SET fetch_state = ? WHERE id = ?")
+            .bind(fetch_state)
+            .bind(channel_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     pub async fn update_channel(
