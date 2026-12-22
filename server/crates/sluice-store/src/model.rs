@@ -92,6 +92,19 @@ pub struct Channel {
     pub config: Option<String>,
     /// What the fetcher keeps between polls (JSON); `None` for `rss`.
     pub fetch_state: Option<String>,
+    /// Other keys the channel answers to in lookups (JSON array of
+    /// strings), e.g. the YouTube handle a channel id was resolved from.
+    pub lookup_keys: Option<String>,
+}
+
+impl Channel {
+    /// [`Channel::lookup_keys`] as a list.
+    pub fn extra_lookup_keys(&self) -> Vec<String> {
+        self.lookup_keys
+            .as_deref()
+            .and_then(|k| serde_json::from_str(k).ok())
+            .unwrap_or_default()
+    }
 }
 
 /// The channel type of plain feeds.

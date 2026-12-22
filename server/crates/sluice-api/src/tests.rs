@@ -313,6 +313,18 @@ async fn subscribe_read_star_sync_and_opml() {
         .send(Method::POST, "/api/v1/opml", &auth, Body::from(opml))
         .await;
     assert_eq!(report["already_subscribed"], 1);
+    assert_eq!(report["created"], 0);
+    assert_eq!(report["invalid"], json!([]));
+    let bad = r#"<?xml version="1.0"?><opml version="2.0"><body>
+        <outline text="Bad" xmlUrl="ftp://example.com/feed.xml"/></body></opml>"#;
+    let (status, report) = t
+        .send(Method::POST, "/api/v1/opml", &auth, Body::from(bad))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        report,
+        json!({"created": 0, "already_subscribed": 0, "invalid": ["ftp://example.com/feed.xml"]})
+    );
 
     // Deleting the feed shows up as deletions in sync.
     let feed_id = feed["id"].as_i64().unwrap();

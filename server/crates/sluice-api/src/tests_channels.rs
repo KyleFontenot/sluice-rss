@@ -256,13 +256,113 @@ async fn channel_config_patch_and_json() {
 }
 
 #[tokio::test]
+async fn auto_titles_follow_config_changes() {
+    let c = Ctx::new().await;
+    let channel = c.hn_channel(100).await;
+    let uri = format!("/api/v1/channels/{}", channel.id);
+    // a title Sluice made from the config
+    c.t.store
+        .update_channel(
+            1,
+            channel.id,
+            sluice_store::ChannelUpdate {
+                title: Some("Hacker News front page (100+ points)".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let (status, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": 150}}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["title"], "Hacker News front page (150+ points)");
+    let (_, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": null}}))
+        .await;
+    assert_eq!(body["title"], "Hacker News front page");
+    // a title the user chose stays, even when sent along with a config change
+    let (_, body) = c
+        .call(
+            Method::PATCH,
+            &uri,
+            json!({"title": "Big HN", "config": {"min_score": 300}}),
+        )
+        .await;
+    assert_eq!(body["title"], "Big HN");
+    let (_, body) = c
+        .call(Method::PATCH, &uri, json!({"config": {"min_score": 500}}))
+        .await;
+    assert_eq!(body["title"], "Big HN");
+}
+
+#[tokio::test]
+async fn lookup_finds_a_channel_by_the_handle_it_was_added_with() {
+    let c = Ctx::new().await;
+    let handle = "https://www.youtube.com/@veritasium";
+    let lookup = |input: &'static str| {
+        let c = &c;
+        async move {
+            let (_, body) = c
+                .call(
+                    Method::POST,
+                    "/api/v1/channels/lookup",
+                    json!({ "input": input }),
+                )
+                .await;
+            body["candidates"][0].clone()
+        }
+    };
+    let first = lookup(handle).await;
+    assert_eq!(first["kind"], "youtube", "{first}");
+    assert_eq!(first["subscribed_channel_id"], Value::Null);
+    // Subscribing resolves the handle to a channel id (network), and keeps
+    // the handle's keys next to it: stored here the way subscribe_spec does.
+    let config = json!({"target": {"type": "channel", "id": "UCHnyfMqiRRG1u-2MsSQLbXA"}});
+    let channel =
+        c.t.store
+            .create_typed_channel(
+                1,
+                "https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA#youtube:target.id=UCHnyfMqiRRG1u-2MsSQLbXA&target.type=channel",
+                Some("Veritasium"),
+                None,
+                "youtube",
+                Some(&config.to_string()),
+            )
+            .await
+            .unwrap();
+    let asked: sluice_channels::ChannelSpec =
+        serde_json::from_value(first["spec"].clone()).unwrap();
+    c.t.store
+        .add_lookup_keys(channel.id, &sluice_channels::lookup_keys(&asked.config))
+        .await
+        .unwrap();
+    for input in [handle, "youtube.com/@Veritasium"] {
+        assert_eq!(
+            lookup(input).await["subscribed_channel_id"],
+            channel.id,
+            "{input}"
+        );
+    }
+    // and by its channel id, as before
+    let by_id = lookup("https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA").await;
+    assert_eq!(by_id["subscribed_channel_id"], channel.id);
+    assert_eq!(
+        lookup("https://www.youtube.com/@other").await["subscribed_channel_id"],
+        Value::Null
+    );
+}
+
+#[tokio::test]
 async fn subscribe_with_an_rss_spec_and_weight() {
     let c = Ctx::new().await;
     let (_, feed) = c
         .call(Method::POST, "/api/v1/feeds", json!({"title": "Morning"}))
         .await;
     let feed_url = feed_server().await;
-    let spec = json!({"config": {"kind": "rss", "config": {"url": feed_url}}});
+    // The fetch_url a client sends is ignored: the config's url is fetched.
+    let spec = json!({"config": {"kind": "rss", "config": {"url": feed_url}},
+                      "fetch_url": "http://127.0.0.1:9/elsewhere.xml"});
     let (status, body) = c
         .call(
             Method::POST,
@@ -273,6 +373,7 @@ async fn subscribe_with_an_rss_spec_and_weight() {
     assert_eq!(status, StatusCode::CREATED, "{body}");
     assert_eq!(body["channel_type"], "rss");
     assert_eq!(body["unread_count"], 3);
+    assert_eq!(body["url"], feed_url);
     let (_, members) = c
         .call(
             Method::GET,

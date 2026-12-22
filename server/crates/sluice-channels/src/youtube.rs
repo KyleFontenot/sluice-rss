@@ -23,7 +23,7 @@ use crate::{
 
 const FEEDS: &str = "https://www.youtube.com/feeds/videos.xml";
 
-fn feed_url(target: &YoutubeTarget) -> Option<String> {
+pub(crate) fn feed_url(target: &YoutubeTarget) -> Option<String> {
     match target {
         YoutubeTarget::Channel { id } => Some(format!("{FEEDS}?channel_id={id}")),
         YoutubeTarget::Playlist { id } => Some(format!("{FEEDS}?playlist_id={}", http::enc(id))),

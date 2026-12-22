@@ -184,7 +184,7 @@ fn base(instance: &str) -> String {
     format!("https://{}", instance.trim_end_matches('/'))
 }
 
-fn rss_url(c: &MastodonConfig) -> String {
+pub(crate) fn rss_url(c: &MastodonConfig) -> String {
     match &c.target {
         MastodonTarget::Account { username, .. } => {
             format!("{}/@{username}.rss", base(&c.instance))
@@ -193,7 +193,7 @@ fn rss_url(c: &MastodonConfig) -> String {
     }
 }
 
-fn api_url(c: &MastodonConfig) -> Option<String> {
+pub(crate) fn api_url(c: &MastodonConfig) -> Option<String> {
     match &c.target {
         MastodonTarget::Account { id: Some(id), .. } => Some(format!(
             "{}/api/v1/accounts/{id}/statuses?limit=40&exclude_replies=true&exclude_reblogs=true",
@@ -206,6 +206,10 @@ fn api_url(c: &MastodonConfig) -> Option<String> {
             enc(tag)
         )),
     }
+}
+
+pub(crate) fn hashtag_title(tag: &str, instance: &str) -> String {
+    format!("#{tag} on {instance}")
 }
 
 pub(crate) async fn resolve(
@@ -243,7 +247,7 @@ pub(crate) async fn resolve(
             }
         }
         MastodonTarget::Hashtag { tag } => {
-            spec_title = Some(format!("#{tag} on {}", c.instance));
+            spec_title = Some(hashtag_title(tag, &c.instance));
             site_url = Some(format!("{}/tags/{tag}", base(&c.instance)));
             let url = api_url(c).expect("hashtags have an API URL");
             match http::get_body(http, &url, http::ACCEPT_JSON).await {

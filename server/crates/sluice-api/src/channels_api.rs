@@ -32,34 +32,43 @@ pub fn router() -> Router<AppState> {
         .route("/integrations", get(get_integrations).put(put_integrations))
 }
 
-/// Which of the user's channels `spec` already is, if any.
+/// Which of the user's channels `spec` already is, if any. Offline: a
+/// feed or page by its address, other kinds by their lookup keys, which
+/// include those of what the user asked for when the channel was added (so
+/// a YouTube `@handle` finds the channel it resolved to).
 fn subscribed(channels: &[Channel], spec: &ChannelSpec) -> Option<i64> {
     let same_url = |a: &str, b: &str| a.trim_end_matches('/') == b.trim_end_matches('/');
-    let config = spec.config.config_json();
+    let wanted = sluice_channels::lookup_keys(&spec.config);
     channels
         .iter()
         .filter(|c| c.is_fetched())
-        .find(|c| match &spec.config {
-            ChannelConfig::Rss(rss) => {
-                c.is_rss()
-                    && (same_url(&c.feed_url, &rss.url)
-                        || spec
-                            .fetch_url
-                            .as_deref()
-                            .is_some_and(|u| same_url(&c.feed_url, u)))
-            }
-            ChannelConfig::Website(w) => {
-                c.channel_type == ChannelKind::Website.as_str() && same_url(&c.feed_url, &w.url)
-            }
-            _ => {
-                c.channel_type == spec.kind().as_str()
-                    && c.config
-                        .as_deref()
-                        .and_then(|j| serde_json::from_str::<serde_json::Value>(j).ok())
-                        .is_some_and(|stored| stored == config)
-            }
+        .find(|c| {
+            let by_url = match &spec.config {
+                ChannelConfig::Rss(rss) => {
+                    c.is_rss()
+                        && (same_url(&c.feed_url, &rss.url)
+                            || spec
+                                .fetch_url
+                                .as_deref()
+                                .is_some_and(|u| same_url(&c.feed_url, u)))
+                }
+                ChannelConfig::Website(w) => {
+                    c.channel_type == ChannelKind::Website.as_str() && same_url(&c.feed_url, &w.url)
+                }
+                _ => false,
+            };
+            by_url || channel_keys(c).iter().any(|k| wanted.contains(k))
         })
         .map(|c| c.id)
+}
+
+/// Every lookup key of a stored channel: its config's and the extra ones.
+fn channel_keys(c: &Channel) -> Vec<String> {
+    let mut keys = c.extra_lookup_keys();
+    if let Ok(spec) = sluice_sources::typed::spec_of(c) {
+        keys.extend(sluice_channels::lookup_keys(&spec.config));
+    }
+    keys
 }
 
 #[derive(Deserialize)]

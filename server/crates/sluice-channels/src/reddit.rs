@@ -395,14 +395,17 @@ pub(crate) fn urls(c: &RedditConfig) -> Vec<(String, bool)> {
     out
 }
 
-pub(crate) fn resolve(c: &RedditConfig) -> ChannelSpec {
-    let title = match &c.target {
+pub(crate) fn title(c: &RedditConfig) -> String {
+    match &c.target {
         RedditTarget::Subreddit { name } => format!("r/{name}"),
         RedditTarget::User { name } => format!("u/{name}"),
-    };
+    }
+}
+
+pub(crate) fn resolve(c: &RedditConfig) -> ChannelSpec {
     ChannelSpec {
         fetch_url: urls(c).first().map(|(u, _)| u.clone()),
-        title: Some(title),
+        title: Some(title(c)),
         site_url: Some(site_url(c)),
         icon_url: None,
         config: ChannelConfig::Reddit(c.clone()),

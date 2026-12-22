@@ -142,19 +142,26 @@ fn convert(p: &Value) -> Option<FetchedPost> {
     Some(post.with_engagement(engagement))
 }
 
-fn author_feed_url(actor: &str) -> String {
+pub(crate) fn author_feed_url(actor: &str) -> String {
     format!(
         "{PUBLIC_API}/app.bsky.feed.getAuthorFeed?actor={}&filter=posts_no_replies&limit=50",
         enc(actor)
     )
 }
 
-fn search_url(tag: &str, limit: u32) -> String {
+pub(crate) fn search_url(tag: &str, limit: u32) -> String {
     format!(
         "{SEARCH_API}/app.bsky.feed.searchPosts?q={}&sort=latest&limit={limit}",
         enc(&format!("#{tag}"))
     )
 }
+
+pub(crate) fn hashtag_title(tag: &str) -> String {
+    format!("#{tag} on Bluesky")
+}
+
+/// Hashtag channels fetch this many posts.
+pub(crate) const HASHTAG_LIMIT: u32 = 50;
 
 pub(crate) async fn resolve(
     http: &reqwest::Client,
@@ -204,8 +211,8 @@ pub(crate) async fn resolve(
                 Err(e) => return Err(e),
             }
             Ok(ChannelSpec {
-                fetch_url: Some(search_url(tag, 50)),
-                title: Some(format!("#{tag} on Bluesky")),
+                fetch_url: Some(search_url(tag, HASHTAG_LIMIT)),
+                title: Some(hashtag_title(tag)),
                 site_url: Some(format!("https://bsky.app/hashtag/{tag}")),
                 icon_url: None,
                 config: ChannelConfig::Bluesky(c.clone()),
@@ -220,7 +227,7 @@ pub(crate) async fn fetch(
 ) -> Result<FetchOutcome, ChannelError> {
     let url = match &c.target {
         BlueskyTarget::Account { actor, .. } => author_feed_url(actor),
-        BlueskyTarget::Hashtag { tag } => search_url(tag, 50),
+        BlueskyTarget::Hashtag { tag } => search_url(tag, HASHTAG_LIMIT),
     };
     let body = http::get_body(http, &url, http::ACCEPT_JSON).await?;
     let posts = parse_feed(&body.bytes, c.min_score)?;

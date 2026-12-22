@@ -131,7 +131,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /saved` | `{url}` | 201 entry: saves any web page for later (see below) |
 | `POST /entries/mark-read` | `{channel_id? or feed_id?, before?}` | `{changed}`; `feed_id` covers the Feed's channels; `before` limits to entries first seen by then |
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
-| `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}`. Outlines are channels and folders are Feeds (created by title when missing; a channel you already have joins the folder's Feed). Export writes each Feed as a folder (a channel in two Feeds appears in both) and channels in no Feed at the top level; only `rss` channels are exported (other types have no OPML form) |
+| `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}` (see [OPML](#opml)) |
 | `GET /icons/{id}` | | the icon's bytes with its `Content-Type`; **no auth needed** (see below) |
 
 Entries carry `channel_id`, `filtered_reason` (why it's in the Filtered
@@ -156,7 +156,13 @@ the new value next time it loads the entry.
 
 where `config.kind` is the type and `config.config` the type's settings
 (the channel's `config` once subscribed). Everything but `config` is
-optional; send a spec back exactly as it came.
+optional. A client may change `config` (e.g. a threshold slider) and send
+the spec back with the other fields as they were: the server derives
+`fetch_url` from `config` for every type (for `rss` and `website` it is
+`config.url`; a `fetch_url` sent by the client is never fetched), and the
+title too where it follows from the config (Hacker News, Reddit, GitHub,
+hashtags), so `POST /channels {spec}` and `POST /channels/preview {spec}`
+always act on the config.
 
 | Type | `config` | Notes |
 |---|---|---|
@@ -180,10 +186,16 @@ each poll: a post Sluice already has only gets its `engagement` refreshed
 config (`null` removes a key, e.g. `{"config": {"min_score": null}}`),
 validates the result against the type (400 if invalid, or for an `rss`
 channel), changes `url` to match, forgets what the fetcher remembered and
-checks the channel again within a minute. Entries already stored stay.
+checks the channel again within a minute. Entries already stored stay. A
+title Sluice made from the config (e.g. "Hacker News front page (100+
+points)") follows the new config; a title you set yourself stays. (Sluice
+tells them apart by comparing the current title with the one the old
+config would get.)
 
-A failed check sets `last_error` and `error_count` as for feeds. When a
-service refuses Sluice (Reddit's network block, rate limits) the error says
+A failed check sets `last_error` and `error_count` as for feeds; a
+failure of Sluice's own database during a check (e.g. busy) is not the
+channel's error: it isn't recorded and the check is retried within a few
+minutes. When a service refuses Sluice (Reddit's network block, rate limits) the error says
 so in words a person can act on, and the next try waits at least 6 hours.
 
 ### Adding channels
@@ -216,9 +228,17 @@ fails is simply left out.
 
 Candidates are best first; `confidence` is `high`, `medium`, `low` or
 `guess`. `source` is `bluesky`, `mastodon`, `itunes` or `guess`;
-`followers` is what the directory reports, when it does. `subscribed_channel_id` is set when you already have that channel
-(same type and config; for feeds and pages, the same address). Nothing is
-fetched, so a candidate may still fail to resolve. 400 for an empty input.
+`followers` is what the directory reports, when it does.
+`subscribed_channel_id` is set when you already have that channel: same
+type and config, ignoring case where the service does (subreddit,
+account, repository names) and what resolution fills in (a Mastodon
+account id, a Bluesky DID for its handle); for feeds and pages, the same
+address. A channel also matches what it was added as when that resolved
+to something else: a YouTube `@handle` or custom URL matches the channel
+id it resolved to, a GitHub repository its releases even when it fell back
+to tags, a site address the feed it led to. (Channels added before Sluice
+kept these keys only match by their resolved form.) Nothing is fetched,
+so a candidate may still fail to resolve. 400 for an empty input.
 
 **`POST /channels/preview {spec}` or `{input}`** resolves the channel (a
 YouTube handle to its channel id, a page to the feed it advertises, ...)
@@ -228,7 +248,7 @@ subscribing to the returned `spec` right after doesn't fetch again.
 
 ```json
 {
-  "spec": {...}, "kind": "hackernews", "title": "Hacker News: front page, 100+ points",
+  "spec": {...}, "kind": "hackernews", "title": "Hacker News front page (100+ points)",
   "site_url": "https://news.ycombinator.com/", "icon_url": "...",
   "posts": [{"title": "...", "url": "...", "published": "...", "image": null, "engagement": 312}],
   "posts_per_week": 140.5, "last_post_at": "...",
@@ -548,6 +568,37 @@ clients see it too.
   most 15, from the public HN APIs; no account needed). Each story gets a
   summary of its article and of its discussion, then an overview of the
   whole digest.
+
+### OPML
+
+`GET /api/v1/opml` exports your channels: each Feed is a folder (a channel
+in two Feeds appears in both) and channels in no Feed are at the top
+level. Only `rss` channels are exported (other types have no OPML form).
+
+`POST /api/v1/opml` imports the OPML document sent as the raw body (any
+content type). Every outline with an `xmlUrl` becomes a channel, without
+fetching it (the scheduler checks new channels right away); its folder is
+a Feed, found by title (ignoring case) or created, which the channel joins.
+A channel you already have joins the folder's Feed too. Answer (200):
+
+```json
+{"created": 12, "already_subscribed": 3, "invalid": ["ftp://example.com/feed.xml"]}
+```
+
+- `created` (number): outlines that became new channels.
+- `already_subscribed` (number): outlines whose address you already had,
+  including an address repeated in the document (e.g. in two folders).
+- `invalid` (**array of strings**, possibly empty): the `xmlUrl` of each
+  outline skipped because it isn't an http(s) address, as written in the
+  document, in document order. An address without a scheme is read as
+  `https://`.
+
+400 if the body isn't UTF-8 or isn't OPML. The Miniflux route
+(`POST /v1/import`) imports the same way and answers 201 `{"message":
+"Feeds imported successfully", "created", "existing", "skipped"}` with
+`existing` = `already_subscribed` and `skipped` = `[{"feed_url": "...",
+"error": "invalid URL"}]` for each entry of `invalid` (Miniflux itself
+answers only `message`).
 
 ### Delta sync
 

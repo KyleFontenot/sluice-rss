@@ -30,6 +30,17 @@ fn flavor(track: &GithubTrack) -> Flavor {
     })
 }
 
+/// `owner/repo releases`, `owner/repo commits on main`...
+pub(crate) fn title(c: &GithubConfig) -> String {
+    let what = match &c.track {
+        GithubTrack::Releases => "releases".to_owned(),
+        GithubTrack::Tags => "tags".to_owned(),
+        GithubTrack::Commits { branch: None } => "commits".to_owned(),
+        GithubTrack::Commits { branch: Some(b) } => format!("commits on {b}"),
+    };
+    format!("{}/{} {what}", c.owner, c.repo)
+}
+
 pub(crate) async fn resolve(
     http: &reqwest::Client,
     c: &GithubConfig,
@@ -58,13 +69,7 @@ pub(crate) async fn resolve(
         if entries == 0 && i < last {
             continue;
         }
-        let what = match &track {
-            GithubTrack::Releases => "releases".to_owned(),
-            GithubTrack::Tags => "tags".to_owned(),
-            GithubTrack::Commits { branch: None } => "commits".to_owned(),
-            GithubTrack::Commits { branch: Some(b) } => format!("commits on {b}"),
-        };
-        spec.title = Some(format!("{}/{} {what}", c.owner, c.repo));
+        spec.title = Some(title(&config));
         spec.site_url = Some(format!("https://github.com/{}/{}", c.owner, c.repo));
         spec.icon_url = Some(format!("https://github.com/{}.png", c.owner));
         return Ok(spec);

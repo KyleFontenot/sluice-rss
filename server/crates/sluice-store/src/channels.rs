@@ -11,7 +11,7 @@ macro_rules! columns {
         "id, user_id, home_feed_id, feed_url, site_url, title, etag, last_modified, \
      last_checked_at, next_check_at, error_count, last_error, created_at, disabled, \
      full_text, scraper_selector, kind, ai_triage, icon_id, icon_checked_at, channel_type, \
-     config, fetch_state"
+     config, fetch_state, lookup_keys"
     };
 }
 
@@ -190,6 +190,42 @@ impl Store {
         .await
         .map_err(|e| StoreError::unique(e, "already subscribed to this channel"))?
         .ok_or(StoreError::NotFound)
+    }
+
+    /// Adds keys the channel also answers to in lookups (see
+    /// [`Channel::lookup_keys`]); ones it has are not repeated.
+    pub async fn add_lookup_keys(&self, channel_id: i64, keys: &[String]) -> Result<()> {
+        if keys.is_empty() {
+            return Ok(());
+        }
+        let mut tx = self.begin_write().await?;
+        let current: Option<(Option<String>,)> =
+            sqlx::query_as("SELECT lookup_keys FROM channels WHERE id = ?")
+                .bind(channel_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        let Some((current,)) = current else {
+            return Err(StoreError::NotFound);
+        };
+        let mut all: Vec<String> = current
+            .as_deref()
+            .and_then(|k| serde_json::from_str(k).ok())
+            .unwrap_or_default();
+        let before = all.len();
+        for k in keys {
+            if !all.contains(k) {
+                all.push(k.clone());
+            }
+        }
+        if all.len() != before {
+            sqlx::query("UPDATE channels SET lookup_keys = ? WHERE id = ?")
+                .bind(serde_json::to_string(&all).unwrap_or_default())
+                .bind(channel_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Stores what a typed channel's fetcher keeps between polls.

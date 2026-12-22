@@ -343,6 +343,13 @@ impl Engine {
             }
             self.ingest(&channel, resolved.parsed.entries.clone(), true)
                 .await?;
+            // A site address that led to this feed finds it in lookups too.
+            self.store
+                .add_lookup_keys(
+                    channel.id,
+                    &extra_keys(&rss_config(input), &rss_config(&channel.feed_url)),
+                )
+                .await?;
             self.store
                 .record_fetch_ok(
                     channel.id,
@@ -996,7 +1003,7 @@ impl Engine {
     }
 
     /// Resolves and fetches a channel without storing anything. Kept a few
-    /// minutes (by the spec asked for and by the resolved spec) so that a
+    /// minutes (by the config asked for and by the resolved one) so that a
     /// subscribe right after reuses it. A service refusing Sluice is not an
     /// error here: the preview says so in `blocked`.
     pub async fn preview(
@@ -1004,7 +1011,16 @@ impl Engine {
         user_id: i64,
         spec: &ChannelSpec,
     ) -> Result<Arc<Preview>, ChannelError> {
-        let key = serde_json::to_string(spec).unwrap_or_default();
+        let spec = &sluice_channels::canonical(spec);
+        // Keyed by user and config: everything else in a spec is derived
+        // from those (Reddit credentials are per user).
+        let cache_key = |spec: &ChannelSpec| {
+            format!(
+                "{user_id}:{}",
+                serde_json::to_string(&spec.config).unwrap_or_default()
+            )
+        };
+        let key = cache_key(spec);
         if let Some(found) = self.cached_preview(&key) {
             return Ok(found);
         }
@@ -1044,7 +1060,7 @@ impl Engine {
             Err(e) => return Err(e),
         };
         let preview = Arc::new(preview);
-        let resolved_key = serde_json::to_string(&preview.spec).unwrap_or_default();
+        let resolved_key = cache_key(&preview.spec);
         let mut cache = self
             .previews
             .lock()
@@ -1173,10 +1189,11 @@ impl Engine {
         for id in feed_ids {
             self.store.feed(user_id, *id).await?;
         }
+        // What the config says, never the client's fetch_url or a title
+        // derived from an earlier config.
+        let spec = &sluice_channels::canonical(spec);
         let rss_url = |spec: &ChannelSpec| match &spec.config {
-            sluice_channels::ChannelConfig::Rss(c) => {
-                Some(spec.fetch_url.clone().unwrap_or_else(|| c.url.clone()))
-            }
+            sluice_channels::ChannelConfig::Rss(c) => Some(c.url.clone()),
             _ => None,
         };
         if let Some(url) = rss_url(spec) {
@@ -1228,6 +1245,11 @@ impl Engine {
                 self.store.add_to_feed(user_id, *id, channel.id).await?;
             }
             self.set_weights(user_id, channel.id, feed_ids, weight)
+                .await?;
+            // What the user asked for finds the channel in lookups even
+            // when it resolved to another config (a YouTube @handle).
+            self.store
+                .add_lookup_keys(channel.id, &extra_keys(&spec.config, &resolved.config))
                 .await?;
             if let Some(message) = &preview.blocked {
                 let next = self.next_check_after_error(&channel, true);
@@ -1291,7 +1313,7 @@ impl Engine {
             sluice_channels::ChannelConfig::Website(c) => c.url.clone(),
             other => typed::identity_url(base, other),
         };
-        let updated = self
+        let mut updated = self
             .store
             .set_channel_config(
                 user_id,
@@ -1300,6 +1322,28 @@ impl Engine {
                 &parsed.config_json().to_string(),
             )
             .await?;
+        // A title Sluice made from the old config follows the new one; a
+        // title the user chose stays.
+        let old_auto = typed::spec_of(&channel)
+            .ok()
+            .and_then(|s| sluice_channels::auto_title(&s.config));
+        let auto = channel.title.is_none() || channel.title == old_auto;
+        if auto
+            && let Some(title) = sluice_channels::auto_title(&parsed)
+            && channel.title.as_deref() != Some(title.as_str())
+        {
+            updated = self
+                .store
+                .update_channel(
+                    user_id,
+                    channel_id,
+                    sluice_store::ChannelUpdate {
+                        title: Some(title),
+                        ..sluice_store::ChannelUpdate::default()
+                    },
+                )
+                .await?;
+        }
         self.wake();
         Ok(updated)
     }
@@ -1608,6 +1652,25 @@ impl Engine {
         }
         Ok(opml::export(&list))
     }
+}
+
+/// An rss config for an address, for lookup keys.
+fn rss_config(url: &str) -> sluice_channels::ChannelConfig {
+    sluice_channels::ChannelConfig::Rss(sluice_channels::RssConfig {
+        url: url.to_owned(),
+    })
+}
+
+/// The lookup keys of `asked` that `resolved` doesn't already have.
+fn extra_keys(
+    asked: &sluice_channels::ChannelConfig,
+    resolved: &sluice_channels::ChannelConfig,
+) -> Vec<String> {
+    let have = sluice_channels::lookup_keys(resolved);
+    sluice_channels::lookup_keys(asked)
+        .into_iter()
+        .filter(|k| !have.contains(k))
+        .collect()
 }
 
 /// Whether the channel's icon is due a look: never looked for, or not for 30 days.
