@@ -131,9 +131,20 @@ async fn serve() -> anyhow::Result<()> {
     let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx.clone()));
     let ai_worker = tokio::spawn(std::sync::Arc::clone(&ai).run(stop_rx));
 
-    let app = sluice_api::router(
+    let mut app = sluice_api::router(
         AppState::new(engine, ai, config.trust_proxy).with_base_url(config.base_url.clone()),
     );
+    if let Some(dir) = &config.web_dir {
+        if dir.join("index.html").is_file() {
+            tracing::info!(dir = %dir.display(), "serving web app at /");
+            app = sluice_api::with_web_app(app, dir);
+        } else {
+            tracing::warn!(
+                dir = %dir.display(),
+                "SLUICE_WEB_DIR has no index.html: not serving a web app"
+            );
+        }
+    }
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("binding {}", config.listen))?;
