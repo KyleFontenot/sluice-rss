@@ -1,0 +1,39 @@
+# Sluice as a rootless Podman systemd user service.
+# Install: make -C deploy install   (see deploy/README.md)
+
+[Unit]
+Description=Sluice feed server
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=sluice
+# Locally built image. For a published release use, for example:
+#   Image=ghcr.io/OWNER/sluice-rss:latest
+#   AutoUpdate=registry
+Image=localhost/sluice-rss:latest
+AutoUpdate=local
+
+# pasta with host loopback mapped to host.containers.internal (169.254.1.2), so
+# Sluice can reach services that listen only on the host's 127.0.0.1, such as
+# llama-swap at http://host.containers.internal:8012/v1.
+Network=pasta:--map-host-loopback,169.254.1.2
+Volume=sluice-data.volume:/data
+# Localhost only (8080 on the host is taken by OpenWebUI); public traffic
+# arrives through the Cloudflare Tunnel.
+PublishPort=127.0.0.1:8090:8080
+EnvironmentFile=%h/.config/sluice/sluice.env
+
+HealthCmd=/sluice healthcheck
+HealthInterval=30s
+HealthStartPeriod=10s
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+
+[Service]
+Restart=always
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

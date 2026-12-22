@@ -1,0 +1,39 @@
+# Sluice container image.
+# Build from the repo root or this directory:
+#   podman build -t localhost/sluice-rss:latest server/
+
+# ---- build: static musl binary -------------------------------------------
+FROM docker.io/library/rust:1-alpine AS build
+RUN apk add --no-cache musl-dev ca-certificates
+WORKDIR /src
+
+# Cache dependencies separately from the source.
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked --bin sluice \
+ && cp target/release/sluice /sluice
+
+# Empty data directory owned by the runtime user; Podman copies this ownership
+# into a fresh named volume mounted at /data.
+RUN mkdir -p /rootfs/data && chown 65532:65532 /rootfs/data
+
+# ---- runtime: nothing but the binary and CA roots -------------------------
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build --chown=65532:65532 /rootfs/data /data
+COPY --from=build /sluice /sluice
+
+USER 65532:65532
+ENV SLUICE_LISTEN=0.0.0.0:8080 \
+    SLUICE_DATA_DIR=/data
+EXPOSE 8080
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/sluice", "healthcheck"]
+
+LABEL org.opencontainers.image.title="Sluice" \
+      org.opencontainers.image.description="Self-hosted feed server with curation, compatible with Miniflux and Google Reader clients"
+
+ENTRYPOINT ["/sluice"]
+CMD ["serve"]

@@ -1,0 +1,22 @@
+[package]
+name = "sluice-server"
+description = "The Sluice feed server binary"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sluice"
+path = "src/main.rs"
+
+[dependencies]
+sluice-core.workspace = true
+sluice-store.workspace = true
+sluice-api.workspace = true
+anyhow.workspace = true
+axum.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

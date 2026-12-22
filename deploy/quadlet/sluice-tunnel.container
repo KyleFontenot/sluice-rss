@@ -1,0 +1,28 @@
+# Cloudflare Tunnel publishing Sluice at https://sluice.kylefontenot.com.
+# In the Cloudflare dashboard, give the tunnel a public hostname
+#   sluice.kylefontenot.com  ->  http://host.containers.internal:8090
+# and put its token in ~/.config/sluice/tunnel.env as TUNNEL_TOKEN=...
+
+[Unit]
+Description=Cloudflare Tunnel for Sluice
+Requires=sluice.service
+After=sluice.service
+
+[Container]
+ContainerName=sluice-tunnel
+Image=docker.io/cloudflare/cloudflared:latest
+AutoUpdate=registry
+# Same loopback mapping as Sluice: the tunnel reaches Sluice's localhost-only
+# published port through host.containers.internal.
+Network=pasta:--map-host-loopback,169.254.1.2
+EnvironmentFile=%h/.config/sluice/tunnel.env
+Exec=tunnel --no-autoupdate run
+NoNewPrivileges=true
+DropCapability=ALL
+ReadOnly=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,152 @@
+//! SQLite storage for Sluice: connection setup and embedded migrations.
+
+use std::path::Path;
+use std::str::FromStr;
+use std::time::Duration;
+
+use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
+
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("database error: {0}")]
+    Database(#[from] sqlx::Error),
+    #[error("migration failed: {0}")]
+    Migrate(#[from] sqlx::migrate::MigrateError),
+}
+
+/// Handle to the database. Cheap to clone.
+#[derive(Clone, Debug)]
+pub struct Store {
+    pool: SqlitePool,
+}
+
+impl Store {
+    /// Opens (creating if needed) the database file at `path` and applies any
+    /// pending migrations.
+    pub async fn open(path: &Path) -> Result<Self, StoreError> {
+        let options = SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true);
+        Self::connect(options, 8).await
+    }
+
+    /// Opens a private in-memory database, for tests.
+    pub async fn open_in_memory() -> Result<Self, StoreError> {
+        // One connection only: every connection to `:memory:` is a separate database.
+        Self::connect(SqliteConnectOptions::from_str("sqlite::memory:")?, 1).await
+    }
+
+    async fn connect(
+        options: SqliteConnectOptions,
+        max_connections: u32,
+    ) -> Result<Self, StoreError> {
+        let options = options
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Normal)
+            .foreign_keys(true)
+            .busy_timeout(Duration::from_secs(5));
+
+        let pool = SqlitePoolOptions::new()
+            .max_connections(max_connections)
+            .connect_with(options)
+            .await?;
+
+        MIGRATOR.run(&pool).await?;
+        tracing::debug!("database migrations applied");
+        Ok(Self { pool })
+    }
+
+    pub fn pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
+    /// Cheap liveness check used by `/healthz`.
+    pub async fn ping(&self) -> Result<(), StoreError> {
+        sqlx::query("SELECT 1").execute(&self.pool).await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn migrations_apply_and_schema_works() {
+        let store = Store::open_in_memory().await.unwrap();
+        store.ping().await.unwrap();
+        let pool = store.pool();
+
+        sqlx::query("INSERT INTO users (username, password_hash) VALUES ('me', 'x')")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO feeds (user_id, feed_url) VALUES (1, 'https://example.com/feed.xml')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO entries (user_id, feed_id, guid, url, title, content)
+             VALUES (1, 1, 'g1', 'https://example.com/a', 'Woodworking joints', '<p>Dovetails and mortises</p>')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+
+        // Full-text index is kept in step by triggers.
+        let (hits,): (i64,) =
+            sqlx::query_as("SELECT count(*) FROM entries_fts WHERE entries_fts MATCH 'dovetails'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(hits, 1);
+
+        // Every entry write lands in the change log the sync API reads from.
+        let (changes,): (i64,) =
+            sqlx::query_as("SELECT count(*) FROM changes WHERE object_type = 'entry'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(changes, 1);
+
+        // Deleting the feed cascades to its entries and leaves a tombstone.
+        sqlx::query("DELETE FROM feeds WHERE id = 1")
+            .execute(pool)
+            .await
+            .unwrap();
+        let (left,): (i64,) = sqlx::query_as("SELECT count(*) FROM entries")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 0);
+        let (tombstones,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM changes WHERE op = 'delete' AND object_type = 'entry'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(tombstones, 1);
+    }
+
+    #[tokio::test]
+    async fn duplicate_guid_in_same_feed_is_rejected() {
+        let store = Store::open_in_memory().await.unwrap();
+        let pool = store.pool();
+        sqlx::query("INSERT INTO users (username, password_hash) VALUES ('me', 'x')")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO feeds (user_id, feed_url) VALUES (1, 'https://example.com/f')")
+            .execute(pool)
+            .await
+            .unwrap();
+        let insert = "INSERT INTO entries (user_id, feed_id, guid, url) VALUES (1, 1, 'same', 'https://example.com/a')";
+        sqlx::query(insert).execute(pool).await.unwrap();
+        assert!(sqlx::query(insert).execute(pool).await.is_err());
+    }
+}
