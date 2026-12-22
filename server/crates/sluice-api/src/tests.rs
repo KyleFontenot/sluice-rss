@@ -919,6 +919,24 @@ async fn rules_filtered_bin_and_rescue() {
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 
+    // Every match type can be stored (the table's CHECK constraint agrees).
+    for match_type in ["contains", "words", "regex"] {
+        let (status, body) = t
+            .json(Method::POST, "/api/v1/rules", &auth, json!({"field": "title", "match_type": match_type, "pattern": "zzz-never", "action": "mark_read"}))
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{match_type}: {body}");
+        let id = body["id"].as_i64().unwrap();
+        let (status, _) = t
+            .send(
+                Method::DELETE,
+                &format!("/api/v1/rules/{id}"),
+                &auth,
+                Body::empty(),
+            )
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+
     // Preview first, then save and run over stored entries.
     let (_, preview) = t
         .json(
