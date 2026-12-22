@@ -1,0 +1,25 @@
+[package]
+name = "sluice-sources"
+description = "Feed fetching, parsing, discovery, OPML and the refresh scheduler for Sluice"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sluice-core.workspace = true
+sluice-store.workspace = true
+ammonia.workspace = true
+chrono.workspace = true
+feed-rs.workspace = true
+opml.workspace = true
+reqwest.workspace = true
+scraper.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true

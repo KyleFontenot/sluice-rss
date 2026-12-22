@@ -3,7 +3,12 @@
 //! `sluice` (or `sluice serve`) runs the server. `sluice healthcheck` asks a
 //! running server for `/healthz` and exits non-zero if it is unhealthy; the
 //! container's health check uses it, since the image has no curl.
+//!
+//! `sluice user ...` and `sluice token ...` manage accounts against the same
+//! database, e.g. `podman exec -it sluice /sluice user create kyle --admin`.
 
+use std::io::{BufRead, IsTerminal, Write};
+use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -11,6 +16,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use sluice_api::AppState;
 use sluice_core::Config;
+use sluice_sources::Engine;
 use sluice_store::Store;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -29,6 +35,34 @@ enum Command {
     Serve,
     /// Check a running server's /healthz and exit 0 if it is healthy.
     Healthcheck,
+    /// Manage user accounts.
+    #[command(subcommand)]
+    User(UserCommand),
+    /// Manage API tokens (for clients that take an API key).
+    #[command(subcommand)]
+    Token(TokenCommand),
+}
+
+#[derive(Subcommand)]
+enum UserCommand {
+    /// Create a user. The password is read from standard input.
+    Create {
+        username: String,
+        #[arg(long)]
+        admin: bool,
+    },
+    /// Set a user's password (read from standard input) and sign out all their devices.
+    Password { username: String },
+}
+
+#[derive(Subcommand)]
+enum TokenCommand {
+    /// Create a token and print it once.
+    Create { username: String, name: String },
+    /// List a user's tokens.
+    List { username: String },
+    /// Revoke a token by id.
+    Revoke { username: String, id: i64 },
 }
 
 #[tokio::main]
@@ -37,6 +71,8 @@ async fn main() -> ExitCode {
     let result = match cli.command.unwrap_or(Command::Serve) {
         Command::Serve => serve().await,
         Command::Healthcheck => healthcheck().await,
+        Command::User(cmd) => user_command(cmd).await,
+        Command::Token(cmd) => token_command(cmd).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -45,6 +81,15 @@ async fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+async fn open_store(config: &Config) -> anyhow::Result<Store> {
+    std::fs::create_dir_all(&config.data_dir)
+        .with_context(|| format!("creating data directory {}", config.data_dir.display()))?;
+    let db_path = config.database_path();
+    Store::open(&db_path)
+        .await
+        .with_context(|| format!("opening database {}", db_path.display()))
 }
 
 async fn serve() -> anyhow::Result<()> {
@@ -56,16 +101,30 @@ async fn serve() -> anyhow::Result<()> {
         .init();
 
     let config = Config::from_env()?;
-    std::fs::create_dir_all(&config.data_dir)
-        .with_context(|| format!("creating data directory {}", config.data_dir.display()))?;
+    let store = open_store(&config).await?;
+    tracing::info!(path = %config.database_path().display(), "database ready");
 
-    let db_path = config.database_path();
-    let store = Store::open(&db_path)
-        .await
-        .with_context(|| format!("opening database {}", db_path.display()))?;
-    tracing::info!(path = %db_path.display(), "database ready");
+    if let Some((username, password)) = &config.bootstrap_admin
+        && store.user_count().await? == 0
+    {
+        create_user(&store, username, password, true).await?;
+        tracing::info!(username, "created admin user from SLUICE_ADMIN_USERNAME");
+    }
+    if store.user_count().await? == 0 {
+        tracing::warn!(
+            "no users yet: set SLUICE_ADMIN_USERNAME and SLUICE_ADMIN_PASSWORD, or run `sluice user create <name> --admin`"
+        );
+    }
 
-    let app = sluice_api::router(AppState { store });
+    let engine = Engine::new(
+        store,
+        config.poll_interval_minutes,
+        config.fetch_concurrency,
+    )?;
+    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx));
+
+    let app = sluice_api::router(AppState::new(engine, config.trust_proxy));
     let listener = TcpListener::bind(config.listen)
         .await
         .with_context(|| format!("binding {}", config.listen))?;
@@ -73,13 +132,118 @@ async fn serve() -> anyhow::Result<()> {
         version = sluice_core::VERSION,
         listen = %config.listen,
         base_url = config.base_url.as_deref().unwrap_or("(unset)"),
+        trust_proxy = config.trust_proxy,
         "sluice listening"
     );
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+    let _ = stop_tx.send(true);
+    let _ = tokio::time::timeout(Duration::from_secs(10), scheduler).await;
     tracing::info!("shut down cleanly");
+    Ok(())
+}
+
+async fn create_user(
+    store: &Store,
+    username: &str,
+    password: &str,
+    admin: bool,
+) -> anyhow::Result<()> {
+    let username = username.trim();
+    anyhow::ensure!(!username.is_empty(), "username must not be empty");
+    anyhow::ensure!(
+        password.chars().count() >= 8,
+        "password must be at least 8 characters"
+    );
+    let password = password.to_owned();
+    let hash =
+        tokio::task::spawn_blocking(move || sluice_core::auth::hash_password(&password)).await??;
+    store.create_user(username, &hash, admin).await?;
+    Ok(())
+}
+
+/// Reads a password from standard input (one line). Prompts when interactive;
+/// note the input is not hidden.
+fn read_password() -> anyhow::Result<String> {
+    if std::io::stdin().is_terminal() {
+        eprint!("Password (input is visible): ");
+        std::io::stderr().flush()?;
+    }
+    let mut line = String::new();
+    std::io::stdin().lock().read_line(&mut line)?;
+    Ok(line.trim_end_matches(['\r', '\n']).to_owned())
+}
+
+async fn user_command(cmd: UserCommand) -> anyhow::Result<()> {
+    let store = open_store(&Config::from_env()?).await?;
+    match cmd {
+        UserCommand::Create { username, admin } => {
+            create_user(&store, &username, &read_password()?, admin).await?;
+            println!("Created user {username}.");
+        }
+        UserCommand::Password { username } => {
+            let user = store
+                .user_by_username(&username)
+                .await?
+                .with_context(|| format!("no user named {username}"))?;
+            let password = read_password()?;
+            anyhow::ensure!(
+                password.chars().count() >= 8,
+                "password must be at least 8 characters"
+            );
+            let hash =
+                tokio::task::spawn_blocking(move || sluice_core::auth::hash_password(&password))
+                    .await??;
+            store.set_password_hash(user.id, &hash).await?;
+            let revoked = store.revoke_all_tokens(user.id).await?;
+            println!("Password changed; {revoked} device token(s) revoked.");
+        }
+    }
+    Ok(())
+}
+
+async fn token_command(cmd: TokenCommand) -> anyhow::Result<()> {
+    let store = open_store(&Config::from_env()?).await?;
+    let find = |username: String| {
+        let store = store.clone();
+        async move {
+            store
+                .user_by_username(&username)
+                .await?
+                .with_context(|| format!("no user named {username}"))
+        }
+    };
+    match cmd {
+        TokenCommand::Create { username, name } => {
+            let user = find(username).await?;
+            let token = sluice_core::auth::new_token()?;
+            store.create_token(user.id, &name, &token.hash).await?;
+            println!("{}", token.plaintext);
+            eprintln!("Store this token now; it can't be shown again.");
+        }
+        TokenCommand::List { username } => {
+            let user = find(username).await?;
+            for t in store.tokens(user.id).await? {
+                println!(
+                    "{}\t{}\tcreated {}\tlast used {}",
+                    t.id,
+                    t.name,
+                    t.created_at,
+                    t.last_used_at.as_deref().unwrap_or("never")
+                );
+            }
+        }
+        TokenCommand::Revoke { username, id } => {
+            let user = find(username).await?;
+            store.revoke_token(user.id, id).await?;
+            println!("Revoked token {id}.");
+        }
+    }
     Ok(())
 }
 

@@ -1,9 +1,18 @@
 //! HTTP surface of Sluice.
 //!
-//! Three API families will hang off this router, all thin layers over the same
-//! core: the native API (`/api/v1`), a Miniflux-compatible API (`/v1`) and a
-//! Google Reader-compatible API (`/accounts/ClientLogin`, `/reader/api/0`).
-//! Phase 0 only serves the health check.
+//! Three API families share one store and engine:
+//! - native API at `/api/v1` (for Tailrace),
+//! - Miniflux-compatible API at `/v1`,
+//! - Google Reader-compatible API at `/accounts/ClientLogin` and `/reader/api/0`.
+
+mod auth;
+mod error;
+mod greader;
+mod miniflux;
+mod native;
+mod params;
+
+use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -11,17 +20,40 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
+use sluice_sources::Engine;
 use sluice_store::Store;
 use tower_http::trace::TraceLayer;
+
+pub use auth::LoginLimiter;
 
 #[derive(Clone)]
 pub struct AppState {
     pub store: Store,
+    pub engine: Arc<Engine>,
+    pub limiter: Arc<LoginLimiter>,
+    /// Trust `CF-Connecting-IP` / `X-Forwarded-For` for client addresses.
+    pub trust_proxy: bool,
+}
+
+impl AppState {
+    pub fn new(engine: Arc<Engine>, trust_proxy: bool) -> Self {
+        Self {
+            store: engine.store().clone(),
+            engine,
+            limiter: Arc::new(LoginLimiter::default()),
+            trust_proxy,
+        }
+    }
 }
 
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
+        // Miniflux serves its health check here; some clients probe it.
+        .route("/healthcheck", get(|| async { "OK" }))
+        .nest("/api/v1", native::router())
+        .nest("/v1", miniflux::router())
+        .merge(greader::router())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
@@ -57,36 +89,4 @@ async fn healthz(State(state): State<AppState>) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::body::{Body, to_bytes};
-    use axum::http::Request;
-    use tower::ServiceExt;
-
-    #[tokio::test]
-    async fn healthz_reports_ok() {
-        let store = Store::open_in_memory().await.unwrap();
-        let app = router(AppState { store });
-
-        let res = app
-            .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::OK);
-
-        let body: serde_json::Value =
-            serde_json::from_slice(&to_bytes(res.into_body(), 1024).await.unwrap()).unwrap();
-        assert_eq!(body["status"], "ok");
-        assert_eq!(body["version"], sluice_core::VERSION);
-    }
-
-    #[tokio::test]
-    async fn unknown_routes_are_404() {
-        let store = Store::open_in_memory().await.unwrap();
-        let res = router(AppState { store })
-            .oneshot(Request::get("/v1/me").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(res.status(), StatusCode::NOT_FOUND);
-    }
-}
+mod tests;

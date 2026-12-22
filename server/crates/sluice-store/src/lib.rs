@@ -1,4 +1,20 @@
-//! SQLite storage for Sluice: connection setup and embedded migrations.
+//! SQLite storage for Sluice: connection setup, embedded migrations, and the
+//! queries every API layer shares.
+
+mod categories;
+mod changes;
+mod entries;
+mod feeds;
+pub mod model;
+#[cfg(test)]
+mod store_tests;
+mod tokens;
+mod users;
+
+pub use categories::{CategoryWithCounts, DEFAULT_CATEGORY};
+pub use entries::{Direction, EntryFilter, EntryOrder, MarkScope, UpsertOutcome};
+pub use feeds::{FeedUpdate, UnreadCounts};
+pub use model::*;
 
 use std::path::Path;
 use std::str::FromStr;
@@ -15,7 +31,25 @@ pub enum StoreError {
     Database(#[from] sqlx::Error),
     #[error("migration failed: {0}")]
     Migrate(#[from] sqlx::migrate::MigrateError),
+    #[error("not found")]
+    NotFound,
+    #[error("{0}")]
+    Conflict(String),
 }
+
+impl StoreError {
+    /// Turns a UNIQUE constraint violation into `Conflict(message)`.
+    fn unique(err: sqlx::Error, message: &str) -> Self {
+        if let sqlx::Error::Database(db) = &err
+            && db.is_unique_violation()
+        {
+            return Self::Conflict(message.to_owned());
+        }
+        Self::Database(err)
+    }
+}
+
+pub type Result<T, E = StoreError> = std::result::Result<T, E>;
 
 /// Handle to the database. Cheap to clone.
 #[derive(Clone, Debug)]
@@ -51,6 +85,9 @@ impl Store {
 
         let pool = SqlitePoolOptions::new()
             .max_connections(max_connections)
+            // Keep one connection alive: an in-memory database dies with its last connection.
+            .min_connections(1)
+            .idle_timeout(None)
             .connect_with(options)
             .await?;
 

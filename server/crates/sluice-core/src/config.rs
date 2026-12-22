@@ -17,6 +17,16 @@ pub struct Config {
     /// Public base URL, e.g. `https://sluice.kylefontenot.com` (`SLUICE_BASE_URL`).
     /// Used when the server has to print links to itself.
     pub base_url: Option<String>,
+    /// Default minutes between checks of a healthy feed (`SLUICE_POLL_INTERVAL_MINUTES`).
+    pub poll_interval_minutes: u32,
+    /// Feeds fetched at the same time (`SLUICE_FETCH_CONCURRENCY`).
+    pub fetch_concurrency: usize,
+    /// Created on startup when the database has no users yet
+    /// (`SLUICE_ADMIN_USERNAME` and `SLUICE_ADMIN_PASSWORD`).
+    pub bootstrap_admin: Option<(String, String)>,
+    /// Trust `CF-Connecting-IP` / `X-Forwarded-For` for the client address, as
+    /// when running behind Cloudflare Tunnel (`SLUICE_TRUST_PROXY`).
+    pub trust_proxy: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +35,12 @@ pub enum ConfigError {
     InvalidListen { var: &'static str, value: String },
     #[error("{var} must start with http:// or https://: {value:?}")]
     InvalidBaseUrl { var: &'static str, value: String },
+    #[error("{var} must be a positive whole number: {value:?}")]
+    InvalidNumber { var: &'static str, value: String },
+    #[error("{var} must be true or false: {value:?}")]
+    InvalidBool { var: &'static str, value: String },
+    #[error("SLUICE_ADMIN_USERNAME and SLUICE_ADMIN_PASSWORD must be set together")]
+    PartialAdmin,
 }
 
 impl Config {
@@ -64,10 +80,51 @@ impl Config {
             None => None,
         };
 
+        let number = |var: &'static str, default: u64| -> Result<u64, ConfigError> {
+            match get(var) {
+                None => Ok(default),
+                Some(v) => v
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or(ConfigError::InvalidNumber { var, value: v }),
+            }
+        };
+        let poll_interval_minutes =
+            u32::try_from(number("SLUICE_POLL_INTERVAL_MINUTES", 30)?).unwrap_or(u32::MAX);
+        let fetch_concurrency =
+            usize::try_from(number("SLUICE_FETCH_CONCURRENCY", 8)?).unwrap_or(8);
+
+        let bootstrap_admin = match (
+            get("SLUICE_ADMIN_USERNAME"),
+            lookup("SLUICE_ADMIN_PASSWORD"),
+        ) {
+            (Some(u), Some(p)) if !p.is_empty() => Some((u, p)),
+            (None, None) => None,
+            (None, Some(p)) if p.is_empty() => None,
+            _ => return Err(ConfigError::PartialAdmin),
+        };
+
+        let trust_proxy = match get("SLUICE_TRUST_PROXY").map(|v| v.to_ascii_lowercase()) {
+            None => false,
+            Some(v) if matches!(v.as_str(), "1" | "true" | "yes" | "on") => true,
+            Some(v) if matches!(v.as_str(), "0" | "false" | "no" | "off") => false,
+            Some(v) => {
+                return Err(ConfigError::InvalidBool {
+                    var: "SLUICE_TRUST_PROXY",
+                    value: v,
+                });
+            }
+        };
+
         Ok(Self {
             listen,
             data_dir,
             base_url,
+            poll_interval_minutes,
+            fetch_concurrency,
+            bootstrap_admin,
+            trust_proxy,
         })
     }
 
@@ -120,6 +177,32 @@ mod tests {
         assert!(matches!(
             config(&[("SLUICE_BASE_URL", "sluice.example.com")]),
             Err(ConfigError::InvalidBaseUrl { .. })
+        ));
+    }
+
+    #[test]
+    fn numbers_bools_and_admin() {
+        let c = config(&[
+            ("SLUICE_POLL_INTERVAL_MINUTES", "15"),
+            ("SLUICE_TRUST_PROXY", "true"),
+            ("SLUICE_ADMIN_USERNAME", "kyle"),
+            ("SLUICE_ADMIN_PASSWORD", "pw with spaces "),
+        ])
+        .unwrap();
+        assert_eq!(c.poll_interval_minutes, 15);
+        assert!(c.trust_proxy);
+        // Passwords are not trimmed.
+        assert_eq!(
+            c.bootstrap_admin,
+            Some(("kyle".into(), "pw with spaces ".into()))
+        );
+        assert!(matches!(
+            config(&[("SLUICE_POLL_INTERVAL_MINUTES", "0")]),
+            Err(ConfigError::InvalidNumber { .. })
+        ));
+        assert!(matches!(
+            config(&[("SLUICE_ADMIN_USERNAME", "kyle")]),
+            Err(ConfigError::PartialAdmin)
         ));
     }
 

@@ -13,16 +13,30 @@ repository = "https://github.com/KyleFontenot/sluice-rss"
 sluice-core = { path = "crates/sluice-core" }
 sluice-store = { path = "crates/sluice-store" }
 sluice-api = { path = "crates/sluice-api" }
+sluice-sources = { path = "crates/sluice-sources" }
 
+ammonia = "4"
 anyhow = "1"
-thiserror = "2"
-axum = "0.8"
+argon2 = "0.6"
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.23"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
+feed-rs = "3"
+getrandom = "0.4"
+hex = "0.4"
+opml = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "charset", "http2"] }
+scraper = "0.29"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "io-util", "time"] }
-tower-http = { version = "0.7", features = ["trace"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "io-util", "time", "sync"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["trace", "cors"] }
+url = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
