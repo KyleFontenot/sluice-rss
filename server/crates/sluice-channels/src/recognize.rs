@@ -1,0 +1,1087 @@
+//! Parsing user input into candidate channels. Pure: no network.
+//!
+//! Accepted input, besides full URLs of every supported site:
+//!
+//! | input                                  | candidate                                   |
+//! |----------------------------------------|---------------------------------------------|
+//! | `r/woodworking`, `/r/x`, `r/a+b`       | subreddit                                   |
+//! | `u/name`, `/u/name`, `/user/name`      | Reddit user                                 |
+//! | `r/woodworking 500`, `r/x top 1k`      | … with `min_score` 500 / sort top           |
+//! | `hn`, `hn 100`, `hn show 50`, `Hacker News front page with 100+ points` | Hacker News list + `min_score` |
+//! | `@user@instance.social`                | Mastodon account                            |
+//! | `#tag@instance.social`                 | Mastodon hashtag                            |
+//! | `@handle` (no dot)                     | YouTube handle                              |
+//! | `@name.bsky.social`, `name.bsky.social`, `@domain.tld`, `did:plc:…` | Bluesky account |
+//! | `#tag`                                 | Bluesky hashtag, then Mastodon hashtag on mastodon.social |
+//! | `github:owner/repo`, `gh:owner/repo`   | GitHub releases (then tags, commits)        |
+//! | `owner/repo`                           | GitHub, low confidence                      |
+//! | `UC…` (24-char channel id)             | YouTube channel                             |
+//! | `example.com`, `example.com/blog`      | like `https://…`                            |
+//! | a bare name (`woodworking`, `The Verge`) | guesses (`r/woodworking`, `https://theverge.com`) with [`Confidence::Guess`]; use [`crate::search`] for a real pick-list |
+//!
+//! A trailing threshold (`500`, `500+`, `>=500`, `1k`, `100 points`,
+//! `min 50`) sets `min_score` on kinds that support it (reddit, hackernews,
+//! mastodon, bluesky); a Reddit sort word (`hot`, `new`, `rising`, `top`)
+//! sets the listing.
+
+use url::Url;
+
+use crate::types::*;
+
+/// Parses `input` into candidate channels, most likely first. Empty when the
+/// input can't be a channel.
+pub fn recognize(input: &str) -> Vec<Candidate> {
+    let input = input.trim();
+    if input.is_empty() {
+        return Vec::new();
+    }
+    if let Some(c) = hackernews_phrase(input) {
+        return vec![c];
+    }
+
+    // Split off trailing modifiers ("r/x top 500").
+    let mut tokens: Vec<&str> = input.split_whitespace().collect();
+    let mut mods = Modifiers::default();
+    if tokens.len() > 1
+        && let Some(m) = Modifiers::parse(&tokens[1..])
+    {
+        mods = m;
+        tokens.truncate(1);
+    }
+    let head = tokens.join(" ");
+
+    let mut out = if tokens.len() == 1 {
+        single(&head, &mods)
+    } else {
+        Vec::new()
+    };
+    if out.is_empty() {
+        out = name_guesses(&head, &mods);
+    }
+    dedupe(out)
+}
+
+/// True when the input looks like a name rather than an address: the
+/// candidates `recognize` returns for it are only guesses, so offer
+/// [`crate::search`] results.
+pub fn is_name_query(input: &str) -> bool {
+    let c = recognize(input);
+    !c.is_empty() && c.iter().all(|c| c.confidence == Confidence::Guess)
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+struct Modifiers {
+    min_score: Option<i64>,
+    sort: Option<RedditSort>,
+}
+
+impl Modifiers {
+    /// Parses words after the channel: a number and/or a Reddit sort.
+    /// `None` when any word isn't a modifier.
+    fn parse(words: &[&str]) -> Option<Self> {
+        let mut m = Self::default();
+        for w in words {
+            let w = w.to_ascii_lowercase();
+            let w = w.trim_matches(|c| c == ',' || c == '.');
+            if matches!(
+                w,
+                "points"
+                    | "point"
+                    | "pts"
+                    | "upvotes"
+                    | "votes"
+                    | "score"
+                    | "min"
+                    | "min_score"
+                    | "with"
+                    | "at"
+                    | "least"
+                    | "+"
+                    | "or"
+                    | "more"
+                    | "over"
+                    | "above"
+            ) {
+                continue;
+            }
+            if let Some(sort) = reddit_sort(w) {
+                if m.sort.replace(sort).is_some() {
+                    return None;
+                }
+                continue;
+            }
+            let n = parse_threshold(w)?;
+            if m.min_score.replace(n).is_some() {
+                return None;
+            }
+        }
+        Some(m)
+    }
+
+    fn apply(&self, mut config: ChannelConfig) -> ChannelConfig {
+        match &mut config {
+            ChannelConfig::Reddit(c) => {
+                if self.min_score.is_some() {
+                    c.min_score = self.min_score;
+                }
+                if let Some(s) = self.sort {
+                    c.sort = s;
+                }
+            }
+            ChannelConfig::Hackernews(c) if self.min_score.is_some() => {
+                c.min_score = self.min_score
+            }
+            ChannelConfig::Mastodon(c) if self.min_score.is_some() => c.min_score = self.min_score,
+            ChannelConfig::Bluesky(c) if self.min_score.is_some() => c.min_score = self.min_score,
+            _ => {}
+        }
+        config
+    }
+}
+
+fn reddit_sort(w: &str) -> Option<RedditSort> {
+    Some(match w {
+        "hot" => RedditSort::Hot,
+        "new" => RedditSort::New,
+        "rising" => RedditSort::Rising,
+        "top" => RedditSort::Top,
+        _ => return None,
+    })
+}
+
+/// "500", "500+", ">500", ">=500", "≥500", "1k", "1.5k".
+fn parse_threshold(w: &str) -> Option<i64> {
+    let w = w
+        .trim_start_matches(">=")
+        .trim_start_matches('≥')
+        .trim_start_matches('>')
+        .trim_end_matches('+');
+    if let Some(k) = w.strip_suffix('k') {
+        let n: f64 = k.parse().ok()?;
+        return (n.is_finite() && n >= 0.0).then(|| (n * 1000.0).round() as i64);
+    }
+    let n: i64 = w.parse().ok()?;
+    (n >= 0).then_some(n)
+}
+
+fn cand(
+    config: ChannelConfig,
+    mods: &Modifiers,
+    label: String,
+    confidence: Confidence,
+) -> Candidate {
+    let config = mods.apply(config);
+    let title = label_title(&config);
+    let mut spec = ChannelSpec::new(config);
+    spec.title = title;
+    Candidate {
+        spec,
+        label,
+        confidence,
+    }
+}
+
+/// A title hint shown before resolution.
+fn label_title(config: &ChannelConfig) -> Option<String> {
+    Some(match config {
+        ChannelConfig::Reddit(c) => match &c.target {
+            RedditTarget::Subreddit { name } => format!("r/{name}"),
+            RedditTarget::User { name } => format!("u/{name}"),
+        },
+        ChannelConfig::Github(c) => format!("{}/{}", c.owner, c.repo),
+        ChannelConfig::Hackernews(c) => hn_title(c),
+        ChannelConfig::Mastodon(c) => match &c.target {
+            MastodonTarget::Account { username, .. } => format!("@{username}@{}", c.instance),
+            MastodonTarget::Hashtag { tag } => format!("#{tag} on {}", c.instance),
+        },
+        ChannelConfig::Bluesky(c) => match &c.target {
+            BlueskyTarget::Account { actor, .. } => format!("@{actor}"),
+            BlueskyTarget::Hashtag { tag } => format!("#{tag} on Bluesky"),
+        },
+        ChannelConfig::Youtube(c) => match &c.target {
+            YoutubeTarget::Handle { handle } => format!("@{handle}"),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+pub(crate) fn hn_title(c: &HackernewsConfig) -> String {
+    let list = match c.list {
+        HnList::Front => "front page",
+        HnList::Newest => "newest",
+        HnList::Best => "best",
+        HnList::Show => "Show HN",
+        HnList::Ask => "Ask HN",
+    };
+    match c.min_score {
+        Some(n) => format!("Hacker News {list} ({n}+ points)"),
+        None => format!("Hacker News {list}"),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Hacker News phrases
+
+fn hackernews_phrase(input: &str) -> Option<Candidate> {
+    let lower = input.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|w| !w.is_empty())
+        .collect();
+    let first = *words.first()?;
+    let (rest_start, from_url) = if matches!(first, "hn" | "hackernews" | "ycombinator") {
+        (1, None)
+    } else if first == "hacker" && words.get(1) == Some(&"news") {
+        (2, None)
+    } else if first.contains("news.ycombinator.com") {
+        (1, Some(first))
+    } else {
+        return None;
+    };
+
+    let mut list = None;
+    if let Some(u) = from_url {
+        let with_scheme = if u.contains("://") {
+            u.to_owned()
+        } else {
+            format!("https://{u}")
+        };
+        let url = Url::parse(&with_scheme).ok()?;
+        list = Some(match url.path().trim_end_matches('/') {
+            "" | "/news" | "/front" => HnList::Front,
+            "/newest" => HnList::Newest,
+            "/best" => HnList::Best,
+            "/show" | "/shownew" => HnList::Show,
+            "/ask" => HnList::Ask,
+            _ => HnList::Front,
+        });
+    }
+    let mut min_score = None;
+    for w in &words[rest_start..] {
+        let set = match *w {
+            "front" | "frontpage" | "home" | "top" => Some(HnList::Front),
+            "new" | "newest" | "latest" => Some(HnList::Newest),
+            "best" => Some(HnList::Best),
+            "show" => Some(HnList::Show),
+            "ask" => Some(HnList::Ask),
+            _ => None,
+        };
+        if let Some(l) = set {
+            list.get_or_insert(l);
+        } else if let Some(n) = parse_threshold(w) {
+            min_score.get_or_insert(n);
+        }
+        // Other words ("page", "with", "points", "hn") are filler.
+    }
+    let config = HackernewsConfig {
+        list: list.unwrap_or_default(),
+        min_score,
+    };
+    let label = hn_title(&config);
+    let mut spec = ChannelSpec::new(ChannelConfig::Hackernews(config));
+    spec.title = Some(label.clone());
+    Some(Candidate {
+        spec,
+        label,
+        confidence: Confidence::High,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Single-token input
+
+fn single(token: &str, mods: &Modifiers) -> Vec<Candidate> {
+    let lower = token.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return match Url::parse(token) {
+            Ok(url) if url.host_str().is_some() => from_url(&url, mods),
+            _ => Vec::new(),
+        };
+    }
+    if let Some(rest) = lower
+        .strip_prefix("github:")
+        .or_else(|| lower.strip_prefix("gh:"))
+    {
+        let rest = &token[token.len() - rest.len()..];
+        let url = format!("https://github.com/{}", rest.trim_start_matches('/'));
+        return Url::parse(&url)
+            .ok()
+            .map(|u| github_url(&u, mods))
+            .unwrap_or_default();
+    }
+    if let Some(c) = reddit_shorthand(token, mods) {
+        return vec![c];
+    }
+    if let Some(rest) = token.strip_prefix('@') {
+        return at_handle(rest, mods);
+    }
+    if let Some(rest) = token.strip_prefix('#') {
+        return hashtag(rest, mods);
+    }
+    if lower.starts_with("did:plc:") || lower.starts_with("did:web:") {
+        return vec![bluesky_account(token, mods, Confidence::High)];
+    }
+    if lower.ends_with(".bsky.social") && valid_host(&lower) {
+        return vec![bluesky_account(&lower, mods, Confidence::High)];
+    }
+    if is_youtube_channel_id(token) {
+        return vec![cand(
+            ChannelConfig::Youtube(YoutubeConfig {
+                target: YoutubeTarget::Channel {
+                    id: token.to_owned(),
+                },
+            }),
+            mods,
+            format!("YouTube channel {token}"),
+            Confidence::Medium,
+        )];
+    }
+    // user@instance.social without the leading @.
+    if let Some((user, host)) = token.split_once('@')
+        && is_username(user)
+        && valid_host(host)
+    {
+        return vec![mastodon_account(host, user, mods, Confidence::Low)];
+    }
+    // A host, with or without a path.
+    let host_part = token.split(['/', '?', '#']).next().unwrap_or("");
+    if valid_host(host_part)
+        && let Ok(url) = Url::parse(&format!("https://{token}"))
+    {
+        return from_url(&url, mods);
+    }
+    // owner/repo
+    if let Some((owner, repo)) = token.split_once('/')
+        && !matches!(owner.to_ascii_lowercase().as_str(), "r" | "u" | "user")
+        && is_github_owner(owner)
+        && is_github_repo(repo)
+    {
+        return vec![github(
+            owner,
+            repo,
+            GithubTrack::Releases,
+            mods,
+            Confidence::Low,
+        )];
+    }
+    Vec::new()
+}
+
+fn reddit_shorthand(token: &str, mods: &Modifiers) -> Option<Candidate> {
+    let t = token.trim_start_matches('/').trim_end_matches('/');
+    let (prefix, name) = t.split_once('/')?;
+    let target = match prefix.to_ascii_lowercase().as_str() {
+        "r" => RedditTarget::Subreddit {
+            name: valid_subreddit(name)?.to_owned(),
+        },
+        "u" | "user" => RedditTarget::User {
+            name: valid_reddit_user(name)?.to_owned(),
+        },
+        _ => return None,
+    };
+    Some(reddit(target, None, mods, Confidence::High))
+}
+
+fn reddit(
+    target: RedditTarget,
+    sort: Option<RedditSort>,
+    mods: &Modifiers,
+    confidence: Confidence,
+) -> Candidate {
+    let label = match &target {
+        RedditTarget::Subreddit { name } => format!("Subreddit r/{name}"),
+        RedditTarget::User { name } => format!("Reddit user u/{name}"),
+    };
+    cand(
+        ChannelConfig::Reddit(RedditConfig {
+            target,
+            sort: sort.unwrap_or_default(),
+            min_score: None,
+        }),
+        mods,
+        label,
+        confidence,
+    )
+}
+
+fn at_handle(rest: &str, mods: &Modifiers) -> Vec<Candidate> {
+    // @user@instance
+    if let Some((user, host)) = rest.split_once('@') {
+        return if is_username(user) && valid_host(host) {
+            vec![mastodon_account(host, user, mods, Confidence::High)]
+        } else {
+            Vec::new()
+        };
+    }
+    if rest.contains('.') {
+        let lower = rest.to_ascii_lowercase();
+        return if valid_host(&lower) {
+            vec![bluesky_account(&lower, mods, Confidence::Medium)]
+        } else {
+            Vec::new()
+        };
+    }
+    if is_youtube_handle(rest) {
+        return vec![youtube_handle(rest, mods, Confidence::Medium)];
+    }
+    Vec::new()
+}
+
+fn hashtag(rest: &str, mods: &Modifiers) -> Vec<Candidate> {
+    if let Some((tag, host)) = rest.split_once('@') {
+        return if is_tag(tag) && valid_host(host) {
+            vec![mastodon_tag(host, tag, mods, Confidence::High)]
+        } else {
+            Vec::new()
+        };
+    }
+    if !is_tag(rest) {
+        return Vec::new();
+    }
+    vec![
+        cand(
+            ChannelConfig::Bluesky(BlueskyConfig {
+                target: BlueskyTarget::Hashtag {
+                    tag: rest.to_owned(),
+                },
+                min_score: None,
+            }),
+            mods,
+            format!("#{rest} on Bluesky"),
+            Confidence::Low,
+        ),
+        mastodon_tag("mastodon.social", rest, mods, Confidence::Low),
+    ]
+}
+
+// ---------------------------------------------------------------------------
+// URLs
+
+fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    let bare = host
+        .trim_start_matches("www.")
+        .trim_start_matches("m.")
+        .to_owned();
+    let segs: Vec<&str> = url
+        .path_segments()
+        .map(|s| s.filter(|p| !p.is_empty()).collect())
+        .unwrap_or_default();
+
+    let specific = match bare.as_str() {
+        "reddit.com" | "old.reddit.com" | "new.reddit.com" | "np.reddit.com" => {
+            reddit_url(&segs, mods)
+        }
+        "youtube.com" | "music.youtube.com" => youtube_url(url, &segs, mods),
+        "github.com" => github_url(url, mods),
+        "news.ycombinator.com" => hackernews_phrase(url.as_str()).into_iter().collect(),
+        "bsky.app" => bluesky_url(url, &segs, mods),
+        _ => platform_feed(url, &bare, &segs)
+            .map(|(feed, label)| {
+                vec![cand(
+                    ChannelConfig::Rss(RssConfig { url: feed }),
+                    mods,
+                    label,
+                    Confidence::High,
+                )]
+            })
+            .unwrap_or_default(),
+    };
+    if !specific.is_empty() {
+        return specific;
+    }
+
+    let mut out = Vec::new();
+    if bare.ends_with(".bsky.social") {
+        out.push(bluesky_account(&bare, mods, Confidence::Medium));
+    }
+    let known_masto = KNOWN_MASTODON.contains(&bare.as_str());
+    let masto_conf = if known_masto {
+        Confidence::High
+    } else {
+        Confidence::Medium
+    };
+    match segs.as_slice() {
+        [user] if user.starts_with('@') && user.len() > 1 => {
+            let user = user.trim_start_matches('@').trim_end_matches(".rss");
+            if let Some((u, h)) = user.split_once('@') {
+                if is_username(u) && valid_host(h) {
+                    out.push(mastodon_account(h, u, mods, masto_conf));
+                }
+            } else if is_username(user) {
+                out.push(mastodon_account(&host, user, mods, masto_conf));
+            }
+        }
+        ["users", user] if is_username(user) => {
+            out.push(mastodon_account(&host, user, mods, Confidence::Low));
+        }
+        ["tags", tag] => {
+            let tag = tag.trim_end_matches(".rss");
+            if is_tag(tag) {
+                out.push(mastodon_tag(&host, tag, mods, masto_conf));
+            }
+        }
+        _ => {}
+    }
+    if known_masto && !out.is_empty() {
+        return out;
+    }
+    out.push(cand(
+        ChannelConfig::Rss(RssConfig {
+            url: url.to_string(),
+        }),
+        mods,
+        format!("Feed or site at {}", url),
+        Confidence::Medium,
+    ));
+    out.push(cand(
+        ChannelConfig::Website(WebsiteConfig {
+            url: url.to_string(),
+        }),
+        mods,
+        format!("Watch {} for new articles", url),
+        Confidence::Low,
+    ));
+    out
+}
+
+/// Feed URLs of hosted blog platforms, known from the URL alone: Substack
+/// (`/feed`), Medium (`/feed/@user`, `/feed/publication`, `sub.medium.com/feed`),
+/// Blogger (`/feeds/posts/default`), Tumblr (`/rss`), WordPress.com (`/feed/`),
+/// Ghost(Pro) (`/rss/`).
+pub(crate) fn platform_feed(url: &Url, host: &str, segs: &[&str]) -> Option<(String, String)> {
+    let origin = format!("{}://{}", url.scheme(), url.host_str()?);
+    if host == "medium.com" {
+        let first = segs.first()?;
+        if matches!(
+            *first,
+            "feed" | "tag" | "search" | "m" | "me" | "plans" | "about"
+        ) {
+            return None;
+        }
+        return Some((
+            format!("https://medium.com/feed/{first}"),
+            format!("Medium {first}"),
+        ));
+    }
+    let (path, platform) = if host.ends_with(".substack.com") {
+        ("/feed", "Substack")
+    } else if host.ends_with(".medium.com") {
+        ("/feed", "Medium")
+    } else if host.ends_with(".blogspot.com") {
+        ("/feeds/posts/default", "Blogger")
+    } else if host.ends_with(".tumblr.com") {
+        ("/rss", "Tumblr")
+    } else if host.ends_with(".wordpress.com") {
+        ("/feed/", "WordPress.com")
+    } else if host.ends_with(".ghost.io") {
+        ("/rss/", "Ghost")
+    } else {
+        return None;
+    };
+    Some((
+        format!("{origin}{path}"),
+        format!("{platform} feed of {host}"),
+    ))
+}
+
+const KNOWN_MASTODON: &[&str] = &[
+    "mastodon.social",
+    "mastodon.online",
+    "mas.to",
+    "mstdn.social",
+    "fosstodon.org",
+    "hachyderm.io",
+    "infosec.exchange",
+    "techhub.social",
+    "mastodon.world",
+    "universeodon.com",
+    "social.vivaldi.net",
+    "mastodon.art",
+    "sigmoid.social",
+    "ioc.exchange",
+    "aus.social",
+    "chaos.social",
+    "toot.community",
+];
+
+fn reddit_url(segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
+    match segs {
+        ["r", name, rest @ ..] => {
+            let Some(name) = valid_subreddit(name) else {
+                return Vec::new();
+            };
+            let (sort, conf) = match rest
+                .first()
+                .map(|s| s.trim_end_matches(".json").trim_end_matches(".rss"))
+            {
+                None | Some("") | Some(".json") | Some(".rss") => (None, Confidence::High),
+                Some(s) => match reddit_sort(s) {
+                    Some(sort) => (Some(sort), Confidence::High),
+                    // A post or wiki page: the subreddit is still the best guess.
+                    None => (None, Confidence::Medium),
+                },
+            };
+            vec![reddit(
+                RedditTarget::Subreddit {
+                    name: name.to_owned(),
+                },
+                sort,
+                mods,
+                conf,
+            )]
+        }
+        ["user" | "u", name, ..] => match valid_reddit_user(name) {
+            Some(name) => vec![reddit(
+                RedditTarget::User {
+                    name: name.to_owned(),
+                },
+                None,
+                mods,
+                Confidence::High,
+            )],
+            None => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+fn youtube_url(url: &Url, segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
+    let query = |k: &str| {
+        url.query_pairs()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| v.into_owned())
+    };
+    let target = match segs {
+        [h, ..] if h.starts_with('@') && is_youtube_handle(&h[1..]) => YoutubeTarget::Handle {
+            handle: h[1..].to_owned(),
+        },
+        ["channel", id, ..] if is_youtube_channel_id(id) => YoutubeTarget::Channel {
+            id: (*id).to_owned(),
+        },
+        [kind @ ("c" | "user"), name, ..] => YoutubeTarget::Custom {
+            path: format!("{kind}/{name}"),
+        },
+        ["playlist"] | ["watch"] if query("list").is_some() => YoutubeTarget::Playlist {
+            id: query("list").unwrap_or_default(),
+        },
+        ["feeds", "videos.xml"] => {
+            if let Some(id) = query("channel_id") {
+                YoutubeTarget::Channel { id }
+            } else if let Some(id) = query("playlist_id") {
+                YoutubeTarget::Playlist { id }
+            } else {
+                return Vec::new();
+            }
+        }
+        _ => return Vec::new(),
+    };
+    let label = match &target {
+        YoutubeTarget::Channel { id } => format!("YouTube channel {id}"),
+        YoutubeTarget::Handle { handle } => format!("YouTube @{handle}"),
+        YoutubeTarget::Custom { path } => format!("YouTube /{path}"),
+        YoutubeTarget::Playlist { id } => format!("YouTube playlist {id}"),
+    };
+    vec![cand(
+        ChannelConfig::Youtube(YoutubeConfig { target }),
+        mods,
+        label,
+        Confidence::High,
+    )]
+}
+
+fn youtube_handle(handle: &str, mods: &Modifiers, confidence: Confidence) -> Candidate {
+    cand(
+        ChannelConfig::Youtube(YoutubeConfig {
+            target: YoutubeTarget::Handle {
+                handle: handle.to_owned(),
+            },
+        }),
+        mods,
+        format!("YouTube @{handle}"),
+        confidence,
+    )
+}
+
+/// First path segments on github.com that aren't users or organisations.
+const GITHUB_RESERVED: &[&str] = &[
+    "about",
+    "apps",
+    "collections",
+    "contact",
+    "customer-stories",
+    "enterprise",
+    "events",
+    "explore",
+    "features",
+    "login",
+    "join",
+    "marketplace",
+    "new",
+    "notifications",
+    "orgs",
+    "organizations",
+    "pricing",
+    "pulls",
+    "issues",
+    "search",
+    "security",
+    "settings",
+    "site",
+    "sponsors",
+    "topics",
+    "trending",
+    "codespaces",
+    "readme",
+    "team",
+];
+
+fn github_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
+    let segs: Vec<&str> = url
+        .path_segments()
+        .map(|s| s.filter(|p| !p.is_empty()).collect())
+        .unwrap_or_default();
+    let (owner, repo, rest) = match segs.as_slice() {
+        [owner, repo, rest @ ..] => (*owner, repo.trim_end_matches(".git"), rest),
+        _ => return Vec::new(),
+    };
+    if GITHUB_RESERVED.contains(&owner.to_ascii_lowercase().as_str())
+        || !is_github_owner(owner)
+        || !is_github_repo(repo)
+    {
+        return Vec::new();
+    }
+    let strip = |s: &str| s.trim_end_matches(".atom").to_owned();
+    let high = Confidence::High;
+    match rest {
+        [] => vec![
+            github(owner, repo, GithubTrack::Releases, mods, high),
+            github(owner, repo, GithubTrack::Tags, mods, Confidence::Medium),
+            github(
+                owner,
+                repo,
+                GithubTrack::Commits { branch: None },
+                mods,
+                Confidence::Medium,
+            ),
+        ],
+        [r, ..] if r.starts_with("releases") => {
+            vec![github(owner, repo, GithubTrack::Releases, mods, high)]
+        }
+        [t, ..] if t.starts_with("tags") => {
+            vec![github(owner, repo, GithubTrack::Tags, mods, high)]
+        }
+        [c] if c.starts_with("commits") => {
+            vec![github(
+                owner,
+                repo,
+                GithubTrack::Commits { branch: None },
+                mods,
+                high,
+            )]
+        }
+        ["commits", branch @ ..] | ["tree", branch @ ..] => {
+            let branch = strip(&branch.join("/"));
+            vec![
+                github(
+                    owner,
+                    repo,
+                    GithubTrack::Commits {
+                        branch: Some(branch),
+                    },
+                    mods,
+                    high,
+                ),
+                github(owner, repo, GithubTrack::Releases, mods, Confidence::Low),
+            ]
+        }
+        _ => vec![
+            github(owner, repo, GithubTrack::Releases, mods, Confidence::Medium),
+            github(
+                owner,
+                repo,
+                GithubTrack::Commits { branch: None },
+                mods,
+                Confidence::Low,
+            ),
+        ],
+    }
+}
+
+fn github(
+    owner: &str,
+    repo: &str,
+    track: GithubTrack,
+    mods: &Modifiers,
+    confidence: Confidence,
+) -> Candidate {
+    let what = match &track {
+        GithubTrack::Releases => "Releases of".to_owned(),
+        GithubTrack::Tags => "Tags of".to_owned(),
+        GithubTrack::Commits { branch: None } => "Commits to".to_owned(),
+        GithubTrack::Commits { branch: Some(b) } => format!("Commits on {b} of"),
+    };
+    cand(
+        ChannelConfig::Github(GithubConfig {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            track,
+        }),
+        mods,
+        format!("{what} {owner}/{repo}"),
+        confidence,
+    )
+}
+
+fn bluesky_url(url: &Url, segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
+    match segs {
+        ["profile", actor, ..] => vec![bluesky_account(actor, mods, Confidence::High)],
+        ["hashtag", tag, ..] if is_tag(tag) => vec![cand(
+            ChannelConfig::Bluesky(BlueskyConfig {
+                target: BlueskyTarget::Hashtag {
+                    tag: (*tag).to_owned(),
+                },
+                min_score: None,
+            }),
+            mods,
+            format!("#{tag} on Bluesky"),
+            Confidence::High,
+        )],
+        ["search"] => url
+            .query_pairs()
+            .find(|(k, _)| k == "q")
+            .and_then(|(_, q)| q.strip_prefix('#').map(str::to_owned))
+            .filter(|t| is_tag(t))
+            .map(|t| hashtag(&t, mods).into_iter().take(1).collect())
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+fn bluesky_account(actor: &str, mods: &Modifiers, confidence: Confidence) -> Candidate {
+    let actor = actor.trim_start_matches('@');
+    cand(
+        ChannelConfig::Bluesky(BlueskyConfig {
+            target: BlueskyTarget::Account {
+                actor: actor.to_owned(),
+                handle: None,
+            },
+            min_score: None,
+        }),
+        mods,
+        format!("Bluesky @{actor}"),
+        confidence,
+    )
+}
+
+fn mastodon_account(host: &str, user: &str, mods: &Modifiers, confidence: Confidence) -> Candidate {
+    let host = host.to_ascii_lowercase();
+    cand(
+        ChannelConfig::Mastodon(MastodonConfig {
+            instance: host.clone(),
+            target: MastodonTarget::Account {
+                username: user.to_owned(),
+                id: None,
+            },
+            min_score: None,
+        }),
+        mods,
+        format!("Mastodon @{user}@{host}"),
+        confidence,
+    )
+}
+
+fn mastodon_tag(host: &str, tag: &str, mods: &Modifiers, confidence: Confidence) -> Candidate {
+    let host = host.to_ascii_lowercase();
+    cand(
+        ChannelConfig::Mastodon(MastodonConfig {
+            instance: host.clone(),
+            target: MastodonTarget::Hashtag {
+                tag: tag.to_owned(),
+            },
+            min_score: None,
+        }),
+        mods,
+        format!("#{tag} on {host}"),
+        confidence,
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Bare names
+
+fn name_guesses(name: &str, mods: &Modifiers) -> Vec<Candidate> {
+    let words: Vec<&str> = name.split_whitespace().collect();
+    if words.is_empty()
+        || words.len() > 6
+        || !words.iter().all(|w| {
+            w.chars()
+                .all(|c| c.is_alphanumeric() || "-_'&.".contains(c))
+        })
+    {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if words.len() == 1
+        && let Some(sub) = valid_subreddit(words[0])
+        && sub.len() >= 3
+    {
+        out.push(reddit(
+            RedditTarget::Subreddit {
+                name: sub.to_owned(),
+            },
+            None,
+            mods,
+            Confidence::Guess,
+        ));
+    }
+    let squashed: String = words
+        .concat()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if squashed.len() >= 2 && !squashed.starts_with('-') {
+        let url = format!("https://{squashed}.com/");
+        out.push(cand(
+            ChannelConfig::Rss(RssConfig { url: url.clone() }),
+            mods,
+            format!("Site at {url}"),
+            Confidence::Guess,
+        ));
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Validation helpers
+
+fn valid_subreddit(name: &str) -> Option<&str> {
+    let ok = (2..=80).contains(&name.len())
+        && name.split('+').all(|p| {
+            (2..=21).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        });
+    ok.then_some(name)
+}
+
+fn valid_reddit_user(name: &str) -> Option<&str> {
+    let ok = (3..=20).contains(&name.len())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    ok.then_some(name)
+}
+
+fn is_username(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')
+}
+
+fn is_tag(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 100
+        && s.chars().all(|c| c.is_alphanumeric() || c == '_')
+        && !s.chars().all(|c| c.is_ascii_digit())
+}
+
+fn is_youtube_handle(s: &str) -> bool {
+    (3..=30).contains(&s.len())
+        && s.chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.')
+}
+
+fn is_youtube_channel_id(s: &str) -> bool {
+    s.len() == 24
+        && s.starts_with("UC")
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+fn is_github_owner(s: &str) -> bool {
+    (1..=39).contains(&s.len())
+        && !s.starts_with('-')
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+fn is_github_repo(s: &str) -> bool {
+    (1..=100).contains(&s.len())
+        && s != "."
+        && s != ".."
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+}
+
+/// A dotted host name with an alphabetic TLD.
+pub(crate) fn valid_host(s: &str) -> bool {
+    let s = s.trim_end_matches('.');
+    let labels: Vec<&str> = s.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+        && labels
+            .last()
+            .is_some_and(|tld| tld.len() >= 2 && tld.chars().all(|c| c.is_ascii_alphabetic()))
+}
+
+fn dedupe(candidates: Vec<Candidate>) -> Vec<Candidate> {
+    let mut out: Vec<Candidate> = Vec::with_capacity(candidates.len());
+    for c in candidates {
+        if out.iter().all(|o| o.spec.config != c.spec.config) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Maps a feed URL found in a directory to the most specific candidate:
+/// YouTube, GitHub, Reddit and Mastodon feeds become their own kinds.
+pub(crate) fn from_feed_url(feed_url: &str) -> Option<Candidate> {
+    let url = Url::parse(feed_url).ok()?;
+    let host = url
+        .host_str()?
+        .trim_start_matches("www.")
+        .to_ascii_lowercase();
+    let mods = Modifiers::default();
+    // Old YouTube Data API feeds: gdata.youtube.com/feeds/base/users/NAME/uploads
+    if host == "gdata.youtube.com" {
+        let segs: Vec<&str> = url.path_segments()?.collect();
+        if let ["feeds", _, "users", name, ..] = segs.as_slice() {
+            return Some(cand(
+                ChannelConfig::Youtube(YoutubeConfig {
+                    target: YoutubeTarget::Custom {
+                        path: format!("user/{name}"),
+                    },
+                }),
+                &mods,
+                format!("YouTube /user/{name}"),
+                Confidence::High,
+            ));
+        }
+        return None;
+    }
+    let mut found = from_url(&url, &mods);
+    let first = found.first()?;
+    if matches!(first.spec.config, ChannelConfig::Website(_)) {
+        return None;
+    }
+    if host == "reddit.com" || host == "youtube.com" || host == "github.com" {
+        return Some(found.swap_remove(0));
+    }
+    // Everything else: the feed URL itself.
+    Some(cand(
+        ChannelConfig::Rss(RssConfig {
+            url: feed_url.to_owned(),
+        }),
+        &mods,
+        format!("Feed {feed_url}"),
+        Confidence::High,
+    ))
+}

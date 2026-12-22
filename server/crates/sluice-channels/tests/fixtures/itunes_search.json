@@ -1,0 +1,41 @@
+{
+ "resultCount": 3,
+ "results": [
+  {
+   "wrapperType": "track",
+   "kind": "podcast",
+   "collectionId": 430333725,
+   "artistName": "The Verge",
+   "collectionName": "The Vergecast",
+   "collectionViewUrl": "https://podcasts.apple.com/us/podcast/the-vergecast/id430333725?uo=4",
+   "feedUrl": "https://feeds.megaphone.fm/vergecast",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/1d/64/cd/1d64cd45-4497-ee37-0e35-df108046d9e6/mza_781548057726205094.jpg/100x100bb.jpg",
+   "trackCount": 1141,
+   "primaryGenreName": "Technology"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "podcast",
+   "collectionId": 1011668648,
+   "artistName": "The Verge",
+   "collectionName": "Decoder with Nilay Patel",
+   "collectionViewUrl": "https://podcasts.apple.com/us/podcast/decoder-with-nilay-patel/id1011668648?uo=4",
+   "feedUrl": "https://feeds.megaphone.fm/recodedecode",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/45/b2/ea/45b2ea67-03e4-2eb9-b333-fdcd9ead3f80/mza_1465024791640209731.jpg/100x100bb.jpg",
+   "trackCount": 1008,
+   "primaryGenreName": "Business"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "podcast",
+   "collectionId": 966621017,
+   "artistName": "The Verge",
+   "collectionName": "What's Tech?",
+   "collectionViewUrl": "https://podcasts.apple.com/us/podcast/whats-tech/id966621017?uo=4",
+   "feedUrl": "https://feeds.megaphone.fm/whats-tech",
+   "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/6c/73/4a/6c734add-0f42-f2c6-dd6a-5bb79bad0099/mza_2621379275827491338.jpeg/100x100bb.jpg",
+   "trackCount": 88,
+   "primaryGenreName": "Technology"
+  }
+ ]
+}

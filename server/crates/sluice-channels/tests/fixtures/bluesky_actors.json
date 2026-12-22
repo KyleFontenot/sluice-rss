@@ -1,0 +1,90 @@
+{
+ "actors": [
+  {
+   "did": "did:plc:7exlcsle4mjfhu3wnhcgizz6",
+   "handle": "theverge.com",
+   "displayName": "The Verge",
+   "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:7exlcsle4mjfhu3wnhcgizz6/bafkreiavnay6zpox43vgy6i2wbdwvrg2ydwp4haexq5k63ayuh5pzvg74i",
+   "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:7exlcsle4mjfhu3wnhcgizz6/bafkreifv2t4cmxl574v6rnouerxjopazcitsqqfsf5f5fuauz7flyxn3mu",
+   "associated": {
+    "chat": {
+     "allowIncoming": "all",
+     "allowGroupInvites": "none"
+    },
+    "activitySubscription": {
+     "allowSubscriptions": "followers"
+    }
+   },
+   "labels": [],
+   "createdAt": "2023-05-23T19:11:25.009Z",
+   "verification": {
+    "verifications": [
+     {
+      "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+      "issuerDisplayName": "Bluesky",
+      "issuerHandle": "bsky.app",
+      "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3lndpvilhl62l",
+      "isValid": true,
+      "createdAt": "2025-04-21T10:47:40.526Z"
+     }
+    ],
+    "verifiedStatus": "valid",
+    "trustedVerifierStatus": "none"
+   },
+   "description": "Covering life in the future",
+   "indexedAt": "2026-12-11T16:19:00.248Z"
+  },
+  {
+   "did": "did:plc:gsgrmlteieinx2guytl6pj32",
+   "handle": "andresvergel.bsky.social",
+   "displayName": "Andres Vergel",
+   "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:gsgrmlteieinx2guytl6pj32/bafkreib65x57fvavk5v6afbvhp27nv3ayn5ufsfaqdr24jnuzkpgnoauwa",
+   "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:gsgrmlteieinx2guytl6pj32/bafkreib6rq2ckez7uv67eer2c22gh5kgviugdrurlfobmpyydivg3yfnfa",
+   "associated": {
+    "chat": {
+     "allowIncoming": "all"
+    },
+    "activitySubscription": {
+     "allowSubscriptions": "followers"
+    }
+   },
+   "labels": [
+    {
+     "cid": "bafyreiafl3w5nmoscsqdtmthwakde57tejsjwh7gbxb2pskc42aiczicti",
+     "cts": "2024-09-19T01:26:21.189Z",
+     "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+     "uri": "at://did:plc:gsgrmlteieinx2guytl6pj32/app.bsky.actor.profile/self",
+     "val": "sexual",
+     "ver": 1
+    },
+    {
+     "cid": "bafyreihwt3tmxlwdnvqrqa3asz2iloylgujgrbedpkmhbgxqv57ki6xlre",
+     "cts": "2024-10-18T00:17:33.854Z",
+     "src": "did:plc:ar7c4by46qjdydhdevvrndac",
+     "uri": "at://did:plc:gsgrmlteieinx2guytl6pj32/app.bsky.actor.profile/self",
+     "val": "porn",
+     "ver": 1
+    }
+   ],
+   "createdAt": "2024-09-05T17:26:35.231Z",
+   "description": "Muscle Porn Artist \nThis profile is ONLY for Job\nAll my work is about fetish videos, and scenes on muscular stereotype, focusing on the muscular beauty!\nhttps://contactandresvergel.mssg.me/\n\n⬇️Sites  ⬇️\nonlyfans.com/superboy\njustfor.fans/07superboy1",
+   "indexedAt": "2026-12-07T12:12:43.447Z"
+  },
+  {
+   "did": "did:plc:eotwmflb7gmzhhrmqo2x42jk",
+   "handle": "nickverge.bsky.social",
+   "displayName": "Nick Verge",
+   "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:eotwmflb7gmzhhrmqo2x42jk/bafkreia2dnmirqdcahqz4kvlmvuddpyedccg66ngoef5te43uoz74flm2q",
+   "associated": {
+    "activitySubscription": {
+     "allowSubscriptions": "followers"
+    }
+   },
+   "labels": [],
+   "createdAt": "2024-10-17T12:50:41.109Z",
+   "description": "popagenda Co-Founder",
+   "indexedAt": "2025-03-21T20:52:25.243Z"
+  }
+ ],
+ "cursor": "eyJzIjpbMTAwMCwxLjMxMTk1NTZlLTcsImRpZDpwbGM6eXQ0bTd1cGU3a3hrMmRiN3QycmZma2xnIl19"
+}

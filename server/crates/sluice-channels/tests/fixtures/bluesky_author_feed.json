@@ -1,0 +1,394 @@
+{
+ "feed": [
+  {
+   "post": {
+    "uri": "at://did:plc:ragtjsm2j2vknwkz3zp4oxrd/app.bsky.feed.post/3n54muowoxc2y",
+    "cid": "bafyreiepsfsp2m5mvv6bhkg77duzmmwh7mvttvnbw55mfhxgt2iufvflra",
+    "author": {
+     "did": "did:plc:ragtjsm2j2vknwkz3zp4oxrd",
+     "handle": "pfrazee.com",
+     "displayName": "P(aul) Frazee",
+     "pronouns": "he/him",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiavsw7yv2krrcv6oac7miximpti6a5fi4zcjlxdttvsa42vmvzhb4",
+     "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiai3mohqwakra23zdvgihyvyizjdfnf2plev7er5qbzkttgqm5nsy",
+     "associated": {
+      "chat": {
+       "allowIncoming": "following"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2022-11-17T00:35:16.391Z",
+     "verification": {
+      "verifications": [
+       {
+        "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+        "issuerDisplayName": "Bluesky",
+        "issuerHandle": "bsky.app",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3mvl2gly6is2j",
+        "isValid": true,
+        "createdAt": "2026-09-15T16:32:35.223Z"
+       }
+      ],
+      "verifiedStatus": "valid",
+      "trustedVerifierStatus": "none"
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-12-20T18:14:12.569Z",
+     "langs": [
+      "en"
+     ],
+     "text": "Commenting things out until I find what's eating my performance remains one of my best diagnostic tools. Agents dont suggest it so keep it in mind"
+    },
+    "bookmarkCount": 2,
+    "replyCount": 15,
+    "repostCount": 1,
+    "likeCount": 65,
+    "quoteCount": 0,
+    "indexedAt": "2026-12-20T18:14:13.139Z",
+    "labels": []
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:ragtjsm2j2vknwkz3zp4oxrd/app.bsky.feed.post/3n4vtonyenc2r",
+    "cid": "bafyreifitcm6sloeczoi5mqydgxm2vibfiiduoa7ii4vfhkqx2j6ese5ba",
+    "author": {
+     "did": "did:plc:ragtjsm2j2vknwkz3zp4oxrd",
+     "handle": "pfrazee.com",
+     "displayName": "P(aul) Frazee",
+     "pronouns": "he/him",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiavsw7yv2krrcv6oac7miximpti6a5fi4zcjlxdttvsa42vmvzhb4",
+     "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiai3mohqwakra23zdvgihyvyizjdfnf2plev7er5qbzkttgqm5nsy",
+     "associated": {
+      "chat": {
+       "allowIncoming": "following"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2022-11-17T00:35:16.391Z",
+     "verification": {
+      "verifications": [
+       {
+        "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+        "issuerDisplayName": "Bluesky",
+        "issuerHandle": "bsky.app",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3mvl2gly6is2j",
+        "isValid": true,
+        "createdAt": "2026-09-15T16:32:35.223Z"
+       }
+      ],
+      "verifiedStatus": "valid",
+      "trustedVerifierStatus": "none"
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-12-18T01:27:28.273Z",
+     "embed": {
+      "$type": "app.bsky.embed.record",
+      "record": {
+       "cid": "bafyreibfgfm7yzefzbyoryxsbi4zybhlexmch4nuln5yjccighobrcu2ue",
+       "uri": "at://did:plc:mxdqvruhze7qxiessj6isga2/app.bsky.feed.post/3n4vrklqteo2v"
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "text": "Please check your nodejs deployments"
+    },
+    "embed": {
+     "record": {
+      "uri": "at://did:plc:mxdqvruhze7qxiessj6isga2/app.bsky.feed.post/3n4vrklqteo2v",
+      "cid": "bafyreibfgfm7yzefzbyoryxsbi4zybhlexmch4nuln5yjccighobrcu2ue",
+      "author": {
+       "did": "did:plc:mxdqvruhze7qxiessj6isga2",
+       "handle": "feross.bsky.social",
+       "displayName": "Feross",
+       "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:mxdqvruhze7qxiessj6isga2/bafkreicqzwcqbqfkj5zbv76f2sbmvdb7j5awmbh5i7ksuycxunsx662m3i",
+       "associated": {
+        "chat": {
+         "allowIncoming": "none"
+        },
+        "activitySubscription": {
+         "allowSubscriptions": "followers"
+        }
+       },
+       "labels": [],
+       "createdAt": "2023-01-16T20:45:16.429Z"
+      },
+      "value": {
+       "$type": "app.bsky.feed.post",
+       "createdAt": "2026-12-18T00:49:23.087Z",
+       "embed": {
+        "$type": "app.bsky.embed.external",
+        "external": {
+         "description": "The emergency release addresses a V8 memory corruption flaw discovered through AI-assisted research, with exposure extending to routine JSON request processing.",
+         "thumb": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreialq7cw6i3f4vxysxq55b3fgx5amxxgaqennq7n4ghbfjl54xkze4"
+          },
+          "mimeType": "image/png",
+          "size": 868513
+         },
+         "title": "Node.js Patches Critical Remote Code Execution Vulnerability in JSON.parse()",
+         "uri": "https://socket.dev/blog/nodejs-json-parse-rce"
+        }
+       },
+       "facets": [
+        {
+         "features": [
+          {
+           "$type": "app.bsky.richtext.facet#link",
+           "uri": "https://socket.dev/blog/nodejs-json-parse-rce"
+          }
+         ],
+         "index": {
+          "byteEnd": 281,
+          "byteStart": 255
+         }
+        }
+       ],
+       "text": "Running Node.js 26? Upgrade to 26.15.1 today. Malformed JSON can crash your app, and in some setups run code on your server.\n\nCode that triggers it sat in a public GitHub issue for about six weeks. It looked like a weird crash. Attackers read those too.\n\nsocket.dev/blog/nodejs-..."
+      },
+      "labels": [],
+      "likeCount": 25,
+      "replyCount": 2,
+      "repostCount": 14,
+      "quoteCount": 4,
+      "indexedAt": "2026-12-18T00:49:24.752Z",
+      "embeds": [
+       {
+        "external": {
+         "uri": "https://socket.dev/blog/nodejs-json-parse-rce",
+         "title": "Node.js Patches Critical Remote Code Execution Vulnerability in JSON.parse()",
+         "description": "The emergency release addresses a V8 memory corruption flaw discovered through AI-assisted research, with exposure extending to routine JSON request processing.",
+         "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:mxdqvruhze7qxiessj6isga2/bafkreialq7cw6i3f4vxysxq55b3fgx5amxxgaqennq7n4ghbfjl54xkze4"
+        },
+        "$type": "app.bsky.embed.external#view"
+       }
+      ],
+      "$type": "app.bsky.embed.record#viewRecord"
+     },
+     "$type": "app.bsky.embed.record#view"
+    },
+    "bookmarkCount": 2,
+    "replyCount": 6,
+    "repostCount": 13,
+    "likeCount": 68,
+    "quoteCount": 0,
+    "indexedAt": "2026-12-18T01:27:28.640Z",
+    "labels": []
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:cak4klqoj3bqgk5rj6b4f5do/app.bsky.feed.post/3n54lw5a6yc2d",
+    "cid": "bafyreiauk3u3oeyzwbnmhaqzjn77dy5ychr6sewa5jk6m57fshzmkwtkxi",
+    "author": {
+     "did": "did:plc:cak4klqoj3bqgk5rj6b4f5do",
+     "handle": "masnick.com",
+     "displayName": "Mike Masnick",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:cak4klqoj3bqgk5rj6b4f5do/bafkreifrr5n5p2ixfbupo3eocykh5jzd67dy2tohi7pzllacainjgkkq5e",
+     "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:cak4klqoj3bqgk5rj6b4f5do/bafkreidndwqcxfsaku6y4ofi2kwfseo3ikati4uk7nau4b6qksl7drlyw4",
+     "associated": {
+      "chat": {
+       "allowIncoming": "following",
+       "allowGroupInvites": "all"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      },
+      "germ": {
+       "showButtonTo": "usersIFollow",
+       "messageMeUrl": "https://landing.ger.mx/newUser"
+      }
+     },
+     "labels": [],
+     "createdAt": "2023-03-27T23:27:35.019Z",
+     "verification": {
+      "verifications": [
+       {
+        "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+        "issuerDisplayName": "Bluesky",
+        "issuerHandle": "bsky.app",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3mdqydirplt2k",
+        "isValid": true,
+        "createdAt": "2026-01-31T23:37:32.707Z"
+       }
+      ],
+      "verifiedStatus": "valid",
+      "trustedVerifierStatus": "none"
+     }
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "createdAt": "2026-12-20T17:57:07.373Z",
+     "embed": {
+      "$type": "app.bsky.embed.record",
+      "record": {
+       "cid": "bafyreib3ocdao7ncrq6ca4s57klk63f24rgoamoy5lde3biae2gp4wgutq",
+       "uri": "at://did:plc:kuvl2yuy2ikhn2l2szsvxvxa/app.bsky.feed.post/3n53idc3sjk2s"
+      }
+     },
+     "langs": [
+      "en"
+     ],
+     "text": "People are going nuts about this, but this is not an apples to apples comparison. Radio is broadcast meaning many people (hopefully) are listening. Spotify is one(ish) listener. Streaming pays more per listener. I've seen the data on this."
+    },
+    "embed": {
+     "record": {
+      "uri": "at://did:plc:kuvl2yuy2ikhn2l2szsvxvxa/app.bsky.feed.post/3n53idc3sjk2s",
+      "cid": "bafyreib3ocdao7ncrq6ca4s57klk63f24rgoamoy5lde3biae2gp4wgutq",
+      "author": {
+       "did": "did:plc:kuvl2yuy2ikhn2l2szsvxvxa",
+       "handle": "thebandcake.bsky.social",
+       "displayName": "CAKE",
+       "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:kuvl2yuy2ikhn2l2szsvxvxa/bafkreicpxtcgiyvf4puuhaf4xtlp2hw5rykgt56t5bomwfzamnon7co2z4",
+       "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:kuvl2yuy2ikhn2l2szsvxvxa/bafkreihpy2fp5zqbs6tzc5yejqvvlj2meece3m6n4s4qx2u2aijqnxutbq",
+       "associated": {
+        "chat": {
+         "allowIncoming": "none",
+         "allowGroupInvites": "none"
+        },
+        "activitySubscription": {
+         "allowSubscriptions": "followers"
+        }
+       },
+       "labels": [],
+       "createdAt": "2024-11-13T20:26:36.281Z"
+      },
+      "value": {
+       "$type": "app.bsky.feed.post",
+       "createdAt": "2026-12-20T07:20:13.973Z",
+       "embed": {
+        "$type": "app.bsky.embed.images",
+        "images": [
+         {
+          "alt": "",
+          "aspectRatio": {
+           "height": 1233,
+           "width": 1169
+          },
+          "image": {
+           "$type": "blob",
+           "ref": {
+            "$link": "bafkreibzdoros7dp7vii5vvuuzovxfkrajawheb3vdisakke3l636hhgb4"
+           },
+           "mimeType": "image/jpeg",
+           "size": 862881
+          }
+         }
+        ]
+       },
+       "langs": [
+        "en"
+       ],
+       "text": ""
+      },
+      "labels": [],
+      "likeCount": 7314,
+      "replyCount": 97,
+      "repostCount": 1577,
+      "quoteCount": 68,
+      "indexedAt": "2026-12-20T07:20:16.346Z",
+      "embeds": [
+       {
+        "images": [
+         {
+          "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:kuvl2yuy2ikhn2l2szsvxvxa/bafkreibzdoros7dp7vii5vvuuzovxfkrajawheb3vdisakke3l636hhgb4",
+          "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:kuvl2yuy2ikhn2l2szsvxvxa/bafkreibzdoros7dp7vii5vvuuzovxfkrajawheb3vdisakke3l636hhgb4",
+          "alt": "",
+          "aspectRatio": {
+           "height": 1233,
+           "width": 1169
+          }
+         }
+        ],
+        "$type": "app.bsky.embed.images#view"
+       }
+      ],
+      "$type": "app.bsky.embed.record#viewRecord"
+     },
+     "$type": "app.bsky.embed.record#view"
+    },
+    "bookmarkCount": 13,
+    "replyCount": 10,
+    "repostCount": 26,
+    "likeCount": 309,
+    "quoteCount": 3,
+    "indexedAt": "2026-12-20T17:57:05.451Z",
+    "labels": [],
+    "threadgate": {
+     "uri": "at://did:plc:cak4klqoj3bqgk5rj6b4f5do/app.bsky.feed.threadgate/3n54lw5a6yc2d",
+     "cid": "bafyreihdggo2bs6dr4dhe7satj3mzerbdzrrbery7aak2grdnvsoneabry",
+     "record": {
+      "$type": "app.bsky.feed.threadgate",
+      "allow": [
+       {
+        "$type": "app.bsky.feed.threadgate#mentionRule"
+       },
+       {
+        "$type": "app.bsky.feed.threadgate#followingRule"
+       },
+       {
+        "$type": "app.bsky.feed.threadgate#followerRule"
+       }
+      ],
+      "createdAt": "2026-12-20T17:57:07.385Z",
+      "hiddenReplies": [],
+      "post": "at://did:plc:cak4klqoj3bqgk5rj6b4f5do/app.bsky.feed.post/3n54lw5a6yc2d"
+     },
+     "lists": []
+    }
+   },
+   "reason": {
+    "by": {
+     "did": "did:plc:ragtjsm2j2vknwkz3zp4oxrd",
+     "handle": "pfrazee.com",
+     "displayName": "P(aul) Frazee",
+     "pronouns": "he/him",
+     "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiavsw7yv2krrcv6oac7miximpti6a5fi4zcjlxdttvsa42vmvzhb4",
+     "banner": "https://cdn.bsky.app/img/banner/plain/did:plc:ragtjsm2j2vknwkz3zp4oxrd/bafkreiai3mohqwakra23zdvgihyvyizjdfnf2plev7er5qbzkttgqm5nsy",
+     "associated": {
+      "chat": {
+       "allowIncoming": "following"
+      },
+      "activitySubscription": {
+       "allowSubscriptions": "followers"
+      }
+     },
+     "labels": [],
+     "createdAt": "2022-11-17T00:35:16.391Z",
+     "verification": {
+      "verifications": [
+       {
+        "issuer": "did:plc:z72i7hdynmk6r22z27h6tvur",
+        "issuerDisplayName": "Bluesky",
+        "issuerHandle": "bsky.app",
+        "uri": "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3mvl2gly6is2j",
+        "isValid": true,
+        "createdAt": "2026-09-15T16:32:35.223Z"
+       }
+      ],
+      "verifiedStatus": "valid",
+      "trustedVerifierStatus": "none"
+     }
+    },
+    "uri": "at://did:plc:ragtjsm2j2vknwkz3zp4oxrd/app.bsky.feed.repost/3n54pbyvdmt25",
+    "cid": "bafyreigottefl2xkac67ntaksmlqewmvkjq45tohjvn5jqupcqhlt4kexa",
+    "indexedAt": "2026-12-20T18:57:26.847Z",
+    "$type": "app.bsky.feed.defs#reasonRepost"
+   }
+  }
+ ],
+ "cursor": "2026-12-09T19:35:19.204Z"
+}

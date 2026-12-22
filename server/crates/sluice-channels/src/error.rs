@@ -1,0 +1,35 @@
+//! Errors.
+
+#[derive(Debug, thiserror::Error)]
+pub enum ChannelError {
+    #[error("could not recognise {0:?} as a channel")]
+    Unrecognized(String),
+    #[error("invalid channel config: {0}")]
+    InvalidConfig(String),
+    #[error("invalid URL: {0}")]
+    InvalidUrl(String),
+    #[error("HTTP {status} from {url}")]
+    Status { status: u16, url: String },
+    /// The service refused an anonymous client (Reddit's network block,
+    /// rate limiting, a login wall).
+    #[error("{0}")]
+    Blocked(String),
+    #[error("network error: {0}")]
+    Network(String),
+    #[error("could not parse response: {0}")]
+    Parse(String),
+    #[error("not found: {0}")]
+    NotFound(String),
+}
+
+impl ChannelError {
+    /// True for errors that mean "try another way" rather than "this is wrong":
+    /// blocked, rate-limited, unauthorised.
+    pub fn is_blocked(&self) -> bool {
+        match self {
+            Self::Blocked(_) => true,
+            Self::Status { status, .. } => matches!(status, 401 | 403 | 422 | 429),
+            _ => false,
+        }
+    }
+}

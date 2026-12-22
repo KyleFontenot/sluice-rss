@@ -1,0 +1,403 @@
+[
+ {
+  "id": "117818841954341776",
+  "created_at": "2026-12-20T13:20:56.978Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Gargron/statuses/117818841954341776",
+  "url": "https://mastodon.social/@Gargron/117818841954341776",
+  "replies_count": 12,
+  "reblogs_count": 37,
+  "favourites_count": 166,
+  "quotes_count": 1,
+  "edited_at": null,
+  "content": "<p>Somehow it&#39;s been a year since I stepped down. How time flies.</p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "1",
+   "username": "Gargron",
+   "acct": "Gargron",
+   "display_name": "Eugen Rochko",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": false,
+   "created_at": "2016-03-16T00:00:00.000Z",
+   "note": "<p>Executive Strategy &amp; Product Advisor of <span class=\"h-card\" translate=\"no\"><a href=\"https://mastodon.social/@Mastodon\" class=\"u-url mention\">@<span>Mastodon</span></a></span>. Film photography, prog metal, Dota 2. Likes all things analog. Luddite.</p>",
+   "url": "https://mastodon.social/@Gargron",
+   "uri": "https://mastodon.social/users/Gargron",
+   "avatar": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_static": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_description": "A white man with medium-length black hair, a short beard and a mustache, wearing dark-framed glasses and a white t-shirt, holding a Pentax 6x7 camera.",
+   "header": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_static": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_description": "",
+   "followers_count": 382398,
+   "following_count": 773,
+   "statuses_count": 83158,
+   "last_status_at": "2026-12-22",
+   "hide_collections": false,
+   "show_media": true,
+   "show_media_replies": false,
+   "show_featured": true,
+   "noindex": true,
+   "feature_approval": {
+    "automatic": [
+     "public"
+    ],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "roles": [],
+   "fields": [
+    {
+     "name": "GitHub",
+     "value": "<a href=\"https://github.com/Gargron\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">github.com/Gargron</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2023-02-07T23:24:40.347+00:00"
+    },
+    {
+     "name": "Portfolio",
+     "value": "<a href=\"https://eugenrochko.com\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">eugenrochko.com</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2024-07-06T01:06:10.801+00:00"
+    }
+   ]
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": null,
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117818216259096088",
+  "created_at": "2026-12-20T10:41:49.630Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Gargron/statuses/117818216259096088",
+  "url": "https://mastodon.social/@Gargron/117818216259096088",
+  "replies_count": 1,
+  "reblogs_count": 2,
+  "favourites_count": 12,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p><span class=\"h-card\" translate=\"no\"><a href=\"https://wrapped.fedw.eu/@fediwrapped_en\" class=\"u-url mention\">@<span>fediwrapped_en</span></a></span> 👋</p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "1",
+   "username": "Gargron",
+   "acct": "Gargron",
+   "display_name": "Eugen Rochko",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": false,
+   "created_at": "2016-03-16T00:00:00.000Z",
+   "note": "<p>Executive Strategy &amp; Product Advisor of <span class=\"h-card\" translate=\"no\"><a href=\"https://mastodon.social/@Mastodon\" class=\"u-url mention\">@<span>Mastodon</span></a></span>. Film photography, prog metal, Dota 2. Likes all things analog. Luddite.</p>",
+   "url": "https://mastodon.social/@Gargron",
+   "uri": "https://mastodon.social/users/Gargron",
+   "avatar": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_static": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_description": "A white man with medium-length black hair, a short beard and a mustache, wearing dark-framed glasses and a white t-shirt, holding a Pentax 6x7 camera.",
+   "header": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_static": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_description": "",
+   "followers_count": 382398,
+   "following_count": 773,
+   "statuses_count": 83158,
+   "last_status_at": "2026-12-22",
+   "hide_collections": false,
+   "show_media": true,
+   "show_media_replies": false,
+   "show_featured": true,
+   "noindex": true,
+   "feature_approval": {
+    "automatic": [
+     "public"
+    ],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "roles": [],
+   "fields": [
+    {
+     "name": "GitHub",
+     "value": "<a href=\"https://github.com/Gargron\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">github.com/Gargron</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2023-02-07T23:24:40.347+00:00"
+    },
+    {
+     "name": "Portfolio",
+     "value": "<a href=\"https://eugenrochko.com\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">eugenrochko.com</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2024-07-06T01:06:10.801+00:00"
+    }
+   ]
+  },
+  "media_attachments": [],
+  "mentions": [
+   {
+    "id": "117540422265307763",
+    "username": "fediwrapped_en",
+    "url": "https://wrapped.fedw.eu/@fediwrapped_en",
+    "acct": "fediwrapped_en@wrapped.fedw.eu"
+   }
+  ],
+  "tags": [],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": null,
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117810641325260394",
+  "created_at": "2026-12-19T02:35:25.300Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Gargron/statuses/117810641325260394",
+  "url": "https://mastodon.social/@Gargron/117810641325260394",
+  "replies_count": 2,
+  "reblogs_count": 8,
+  "favourites_count": 17,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p>New <a href=\"https://mastodon.social/tags/PainOfSalvation\" class=\"mention hashtag\" rel=\"tag\">#<span>PainOfSalvation</span></a> single is out...</p><p><a href=\"https://www.youtube.com/watch?v=HDn-L2W_l4o\" target=\"_blank\" rel=\"nofollow noopener\" translate=\"no\"><span class=\"invisible\">https://www.</span><span class=\"\">youtube.com/watch?v=HDn-L2W_l4o</span><span class=\"invisible\"></span></a></p><p><a href=\"https://mastodon.social/tags/NP\" class=\"mention hashtag\" rel=\"tag\">#<span>NP</span></a> <a href=\"https://mastodon.social/tags/NowPlaying\" class=\"mention hashtag\" rel=\"tag\">#<span>NowPlaying</span></a></p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "1",
+   "username": "Gargron",
+   "acct": "Gargron",
+   "display_name": "Eugen Rochko",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": false,
+   "created_at": "2016-03-16T00:00:00.000Z",
+   "note": "<p>Executive Strategy &amp; Product Advisor of <span class=\"h-card\" translate=\"no\"><a href=\"https://mastodon.social/@Mastodon\" class=\"u-url mention\">@<span>Mastodon</span></a></span>. Film photography, prog metal, Dota 2. Likes all things analog. Luddite.</p>",
+   "url": "https://mastodon.social/@Gargron",
+   "uri": "https://mastodon.social/users/Gargron",
+   "avatar": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_static": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_description": "A white man with medium-length black hair, a short beard and a mustache, wearing dark-framed glasses and a white t-shirt, holding a Pentax 6x7 camera.",
+   "header": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_static": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_description": "",
+   "followers_count": 382398,
+   "following_count": 773,
+   "statuses_count": 83158,
+   "last_status_at": "2026-12-22",
+   "hide_collections": false,
+   "show_media": true,
+   "show_media_replies": false,
+   "show_featured": true,
+   "noindex": true,
+   "feature_approval": {
+    "automatic": [
+     "public"
+    ],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "roles": [],
+   "fields": [
+    {
+     "name": "GitHub",
+     "value": "<a href=\"https://github.com/Gargron\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">github.com/Gargron</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2023-02-07T23:24:40.347+00:00"
+    },
+    {
+     "name": "Portfolio",
+     "value": "<a href=\"https://eugenrochko.com\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">eugenrochko.com</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2024-07-06T01:06:10.801+00:00"
+    }
+   ]
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "painofsalvation",
+    "url": "https://mastodon.social/tags/painofsalvation"
+   },
+   {
+    "name": "np",
+    "url": "https://mastodon.social/tags/np"
+   },
+   {
+    "name": "nowplaying",
+    "url": "https://mastodon.social/tags/nowplaying"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://www.youtube.com/watch?v=HDn-L2W_l4o",
+   "title": "From the Deep",
+   "description": "",
+   "language": null,
+   "type": "video",
+   "author_name": "Pain Of Salvation - Topic",
+   "author_url": "https://www.youtube.com/channel/UCQwWXEoAUW6falRxHXwoH5w",
+   "provider_name": "YouTube",
+   "provider_url": "https://www.youtube.com/",
+   "html": "<iframe width=\"200\" height=\"150\" src=\"https://www.youtube.com/embed/HDn-L2W_l4o?feature=oembed\" frameborder=\"0\" allowfullscreen=\"\" sandbox=\"allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms\"></iframe>",
+   "width": 200,
+   "height": 150,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/219/256/498/original/4277820d4d5583c4.jpg",
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": "U14B%sj[~qofj[ofofRj00WBM{oft7RjWBxu",
+   "published_at": null,
+   "authors": [
+    {
+     "name": "Pain Of Salvation - Topic",
+     "url": "https://www.youtube.com/channel/UCQwWXEoAUW6falRxHXwoH5w",
+     "account": null
+    }
+   ]
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117787478703270800",
+  "created_at": "2026-12-15T00:24:51.735Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://mastodon.social/users/Gargron/statuses/117787478703270800",
+  "url": "https://mastodon.social/@Gargron/117787478703270800",
+  "replies_count": 4,
+  "reblogs_count": 3,
+  "favourites_count": 29,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p>8 Femmes (2002) is such a beautiful movie! The sets, the costumes, the way the shots are framed, a feast for the eyes.</p>",
+  "reblog": null,
+  "application": {
+   "name": "Web",
+   "website": null
+  },
+  "account": {
+   "id": "1",
+   "username": "Gargron",
+   "acct": "Gargron",
+   "display_name": "Eugen Rochko",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": false,
+   "created_at": "2016-03-16T00:00:00.000Z",
+   "note": "<p>Executive Strategy &amp; Product Advisor of <span class=\"h-card\" translate=\"no\"><a href=\"https://mastodon.social/@Mastodon\" class=\"u-url mention\">@<span>Mastodon</span></a></span>. Film photography, prog metal, Dota 2. Likes all things analog. Luddite.</p>",
+   "url": "https://mastodon.social/@Gargron",
+   "uri": "https://mastodon.social/users/Gargron",
+   "avatar": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_static": "https://files.mastodon.social/accounts/avatars/000/000/001/original/6b2384b33799a0dd.png",
+   "avatar_description": "A white man with medium-length black hair, a short beard and a mustache, wearing dark-framed glasses and a white t-shirt, holding a Pentax 6x7 camera.",
+   "header": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_static": "https://files.mastodon.social/accounts/headers/000/000/001/original/d13e4417706a5fec.jpg",
+   "header_description": "",
+   "followers_count": 382398,
+   "following_count": 773,
+   "statuses_count": 83158,
+   "last_status_at": "2026-12-22",
+   "hide_collections": false,
+   "show_media": true,
+   "show_media_replies": false,
+   "show_featured": true,
+   "noindex": true,
+   "feature_approval": {
+    "automatic": [
+     "public"
+    ],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "roles": [],
+   "fields": [
+    {
+     "name": "GitHub",
+     "value": "<a href=\"https://github.com/Gargron\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">github.com/Gargron</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2023-02-07T23:24:40.347+00:00"
+    },
+    {
+     "name": "Portfolio",
+     "value": "<a href=\"https://eugenrochko.com\" target=\"_blank\" rel=\"nofollow noopener me\" translate=\"no\"><span class=\"invisible\">https://</span><span class=\"\">eugenrochko.com</span><span class=\"invisible\"></span></a>",
+     "verified_at": "2024-07-06T01:06:10.801+00:00"
+    }
+   ]
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": null,
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ }
+]

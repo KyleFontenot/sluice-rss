@@ -1,0 +1,362 @@
+[
+ {
+  "id": "117831666372870109",
+  "created_at": "2026-12-22T19:42:17.000Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "ru",
+  "uri": "https://zhub.link/users/habr/statuses/117831666070290025",
+  "url": "https://zhub.link/@habr/117831666070290025",
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 0,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p>Начинаю переводить серверы на Rust: чем заменить Kafka, BuildKit и другой тяжёлый софт</p><p>Серверное железо резко подорожало, а мои серверы уже пора расширять. Anthropic, когда нагрузка переросла её API на Python, переписала его на Rust и сократила расход процессора на запрос на 70 %. Вот и я решил не покупать железо, а начать переводить свои серверы на Rust. Сначала я выяснил, что нагружает процессор одного из них: в контейнерах Kubernetes, кроме моих сервисов, больше всего занимали BuildKit и Kafka. Теперь я ищу им замену. В статье — как измерить это у себя по службам, программам и контейнерам, когда вместо замены хватает настройки, как проверка форматирования кода на Rust стала тратить в 44 раза меньше процессорного времени и какие кандидаты нашлись на замену: чего им не хватает и как быстро их авторы принимают чужие правки. Это первая статья цикла, результаты замен будут в следующих.</p><p><a href=\"https://habr.com/ru/articles/1123832/\" rel=\"nofollow noopener\" translate=\"no\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"\">habr.com/ru/articles/1123832/</span><span class=\"invisible\"></span></a></p><p><a href=\"https://zhub.link/tags/opensearch\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>opensearch</span></a> <a href=\"https://zhub.link/tags/rust\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>rust</span></a> <a href=\"https://zhub.link/tags/kafka\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>kafka</span></a> <a href=\"https://zhub.link/tags/buildkit\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>buildkit</span></a> <a href=\"https://zhub.link/tags/bpftrace\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>bpftrace</span></a> <a href=\"https://zhub.link/tags/rustfs\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>rustfs</span></a> <a href=\"https://zhub.link/tags/jocko\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>jocko</span></a> <a href=\"https://zhub.link/tags/nisshi\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>nisshi</span></a> <a href=\"https://zhub.link/tags/apache_iggy\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>apache_iggy</span></a> <a href=\"https://zhub.link/tags/kiri_forge\" class=\"mention hashtag\" rel=\"nofollow noopener\" target=\"_blank\">#<span>kiri_forge</span></a></p>",
+  "reblog": null,
+  "account": {
+   "id": "110832264884168220",
+   "username": "habr",
+   "acct": "habr@zhub.link",
+   "display_name": "Habr",
+   "locked": false,
+   "bot": true,
+   "discoverable": true,
+   "indexable": false,
+   "group": false,
+   "created_at": "2023-08-04T00:00:00.000Z",
+   "note": "",
+   "url": "https://zhub.link/@habr",
+   "uri": "https://zhub.link/users/habr",
+   "avatar": "https://files.mastodon.social/cache/accounts/avatars/110/832/264/884/168/220/original/ec66c1d92715b3c6.png",
+   "avatar_static": "https://files.mastodon.social/cache/accounts/avatars/110/832/264/884/168/220/original/ec66c1d92715b3c6.png",
+   "avatar_description": "",
+   "header": "https://files.mastodon.social/cache/accounts/headers/110/832/264/884/168/220/original/0c35e4147d94f767.png",
+   "header_static": "https://files.mastodon.social/cache/accounts/headers/110/832/264/884/168/220/original/0c35e4147d94f767.png",
+   "header_description": "",
+   "followers_count": 1681,
+   "following_count": 0,
+   "statuses_count": 84755,
+   "last_status_at": "2026-12-22",
+   "hide_collections": false,
+   "show_media": true,
+   "show_media_replies": true,
+   "show_featured": true,
+   "feature_approval": {
+    "automatic": [
+     "public"
+    ],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "fields": []
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "kiri_forge",
+    "url": "https://mastodon.social/tags/kiri_forge"
+   },
+   {
+    "name": "apache_iggy",
+    "url": "https://mastodon.social/tags/apache_iggy"
+   },
+   {
+    "name": "nisshi",
+    "url": "https://mastodon.social/tags/nisshi"
+   },
+   {
+    "name": "jocko",
+    "url": "https://mastodon.social/tags/jocko"
+   },
+   {
+    "name": "rustfs",
+    "url": "https://mastodon.social/tags/rustfs"
+   },
+   {
+    "name": "bpftrace",
+    "url": "https://mastodon.social/tags/bpftrace"
+   },
+   {
+    "name": "buildkit",
+    "url": "https://mastodon.social/tags/buildkit"
+   },
+   {
+    "name": "kafka",
+    "url": "https://mastodon.social/tags/kafka"
+   },
+   {
+    "name": "rust",
+    "url": "https://mastodon.social/tags/rust"
+   },
+   {
+    "name": "opensearch",
+    "url": "https://mastodon.social/tags/opensearch"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://habr.com/ru/articles/1123832/",
+   "title": "Начинаю переводить серверы на Rust: чем заменить Kafka, BuildKit и другой тяжёлый софт",
+   "description": "Мои серверы уже пора расширять, а серверное железо резко подорожало: по оценке главы Selectel , за год в среднем больше чем вдвое. Поэтому сначала я решил поискать в другой стороне: не добавлять...",
+   "language": "ru",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "Хабр",
+   "provider_url": "",
+   "html": "",
+   "width": 640,
+   "height": 360,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/219/682/567/original/e137ed57e000900a.jpg",
+   "image_description": "",
+   "embed_url": "",
+   "blurhash": "UhNTg,M{%Ms:%MWVozof_NtR%MjtIAj[WBR*",
+   "published_at": null,
+   "authors": []
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117831659303763507",
+  "created_at": "2026-12-22T19:40:32.006Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://welley.social/posts/pt_01mafma2w6e6gtvqbn9mz8vv6k",
+  "url": "https://welley.social/g/hndigest/@best/posts/pt_01mafma2w6e6gtvqbn9mz8vv6k",
+  "replies_count": 0,
+  "reblogs_count": 1,
+  "favourites_count": 0,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p><strong><a href=\"https://github.com/mr-karan/paraph\" rel=\"nofollow noopener\" target=\"_blank\">Show HN: Paraph – Self-hosted Google Docs-style collaboration for Markdown</a></strong>\n<a href=\"https://github.com\" class=\"\" rel=\"nofollow noopener\" target=\"_blank\">github.com</a> · 34 points · 5 comments · <a href=\"https://news.ycombinator.com/item?id=51010129\" rel=\"nofollow noopener\" target=\"_blank\">HN thread</a></p>\n<p><strong>TL;DR</strong> Paraph is a self-hosted collaborative editor for Markdown documents, shipped as a single Rust binary with a web app, real-time co-editing on Loro CRDT, and Google Docs-style suggesting mode. It also includes a built-in MCP server so AI agents can propose changes that humans approve.</p>\n<ul><li>Suggesting mode tracks each edit as an insertion, deletion or formatting change, and the server rejects direct edits from reviewers with Suggest access.</li><li>A built-in MCP server lets Claude, Cursor or other MCP clients connect; agents with a Suggest token can only propose changes, labeled with the agent's name.</li><li>Approvals record the approved version and are marked outdated with a diff when the document changes afterwards.</li><li>Rich text and Markdown source edit the same document, and Markdown can be exported at any time.</li><li>The Rust server bundles the web app and runs on SQLite or PostgreSQL; Docker Compose, release binaries and a nix-based source build are provided.</li><li>Licensed under AGPL v3; the README includes a comparison table against HedgeDoc, Outline, Google Docs and GitHub PRs.</li></ul>\n<p><strong>Discussion</strong>\nThe thread is small and friendly. Commenters mostly respond positively to the project's simplicity, with one question about how Loro CRDT compares to other collaborative editing backends left unanswered. The main side discussion asks whether Google Docs already supports Markdown natively, and replies point out that Paraph is self-hosted, and that one commenter finds Google's Markdown paste handling unreliable.</p>\n<ul><li><strong>Simple and effective, a positive first impression</strong> (some): A commenter says they like the project for being simple and effective. This is the main reaction in the thread, with no criticism of the design.</li><li><strong>Self-hosting is the real differentiator from Google Docs</strong> (a few): Responding to the question about Google Docs' native Markdown support, one commenter notes that Paraph runs on your own server, which Google Docs does not.</li><li><strong>Google Docs' Markdown support is unreliable</strong> (a few): One commenter reports that Google Docs often refuses to paste Markdown copied from other editors, so its native Markdown support is not dependable.</li><li><strong>Asks how Loro CRDT compares to alternatives</strong> (a few): A commenter asks for a comparison of Loro CRDT with other collaborative editing solutions. No answer appears in the thread, though the README's table compares it with OT and Yjs approaches.</li></ul>\n<p><a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23markdown\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">markdown</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23collaborativeEditing\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">collaborativeEditing</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23selfHosted\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">selfHosted</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23mcp\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">mcp</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23rust\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">rust</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23crdt\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">crdt</span></a></p>",
+  "reblog": null,
+  "account": {
+   "id": "117547373783566049",
+   "username": "hndigest_best",
+   "acct": "hndigest_best@welley.social",
+   "display_name": "HN Best 200",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": true,
+   "created_at": "2026-11-02T00:00:00.000Z",
+   "note": "<p>Everything on Hacker News' best list, the top-scoring stories of the last two days. About 100 a day.</p>\n<p>Each post is a digest of the story, its links and the range of opinions in the comments, written by an LLM. New posts go out hourly.</p>\n<p>Other HN Digest channels:</p>\n<ul><li><a href=\"https://welley.social/g/hndigest/@best10\" rel=\"nofollow noopener\" target=\"_blank\">HN Best 10</a>: the top 10 of the best list, about 5 to 10 a day</li><li><a href=\"https://welley.social/g/hndigest/@best30\" rel=\"nofollow noopener\" target=\"_blank\">HN Best 30</a>: the top 30 of the best list, about 15 to 25 a day</li><li><a href=\"https://welley.social/g/hndigest/@show\" rel=\"nofollow noopener\" target=\"_blank\">Show HN</a>: every Show HN, about 20 a day</li><li><a href=\"https://welley.social/g/hndigest/@ask\" rel=\"nofollow noopener\" target=\"_blank\">Ask HN</a>: every Ask HN, about 5 a day</li></ul>",
+   "url": "https://welley.social/g/hndigest/@best",
+   "uri": "https://welley.social/users/hndigest_best",
+   "avatar": "https://files.mastodon.social/cache/accounts/avatars/117/547/373/783/566/049/original/6edda54fc5d1937b.png",
+   "avatar_static": "https://files.mastodon.social/cache/accounts/avatars/117/547/373/783/566/049/original/6edda54fc5d1937b.png",
+   "avatar_description": "",
+   "header": "https://files.mastodon.social/cache/accounts/headers/117/547/373/783/566/049/original/4baca213d11892b9.png",
+   "header_static": "https://files.mastodon.social/cache/accounts/headers/117/547/373/783/566/049/original/4baca213d11892b9.png",
+   "header_description": "",
+   "followers_count": 55,
+   "following_count": 0,
+   "statuses_count": 6250,
+   "last_status_at": "2026-12-22",
+   "hide_collections": true,
+   "show_media": true,
+   "show_media_replies": true,
+   "show_featured": true,
+   "feature_approval": {
+    "automatic": [],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "fields": []
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "collaborativeediting",
+    "url": "https://mastodon.social/tags/collaborativeediting"
+   },
+   {
+    "name": "crdt",
+    "url": "https://mastodon.social/tags/crdt"
+   },
+   {
+    "name": "markdown",
+    "url": "https://mastodon.social/tags/markdown"
+   },
+   {
+    "name": "mcp",
+    "url": "https://mastodon.social/tags/mcp"
+   },
+   {
+    "name": "rust",
+    "url": "https://mastodon.social/tags/rust"
+   },
+   {
+    "name": "selfhosted",
+    "url": "https://mastodon.social/tags/selfhosted"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://github.com/mr-karan/paraph",
+   "title": "GitHub - mr-karan/paraph: Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary.",
+   "description": "Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary. - mr-karan/paraph",
+   "language": "en",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "GitHub",
+   "provider_url": "",
+   "html": "",
+   "width": 662,
+   "height": 348,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/219/674/687/original/6ed00cd2c2d9b22d.png",
+   "image_description": "Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary. - mr-karan/paraph",
+   "embed_url": "",
+   "blurhash": "UBRfk8ad_3%Nx]t8-poJ%2s:ofR*~XRjInof",
+   "published_at": null,
+   "authors": []
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ },
+ {
+  "id": "117831659283120029",
+  "created_at": "2026-12-22T19:40:32.097Z",
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "sensitive": false,
+  "spoiler_text": "",
+  "visibility": "public",
+  "language": "en",
+  "uri": "https://welley.social/posts/pt_01mafma2z1e3caf1mxqnzx36c3",
+  "url": "https://welley.social/g/hndigest/@show/posts/pt_01mafma2z1e3caf1mxqnzx36c3",
+  "replies_count": 0,
+  "reblogs_count": 2,
+  "favourites_count": 0,
+  "quotes_count": 0,
+  "edited_at": null,
+  "content": "<p><strong><a href=\"https://github.com/mr-karan/paraph\" rel=\"nofollow noopener\" target=\"_blank\">Show HN: Paraph – Self-hosted Google Docs-style collaboration for Markdown</a></strong>\n<a href=\"https://github.com\" class=\"\" rel=\"nofollow noopener\" target=\"_blank\">github.com</a> · 34 points · 5 comments · <a href=\"https://news.ycombinator.com/item?id=51010129\" rel=\"nofollow noopener\" target=\"_blank\">HN thread</a></p>\n<p><strong>TL;DR</strong> Paraph is a self-hosted collaborative editor for Markdown documents, shipped as a single Rust binary with a web app, real-time co-editing on Loro CRDT, and Google Docs-style suggesting mode. It also includes a built-in MCP server so AI agents can propose changes that humans approve.</p>\n<ul><li>Suggesting mode tracks each edit as an insertion, deletion or formatting change, and the server rejects direct edits from reviewers with Suggest access.</li><li>A built-in MCP server lets Claude, Cursor or other MCP clients connect; agents with a Suggest token can only propose changes, labeled with the agent's name.</li><li>Approvals record the approved version and are marked outdated with a diff when the document changes afterwards.</li><li>Rich text and Markdown source edit the same document, and Markdown can be exported at any time.</li><li>The Rust server bundles the web app and runs on SQLite or PostgreSQL; Docker Compose, release binaries and a nix-based source build are provided.</li><li>Licensed under AGPL v3; the README includes a comparison table against HedgeDoc, Outline, Google Docs and GitHub PRs.</li></ul>\n<p><strong>Discussion</strong>\nThe thread is small and friendly. Commenters mostly respond positively to the project's simplicity, with one question about how Loro CRDT compares to other collaborative editing backends left unanswered. The main side discussion asks whether Google Docs already supports Markdown natively, and replies point out that Paraph is self-hosted, and that one commenter finds Google's Markdown paste handling unreliable.</p>\n<ul><li><strong>Simple and effective, a positive first impression</strong> (some): A commenter says they like the project for being simple and effective. This is the main reaction in the thread, with no criticism of the design.</li><li><strong>Self-hosting is the real differentiator from Google Docs</strong> (a few): Responding to the question about Google Docs' native Markdown support, one commenter notes that Paraph runs on your own server, which Google Docs does not.</li><li><strong>Google Docs' Markdown support is unreliable</strong> (a few): One commenter reports that Google Docs often refuses to paste Markdown copied from other editors, so its native Markdown support is not dependable.</li><li><strong>Asks how Loro CRDT compares to alternatives</strong> (a few): A commenter asks for a comparison of Loro CRDT with other collaborative editing solutions. No answer appears in the thread, though the README's table compares it with OT and Yjs approaches.</li></ul>\n<p><a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23markdown\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">markdown</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23collaborativeEditing\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">collaborativeEditing</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23selfHosted\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">selfHosted</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23mcp\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">mcp</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23rust\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">rust</span></a> <a class=\"mention hashtag\" href=\"https://welley.social/search?q=%23crdt\" rel=\"nofollow noopener\" target=\"_blank\">#<span translate=\"no\">crdt</span></a></p>",
+  "reblog": null,
+  "account": {
+   "id": "117612992467434697",
+   "username": "hndigest_show",
+   "acct": "hndigest_show@welley.social",
+   "display_name": "Show HN",
+   "locked": false,
+   "bot": false,
+   "discoverable": true,
+   "indexable": true,
+   "group": true,
+   "created_at": "2026-11-02T00:00:00.000Z",
+   "note": "<p>Every Show HN on Hacker News, people showing what they built. About 20 a day.</p>\n<p>Each post is a digest of the story, its links and the range of opinions in the comments, written by an LLM. New posts go out hourly.</p>\n<p>Other HN Digest channels:</p>\n<ul><li><a href=\"https://welley.social/g/hndigest/@best10\" rel=\"nofollow noopener\" target=\"_blank\">HN Best 10</a>: the top 10 of the best list, about 5 to 10 a day</li><li><a href=\"https://welley.social/g/hndigest/@best30\" rel=\"nofollow noopener\" target=\"_blank\">HN Best 30</a>: the top 30 of the best list, about 15 to 25 a day</li><li><a href=\"https://welley.social/g/hndigest/@best\" rel=\"nofollow noopener\" target=\"_blank\">HN Best 200</a>: the whole best list, about 100 a day</li><li><a href=\"https://welley.social/g/hndigest/@ask\" rel=\"nofollow noopener\" target=\"_blank\">Ask HN</a>: every Ask HN, about 5 a day</li></ul>",
+   "url": "https://welley.social/g/hndigest/@show",
+   "uri": "https://welley.social/users/hndigest_show",
+   "avatar": "https://files.mastodon.social/cache/accounts/avatars/117/612/992/467/434/697/original/1885df01df48481a.png",
+   "avatar_static": "https://files.mastodon.social/cache/accounts/avatars/117/612/992/467/434/697/original/1885df01df48481a.png",
+   "avatar_description": "",
+   "header": "https://files.mastodon.social/cache/accounts/headers/117/612/992/467/434/697/original/7180cb0fa829c403.png",
+   "header_static": "https://files.mastodon.social/cache/accounts/headers/117/612/992/467/434/697/original/7180cb0fa829c403.png",
+   "header_description": "",
+   "followers_count": 25,
+   "following_count": 0,
+   "statuses_count": 2168,
+   "last_status_at": "2026-12-22",
+   "hide_collections": true,
+   "show_media": true,
+   "show_media_replies": true,
+   "show_featured": true,
+   "feature_approval": {
+    "automatic": [],
+    "manual": [],
+    "current_user": "denied"
+   },
+   "emojis": [],
+   "fields": []
+  },
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [
+   {
+    "name": "collaborativeediting",
+    "url": "https://mastodon.social/tags/collaborativeediting"
+   },
+   {
+    "name": "crdt",
+    "url": "https://mastodon.social/tags/crdt"
+   },
+   {
+    "name": "markdown",
+    "url": "https://mastodon.social/tags/markdown"
+   },
+   {
+    "name": "mcp",
+    "url": "https://mastodon.social/tags/mcp"
+   },
+   {
+    "name": "rust",
+    "url": "https://mastodon.social/tags/rust"
+   },
+   {
+    "name": "selfhosted",
+    "url": "https://mastodon.social/tags/selfhosted"
+   }
+  ],
+  "emojis": [],
+  "tagged_collections": [],
+  "quote": null,
+  "card": {
+   "url": "https://github.com/mr-karan/paraph",
+   "title": "GitHub - mr-karan/paraph: Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary.",
+   "description": "Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary. - mr-karan/paraph",
+   "language": "en",
+   "type": "link",
+   "author_name": "",
+   "author_url": "",
+   "provider_name": "GitHub",
+   "provider_url": "",
+   "html": "",
+   "width": 662,
+   "height": 348,
+   "image": "https://files.mastodon.social/cache/preview_cards/images/219/674/687/original/6ed00cd2c2d9b22d.png",
+   "image_description": "Google Docs-style collaboration for Markdown, self-hosted. Real-time co-editing, comments, suggest mode and approvals, with MCP for AI agents. One Rust binary. - mr-karan/paraph",
+   "embed_url": "",
+   "blurhash": "UBRfk8ad_3%Nx]t8-poJ%2s:ofR*~XRjInof",
+   "published_at": null,
+   "authors": []
+  },
+  "poll": null,
+  "quote_approval": {
+   "automatic": [
+    "public"
+   ],
+   "manual": [],
+   "current_user": "denied"
+  }
+ }
+]

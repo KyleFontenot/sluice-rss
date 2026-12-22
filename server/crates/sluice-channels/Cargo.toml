@@ -1,0 +1,22 @@
+[package]
+name = "sluice-channels"
+description = "Channel kinds for Sluice: recognising pasted input, resolving it to a fetchable channel, and fetching posts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono = { workspace = true, features = ["serde"] }
+feed-rs.workspace = true
+reqwest.workspace = true
+scraper.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
