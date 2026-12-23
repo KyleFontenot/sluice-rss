@@ -15,6 +15,7 @@ sluice-ai.workspace = true
 sluice-channels.workspace = true
 sluice-compose.workspace = true
 sluice-cards.workspace = true
+sluice-events.workspace = true
 axum.workspace = true
 base64.workspace = true
 chrono.workspace = true

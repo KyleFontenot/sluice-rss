@@ -14,6 +14,7 @@ mod channels_api;
 mod curation;
 mod digests_api;
 mod error;
+mod events;
 mod greader;
 mod miniflux;
 mod native;
@@ -84,8 +85,19 @@ pub fn router(state: AppState) -> Router {
         .nest("/api/v1", native::router())
         .nest("/v1", miniflux::router())
         .merge(greader::router())
-        .layer(TraceLayer::new_for_http())
+        .layer(TraceLayer::new_for_http().make_span_with(request_span))
         .with_state(state)
+}
+
+/// The span for a request, as tower-http's default but without a webhook
+/// address's token (it is the hook's only credential).
+fn request_span(request: &axum::http::Request<axum::body::Body>) -> tracing::Span {
+    let path = request.uri().path();
+    if path.starts_with("/api/v1/hooks/") {
+        tracing::debug_span!("request", method = %request.method(), uri = "/api/v1/hooks/…", version = ?request.version())
+    } else {
+        tracing::debug_span!("request", method = %request.method(), uri = %request.uri(), version = ?request.version())
+    }
 }
 
 #[derive(Serialize)]
@@ -126,6 +138,8 @@ mod tests_cards;
 mod tests_channels;
 #[cfg(test)]
 mod tests_digests;
+#[cfg(test)]
+mod tests_events;
 #[cfg(test)]
 mod tests_newsletters;
 #[cfg(test)]

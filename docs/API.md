@@ -146,6 +146,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}`; dormant while Reddit is set aside (see [Reddit](#reddit)) |
 | `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /cards`, `/cards/...` | | dashboard card channels: weather, markets, sky, calendar, scores (see [Dashboard cards](#dashboard-cards)) |
+| `POST /events`, `/events/...`, `/hooks/...` | | event channels: page watcher, price tracker, webhook, releases, earthquakes (see [Event channels](#event-channels)) |
 | `POST /inbound/email` | raw message, `Authorization: Bearer <inbound secret>` | 201/200 `{status, ...}` (see [Newsletters by email](#newsletters-by-email)) |
 | `GET /worldnews/outlets` | | `{outlets, regions, defaults}`: the outlets a World News channel can read (see [World News](#world-news)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
@@ -726,6 +727,141 @@ TheSportsDB 2.5 s, Finnhub 1.1 s).
   team's last and next game; live scores are premium, so results show
   once a game is over. Set your own key in `/cards/integrations` for more.
   Team artwork isn't used.
+
+### Event channels
+
+An **event channel** posts when something happens: a watched page
+changes, a product's price drops, a service sends a webhook, a project
+releases a version, an earthquake is reported. Like cards it is
+configured rather than discovered (`POST /events`), but its posts are
+ordinary posts in Feeds. Its `channel_type` is `page_watch`, `price`,
+`webhook`, `releases` or `earthquakes`; `url` is an identity such as
+`sluice:event/releases/crates/serde`, not an address.
+
+| Route | Body | Result |
+|---|---|---|
+| `POST /events/recognize` | `{input}` | `{suggestions: [{type, label, description, config, rank}]}`, best first, nothing fetched: a crates.io, npm, PyPI, Docker Hub, GHCR, GitHub, GitLab or Codeberg address (or `crate:serde`, `npm:react`, `pypi:requests`, `docker:nginx`, `ghcr:owner/image`) offers `releases`; a product-looking address offers `price`; any address offers `page_watch`; `earthquakes` and `webhook` name their kinds. Apps show these next to `/channels/lookup`'s candidates |
+| `POST /events/preview` | `{type, config}` | `{type, title, config, items: [{type, guid, title, url, html, data, published, notable}], warnings}`: the first check run now, nothing stored. `config` comes back validated and normalised; `title` is a good channel title (the page's or product's) |
+| `POST /events` | `{type, config, feed_ids?, weight?, title?}` | 201 channel, first check done (a failure is recorded as `last_error` and retried). A webhook channel's answer adds `webhook: {path, url, token}` (`url` only when `SLUICE_BASE_URL` is set). 409 `{error, channel_id}` when you already follow the same thing |
+| `POST /events/{id}/webhook` | | `{path, url, token}`: a new address for a webhook channel; the old one stops working at once |
+| `GET /events/{id}/history` | | a price channel's `{title, currency, since, source, points: [{at, price?, available?}]}` (up to 400 points: each change, and at least one a day) |
+| `GET`/`PUT /events/integrations` | `{github_token?, keepa_api_key?}` (string, or `null` to remove) | `{github_token_set, keepa_api_key_set}`; keys are never returned |
+| `POST`/`PUT /hooks/{id}/{token}` | any payload (see below) | **unauthenticated**: 202 `{ok: true}`; 404 for any unknown id or token; 400 unreadable payload; 413 over 64 KiB; 429 (`Retry-After`) over 20 a minute or the channel's `max_per_hour` |
+
+`PATCH /channels/{id} {config}` changes an event channel's settings
+(merged; `null` removes a key), validates them and checks again. Pointing
+it at something else (another page, product or package) starts its
+history over.
+
+**Configs:**
+
+| Type | `config` | Checked |
+|---|---|---|
+| `page_watch` | `{url, selector?: CSS, main_content: true, interval_minutes: 60 (5–10080), ignore?: [text], match_text?, match_when: appears\|disappears\|either, match_regex: false}` | every `interval_minutes` |
+| `price` | `{url, notify_any_drop: true, target_price?, drop_percent?, notify_back_in_stock: true, interval_minutes: 360 (60–10080)}` | every `interval_minutes` |
+| `webhook` | `{max_per_hour: 60 (1–600)}`; `token_set` is set by the server | never: posts arrive |
+| `releases` | `{source: github\|gitlab\|codeberg\|dockerhub\|ghcr\|npm\|crates\|pypi, name, track: releases\|tags (forges), include_prereleases: false, tag_pattern?: regex (images), interval_minutes: 180 (15–10080)}` | every `interval_minutes` |
+| `earthquakes` | `{min_magnitude: 4.5, significant_only: false, area?: {name, lat, lon, radius_km}, interval_minutes: 10 (5–1440)}` (`area` from `/cards/geocode`) | every `interval_minutes` |
+
+`name` is `owner/repo` (GitHub, Codeberg), `group/project` (GitLab), a
+package (`serde`, `@sveltejs/kit`, `requests`) or an image
+(`library/nginx`, `grafana/grafana`, `home-assistant/home-assistant` on
+GHCR); a pasted address is reduced to the name.
+
+**Entries.** Each post carries `card` (as dashboard cards do) with its
+`type` and `data`, plus a readable HTML `content` for every client.
+Posts with an existing guid are updated in place:
+
+| `card.type` | Posted | `data` |
+|---|---|---|
+| `page_change` | first check: a baseline (`baseline: true`, `excerpt`); then each change (or, with `match_text`, when it appears/disappears) | `{url, page_title, selector, added: [line], removed: [line], added_count, removed_count, match_text, matched, checked_at}` |
+| `price` | one tracker post per channel (guid `price:tracker`), updated in place on every check, never marked unread again | `{url, title, image, price, previous_price, currency, available, source: json-ld\|microdata\|meta\|shopify\|amazon\|keepa, history: [{at, price, available}] (last 120), stats: {low, high, points}, target_price, drop_percent, since, checked_at}` |
+| `price_drop` | a drop that meets a rule, or back in stock | as `price`, plus `reasons: [drop\|drop_percent\|target\|back_in_stock]` |
+| `release` | each version newer than the newest seen (the first check: the current latest) | `{source, source_label, name, version, release_name, previous_version, prerelease, published, project_url, has_notes, about}`; release notes (markdown, sanitised) are in `content` |
+| `earthquake` | each quake (a first check: the newest five); a USGS revision updates it, unread again when the magnitude rises 0.3+, a PAGER alert appears or rises, or a tsunami flag appears | `{id, mag, mag_type, place, time, updated, lat, lon, depth_km, tsunami, felt, cdi, mmi, alert: green\|yellow\|orange\|red, sig, status, url, distance_km, away, map_image (USGS ShakeMap, strong quakes only), revised}` |
+| `webhook` | each accepted POST | `{format, priority (1–5), tags, alarm, url, received_at}`; marked notable at priority 4+ or for an alarm (alert firing, monitor down, workflow failed) |
+
+**Page watcher.** Without a selector, `main_content` reads `<main>`,
+`[role=main]`, the largest `<article>`... and leaves out navigation,
+headers, footers, asides and forms. Before comparing, every line drops
+clock times, ISO timestamps, "5 minutes ago", view/comment/like
+counters, copyright years and long letter-and-digit tokens (nonces,
+hashes, session ids), and whitespace is collapsed; `ignore` adds your own
+(text, or regexes with `match_regex`). Pages built entirely by JavaScript
+have no text to read: try a selector or another address.
+
+**Price tracker.** Read in order: a Shopify `/products/<handle>` address
+from the store's `/products/<handle>.json`; Amazon through Keepa when a
+Keepa key is set (a paid service, about €49 a month and up for API access;
+each check costs one token); then the page's schema.org JSON-LD
+`Product`/`offers` (lowest in-stock offer), microdata (`itemprop=price`),
+OpenGraph/product meta (`product:price:amount`), and Amazon's own price
+markup. Sluice fetches as itself and **does not get around bot
+protection**: a robot check, a Cloudflare challenge or a 403/429 wall
+fails the check with a clear `last_error` ("Amazon blocked this check;
+try again later. Last known price: $262.95 (2026-12-22)."), keeps the
+history, and asks again no sooner than in three hours. In testing
+(December 2026) Amazon served product pages to Sluice's user agent;
+Newegg and B&H answered with a Cloudflare challenge; Best Buy never
+answered; Target and Walmart pages have no price without JavaScript (or
+a robot check); many Shopify storefronts rate-limit HTML pages but serve
+the product JSON; smaller shops with structured data (Adafruit,
+SparkFun...) work.
+
+**Releases.** Only versions newer than the newest seen post (SemVer, PEP
+440 and dotted versions compared numerically; `rc`, `beta`, `.dev`...
+are prereleases, left out unless `include_prereleases`). GitHub is read
+through its REST API with `If-None-Match` (a 304 doesn't count against
+GitHub's 60 requests an hour per address without a token; set
+`github_token` for 5,000); GitLab and Codeberg through theirs; Docker Hub
+tags (newest 100) and GHCR tags (an anonymous pull token; up to 10 pages)
+are filtered by `tag_pattern`, by default plain versions
+(`^v?\d+(\.\d+){1,3}$`, so `1.27.3` but not `1.27-alpine` or `latest`);
+npm reads its dist-tags (`latest`, plus `next`/`beta`... with
+prereleases); crates.io (at most one request a second, as its crawler
+policy asks) and PyPI leave out yanked versions. The older `github`
+channel type (Atom feeds of releases, tags or commits) is unchanged.
+
+**Earthquakes.** USGS real-time GeoJSON (public domain): the smallest
+past-day feed covering `min_magnitude` (`significant_week` for
+`significant_only`), with `area` filtered by distance.
+
+**Webhooks.** The address is `/api/v1/hooks/{channel_id}/{token}`. The
+token (`slh_` + 43 characters) is shown once, when the channel is made or
+the address replaced; only its SHA-256 is stored, compared in constant
+time. Headers other than those listed below are ignored and none are
+logged; the request log shows `/api/v1/hooks/…` without the token.
+Payloads:
+
+- JSON: ntfy (`{topic, title, message, priority, tags, click, markdown}`),
+  Gotify (`{title, message, priority, extras}`), Home Assistant's RESTful
+  notify (`{message, title?, data?: {url}}`), GitHub webhooks (by
+  `X-GitHub-Event`: push, release, workflow_run, workflow_job, check_run,
+  issues, pull_request, issue_comment, star, ping), Uptime Kuma
+  (`{heartbeat, monitor, msg}`), Alertmanager and Grafana (`{status,
+  alerts: [...]}`); anything else by its `title`/`subject`/`name`,
+  `message`/`body`/`text`/`description` and `url`/`link` fields, else
+  pretty-printed.
+- `application/x-www-form-urlencoded`: the same field names.
+- Plain text: the body is the message; ntfy's headers (`Title`,
+  `Priority`, `Tags`, `Click`, `Markdown`, or with `X-`) fill in the rest.
+
+```sh
+curl -d "Backup finished in 4 minutes" -H "Title: Backup done" \
+  https://sluice.example/api/v1/hooks/42/slh_...
+```
+
+Home Assistant (`configuration.yaml`):
+
+```yaml
+notify:
+  - platform: rest
+    name: sluice
+    resource: https://sluice.example/api/v1/hooks/42/slh_...
+    method: POST_JSON
+    title_param_name: title
+    message_param_name: message
+```
 
 ### World News
 

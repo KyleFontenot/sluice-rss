@@ -7,6 +7,7 @@ mod changes;
 mod channels;
 mod digests;
 mod entries;
+mod events;
 mod feeds;
 mod icons;
 mod integrations;

@@ -202,6 +202,7 @@ pub struct Engine {
 type IconHint = Option<Option<String>>;
 
 mod cards;
+mod events;
 mod inbound;
 pub use inbound::{EmailError, EmailOutcome};
 mod videos;
@@ -966,6 +967,9 @@ impl Engine {
         }
         if sluice_cards::is_card_type(&channel.channel_type) {
             return self.check_card(channel).await;
+        }
+        if sluice_events::is_event_type(&channel.channel_type) {
+            return self.check_event(channel).await;
         }
         if !channel.is_rss() {
             return self.check_typed(channel).await;

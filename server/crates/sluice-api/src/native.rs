@@ -65,6 +65,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::digests_api::router())
         .merge(crate::newsletters::router())
         .merge(crate::cards::router())
+        .merge(crate::events::router())
         .merge(crate::worldnews::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
@@ -749,6 +750,12 @@ async fn update_channel(
         .filter(|_| sluice_cards::is_card_type(&current.channel_type))
     {
         crate::cards::update_config(&state, uid, &current, changes).await?;
+    } else if let Some(changes) = body
+        .config
+        .clone()
+        .filter(|_| sluice_events::is_event_type(&current.channel_type))
+    {
+        crate::events::update_config(&state, uid, &current, changes).await?;
     } else if let Some(changes) = body.config {
         let serde_json::Value::Object(changes) = changes else {
             return Err(ApiError::bad_request("config must be an object"));

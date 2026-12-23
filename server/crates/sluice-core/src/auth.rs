@@ -67,6 +67,15 @@ pub fn new_inbound_secret() -> Result<NewToken, AuthError> {
     new_prefixed_token(INBOUND_SECRET_PREFIX)
 }
 
+/// Prefix of webhook tokens (see [`new_webhook_token`]).
+pub const WEBHOOK_TOKEN_PREFIX: &str = "slh_";
+
+/// A token for an event channel's webhook address. Same strength and
+/// storage as an API token, but a different prefix: it can't be used as one.
+pub fn new_webhook_token() -> Result<NewToken, AuthError> {
+    new_prefixed_token(WEBHOOK_TOKEN_PREFIX)
+}
+
 fn new_prefixed_token(prefix: &str) -> Result<NewToken, AuthError> {
     let plaintext = format!("{prefix}{}", URL_SAFE_NO_PAD.encode(random_bytes::<32>()?));
     let hash = hash_token(&plaintext);

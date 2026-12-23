@@ -1,0 +1,1258 @@
+{
+ "crate": {
+  "id": "serde_json",
+  "name": "serde_json",
+  "updated_at": "2026-12-07T03:08:15.10803Z",
+  "versions": [
+   4092782,
+   4088859,
+   4088373,
+   3466859,
+   3466332,
+   3459062,
+   2825732,
+   2438177,
+   1925325,
+   1904423,
+   1899889,
+   1896328,
+   1729481,
+   1728771,
+   1691326,
+   1665545,
+   1648958,
+   1466025,
+   1452918,
+   1424803,
+   1414316,
+   1413437,
+   1397631,
+   1382723,
+   1342638,
+   1308181,
+   1307658,
+   1307236,
+   1306269,
+   1259855,
+   1246564,
+   1246522,
+   1235968,
+   1231542,
+   1231435,
+   1221300,
+   1217414,
+   1190146,
+   1189432,
+   1184630,
+   1138017,
+   1116397,
+   1094186,
+   1057067,
+   1031460,
+   1029185,
+   1003486,
+   1001383,
+   1000555,
+   939501,
+   896797,
+   893433,
+   872696,
+   855553,
+   847068,
+   844198,
+   844177,
+   838861,
+   830457,
+   830452,
+   824104,
+   774843,
+   760920,
+   742000,
+   722509,
+   719549,
+   686646,
+   686254,
+   668539,
+   665990,
+   645568,
+   638340,
+   606575,
+   606565,
+   595734,
+   575372,
+   543276,
+   541813,
+   498896,
+   488035,
+   487964,
+   487804,
+   483520,
+   475770,
+   467701,
+   458519,
+   455069,
+   452911,
+   449367,
+   425593,
+   418639,
+   406681,
+   406193,
+   345539,
+   344555,
+   336110,
+   319671,
+   311422,
+   292853,
+   289134,
+   266554,
+   257294,
+   250843,
+   250636,
+   239555,
+   235547,
+   227910,
+   225575,
+   225437,
+   212119,
+   210478,
+   208881,
+   206098,
+   193992,
+   193870,
+   191998,
+   180206,
+   159532,
+   136399,
+   131195,
+   129711,
+   128564,
+   127881,
+   124819,
+   116980,
+   110828,
+   109742,
+   109357,
+   109335,
+   108811,
+   107025,
+   103878,
+   103869,
+   100004,
+   98379,
+   97711,
+   96833,
+   95702,
+   94735,
+   94269,
+   91036,
+   89842,
+   89318,
+   88968,
+   85792,
+   85446,
+   84238,
+   82753,
+   75914,
+   73679,
+   72898,
+   70824,
+   69636,
+   68472,
+   64485,
+   52715,
+   51560,
+   50794,
+   49905,
+   47115,
+   46037,
+   45943,
+   45180,
+   44379,
+   44228,
+   43912,
+   43644,
+   43360,
+   43322,
+   43307,
+   43175,
+   42974,
+   42630,
+   42587,
+   39179,
+   36084,
+   34065,
+   31621,
+   30857,
+   30736,
+   29337,
+   29173,
+   29125,
+   27711,
+   23098,
+   23036,
+   15301,
+   14444,
+   14256
+  ],
+  "keywords": [
+   "json",
+   "serde",
+   "serialization"
+  ],
+  "categories": [
+   "encoding",
+   "no-std",
+   "parser-implementations"
+  ],
+  "badges": [],
+  "created_at": "2015-08-07T19:04:18.632088Z",
+  "downloads": 1900957629,
+  "recent_downloads": 562172058,
+  "default_version": "1.0.157",
+  "num_versions": 189,
+  "yanked": false,
+  "max_version": "1.0.157",
+  "newest_version": "1.0.157",
+  "max_stable_version": "1.0.157",
+  "description": "A JSON serialization file format",
+  "homepage": null,
+  "documentation": "https://docs.rs/serde_json",
+  "repository": "https://github.com/serde-rs/json",
+  "links": {
+   "version_downloads": "/api/v1/crates/serde_json/downloads",
+   "versions": null,
+   "owners": "/api/v1/crates/serde_json/owners",
+   "owner_team": "/api/v1/crates/serde_json/owner_team",
+   "owner_user": "/api/v1/crates/serde_json/owner_user",
+   "reverse_dependencies": "/api/v1/crates/serde_json/reverse_dependencies"
+  },
+  "exact_match": false,
+  "trustpub_only": false
+ },
+ "versions": [
+  {
+   "id": 4092782,
+   "crate": "serde_json",
+   "num": "1.0.157",
+   "dl_path": "/api/v1/crates/serde_json/1.0.157/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.157/readme",
+   "updated_at": "2026-12-07T03:08:15.10803Z",
+   "created_at": "2026-12-07T03:08:15.10803Z",
+   "downloads": 51641969,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "alloc",
+     "dep:foldhash"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.157/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.157/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.157/authors"
+   },
+   "crate_size": 160492,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-12-07T03:08:15.10803Z"
+    }
+   ],
+   "checksum": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13464,
+      "comment_lines": 638,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13464,
+    "total_comment_lines": 638
+   }
+  },
+  {
+   "id": 4088859,
+   "crate": "serde_json",
+   "num": "1.0.156",
+   "dl_path": "/api/v1/crates/serde_json/1.0.156/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.156/readme",
+   "updated_at": "2026-12-06T19:34:09.453424Z",
+   "created_at": "2026-12-06T19:34:09.453424Z",
+   "downloads": 632307,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "alloc",
+     "dep:foldhash"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.156/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.156/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.156/authors"
+   },
+   "crate_size": 159410,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-12-06T19:34:09.453424Z"
+    }
+   ],
+   "checksum": "5ff6772e1658675ee7446b4443a9723add91340a1081c4e31432767c910f7cc3",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13293,
+      "comment_lines": 653,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13293,
+    "total_comment_lines": 653
+   }
+  },
+  {
+   "id": 4088373,
+   "crate": "serde_json",
+   "num": "1.0.155",
+   "dl_path": "/api/v1/crates/serde_json/1.0.155/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.155/readme",
+   "updated_at": "2026-12-06T18:51:19.106342Z",
+   "created_at": "2026-12-06T18:51:19.106342Z",
+   "downloads": 56834,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "alloc",
+     "dep:foldhash"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.155/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.155/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.155/authors"
+   },
+   "crate_size": 159066,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-12-06T18:51:19.106342Z"
+    }
+   ],
+   "checksum": "55fc80767b026ad62432ef142936098b9297efbfe558536166115ac263415999",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13291,
+      "comment_lines": 653,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13291,
+    "total_comment_lines": 653
+   }
+  },
+  {
+   "id": 3466859,
+   "crate": "serde_json",
+   "num": "1.0.154",
+   "dl_path": "/api/v1/crates/serde_json/1.0.154/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.154/readme",
+   "updated_at": "2026-10-11T15:31:46.076577Z",
+   "created_at": "2026-10-11T15:31:46.076577Z",
+   "downloads": 157353307,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "alloc",
+     "dep:foldhash"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.154/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.154/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.154/authors"
+   },
+   "crate_size": 158079,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-10-11T15:31:46.076577Z"
+    }
+   ],
+   "checksum": "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13237,
+      "comment_lines": 651,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13237,
+    "total_comment_lines": 651
+   }
+  },
+  {
+   "id": 3466332,
+   "crate": "serde_json",
+   "num": "1.0.153",
+   "dl_path": "/api/v1/crates/serde_json/1.0.153/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.153/readme",
+   "updated_at": "2026-10-11T14:19:32.595262Z",
+   "created_at": "2026-10-11T14:19:32.595262Z",
+   "downloads": 191154,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.153/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.153/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.153/authors"
+   },
+   "crate_size": 157730,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-10-11T14:19:32.595262Z"
+    }
+   ],
+   "checksum": "aa62079d232416ecf7b2f938d389e28bbcd3677bcdb67b42e2f29c2433552176",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13235,
+      "comment_lines": 651,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13235,
+    "total_comment_lines": 651
+   }
+  },
+  {
+   "id": 3459062,
+   "crate": "serde_json",
+   "num": "1.0.152",
+   "dl_path": "/api/v1/crates/serde_json/1.0.152/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.152/readme",
+   "updated_at": "2026-10-10T17:04:20.726768Z",
+   "created_at": "2026-10-10T17:04:20.726768Z",
+   "downloads": 2800747,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.152/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.152/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.152/authors"
+   },
+   "crate_size": 156784,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-10-10T17:04:20.726768Z"
+    }
+   ],
+   "checksum": "1741ab7a6cc54a03a89b5d563ed60075c277d9e3cfa73ad0c1f23f23974703c6",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13188,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13188,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 2825732,
+   "crate": "serde_json",
+   "num": "1.0.151",
+   "dl_path": "/api/v1/crates/serde_json/1.0.151/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.151/readme",
+   "updated_at": "2026-07-20T05:54:44.078083Z",
+   "created_at": "2026-07-20T05:54:44.078083Z",
+   "downloads": 221720718,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.151/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.151/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.151/authors"
+   },
+   "crate_size": 156556,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-07-20T05:54:44.078083Z"
+    }
+   ],
+   "checksum": "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13189,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13189,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 2438177,
+   "crate": "serde_json",
+   "num": "1.0.150",
+   "dl_path": "/api/v1/crates/serde_json/1.0.150/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.150/readme",
+   "updated_at": "2026-05-21T20:26:09.944672Z",
+   "created_at": "2026-05-21T20:26:09.944672Z",
+   "downloads": 197732044,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.150/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.150/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.150/authors"
+   },
+   "crate_size": 155574,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-05-21T20:26:09.944672Z"
+    }
+   ],
+   "checksum": "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9",
+   "rust_version": "1.71",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13181,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13181,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 1925325,
+   "crate": "serde_json",
+   "num": "1.0.149",
+   "dl_path": "/api/v1/crates/serde_json/1.0.149/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.149/readme",
+   "updated_at": "2026-01-06T16:23:34.585926Z",
+   "created_at": "2026-01-06T16:23:34.585926Z",
+   "downloads": 290253594,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.149/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.149/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.149/authors"
+   },
+   "crate_size": 155994,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2026-01-06T16:23:34.585926Z"
+    }
+   ],
+   "checksum": "83fc039473c5595ace860d8c4fafa220ff474b3fc6bfdb4293327f1a37e94d86",
+   "rust_version": "1.68",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13187,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13187,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 1904423,
+   "crate": "serde_json",
+   "num": "1.0.148",
+   "dl_path": "/api/v1/crates/serde_json/1.0.148/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.148/readme",
+   "updated_at": "2025-12-27T06:35:35.409327Z",
+   "created_at": "2025-12-27T06:35:35.409327Z",
+   "downloads": 9526611,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.148/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.148/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.148/authors"
+   },
+   "crate_size": 155957,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2025-12-27T06:35:35.409327Z"
+    }
+   ],
+   "checksum": "3084b546a1dd6289475996f182a22aba973866ea8e8b02c51d9f46b1336a22da",
+   "rust_version": "1.68",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13185,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13185,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 1899889,
+   "crate": "serde_json",
+   "num": "1.0.147",
+   "dl_path": "/api/v1/crates/serde_json/1.0.147/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.147/readme",
+   "updated_at": "2025-12-23T22:12:28.922971Z",
+   "created_at": "2025-12-23T22:12:28.922971Z",
+   "downloads": 2198007,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.147/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.147/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.147/authors"
+   },
+   "crate_size": 155973,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2025-12-23T22:12:28.922971Z"
+    }
+   ],
+   "checksum": "6af14725505314343e673e9ecb7cd7e8a36aa9791eb936235a3567cc31447ae4",
+   "rust_version": "1.68",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13185,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13185,
+    "total_comment_lines": 647
+   }
+  },
+  {
+   "id": 1896328,
+   "crate": "serde_json",
+   "num": "1.0.146",
+   "dl_path": "/api/v1/crates/serde_json/1.0.146/download",
+   "readme_path": "/api/v1/crates/serde_json/1.0.146/readme",
+   "updated_at": "2025-12-22T12:03:01.057037Z",
+   "created_at": "2025-12-22T12:03:01.057037Z",
+   "downloads": 2786290,
+   "features": {
+    "alloc": [
+     "serde_core/alloc"
+    ],
+    "arbitrary_precision": [],
+    "default": [
+     "std"
+    ],
+    "float_roundtrip": [],
+    "preserve_order": [
+     "indexmap",
+     "std"
+    ],
+    "raw_value": [],
+    "std": [
+     "memchr/std",
+     "serde_core/std"
+    ],
+    "unbounded_depth": []
+   },
+   "yanked": false,
+   "yank_message": null,
+   "lib_links": null,
+   "license": "MIT OR Apache-2.0",
+   "links": {
+    "dependencies": "/api/v1/crates/serde_json/1.0.146/dependencies",
+    "version_downloads": "/api/v1/crates/serde_json/1.0.146/downloads",
+    "authors": "/api/v1/crates/serde_json/1.0.146/authors"
+   },
+   "crate_size": 155880,
+   "published_by": {
+    "id": 3618,
+    "login": "dtolnay",
+    "name": "David Tolnay",
+    "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+    "url": "https://github.com/dtolnay",
+    "github_username_matches": true,
+    "created_at": "2012-07-09T03:55:40Z"
+   },
+   "audit_actions": [
+    {
+     "action": "publish",
+     "user": {
+      "id": 3618,
+      "login": "dtolnay",
+      "name": "David Tolnay",
+      "avatar": "https://avatars.githubusercontent.com/u/1940490?v=4",
+      "url": "https://github.com/dtolnay",
+      "github_username_matches": true,
+      "created_at": "2012-07-09T03:55:40Z"
+     },
+     "time": "2025-12-22T12:03:01.057037Z"
+    }
+   ],
+   "checksum": "217ca874ae0207aac254aa02c957ded05585a90892cc8d87f9e5fa49669dadd8",
+   "rust_version": "1.68",
+   "has_lib": true,
+   "bin_names": [],
+   "edition": "2021",
+   "description": "A JSON serialization file format",
+   "homepage": null,
+   "documentation": "https://docs.rs/serde_json",
+   "repository": "https://github.com/serde-rs/json",
+   "trustpub_data": null,
+   "linecounts": {
+    "languages": {
+     "Rust": {
+      "code_lines": 13185,
+      "comment_lines": 647,
+      "files": 38
+     }
+    },
+    "total_code_lines": 13185,
+    "total_comment_lines": 647
+   }
+  }
+ ]
+}
