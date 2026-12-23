@@ -124,8 +124,15 @@ impl Engine {
         posts: &[FetchedPost],
         use_ai: bool,
     ) -> Result<UpsertOutcome, StoreError> {
-        // One at a time (see `Engine::worldnews_ingest`).
-        let _serial = self.worldnews_ingest.lock().await;
+        // One at a time per channel (see `Engine::worldnews_ingest`).
+        let lock = Arc::clone(
+            self.worldnews_ingest
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .entry(channel.id)
+                .or_default(),
+        );
+        let _serial = lock.lock().await;
         let config = config_of(channel);
         let user_id = channel.user_id;
         let now = time::now().timestamp();
