@@ -162,6 +162,7 @@ pub fn to_entry(post: &FetchedPost) -> NewEntry {
             })
             .collect(),
         engagement: post.engagement.filter(|e| e.is_finite()),
+        comment_count: post.comments.and_then(|n| i64::try_from(n).ok()),
         author_avatar: post
             .author_avatar
             .clone()

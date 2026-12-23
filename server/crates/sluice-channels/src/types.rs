@@ -492,6 +492,9 @@ pub struct FetchedPost {
     pub engagement: Option<f64>,
     /// Normalised score (see [`crate::score`]).
     pub score: Option<f64>,
+    /// Comments the source reports (Lemmy, Hacker News, Reddit).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comments: Option<u64>,
     pub comments_url: Option<String>,
     pub enclosures: Vec<Enclosure>,
     pub image: Option<String>,
@@ -515,6 +518,7 @@ impl FetchedPost {
             published: None,
             engagement: None,
             score: None,
+            comments: None,
             comments_url: None,
             enclosures: Vec::new(),
             image: None,

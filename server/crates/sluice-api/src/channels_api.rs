@@ -222,6 +222,7 @@ struct PreviewPostJson {
     published: Option<String>,
     image: Option<String>,
     engagement: Option<f64>,
+    comments: Option<u64>,
 }
 
 /// Posts per week from post dates: `(n − 1)` gaps over the span between
@@ -325,6 +326,7 @@ async fn preview(
             published: p.published.map(sluice_core::time::format),
             image: p.image.clone(),
             engagement: p.engagement,
+            comments: p.comments,
         })
         .collect();
     let channels = state.store.channels(uid).await?;

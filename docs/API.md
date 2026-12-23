@@ -158,9 +158,11 @@ bin), `score` (raised by boost rules, lowered by demote rules), `full_text`
 that carried the same story), `saved_at` and `engagement` (the source's raw
 number: Lemmy and Reddit score, HN points, Mastodon favourites + 2 × boosts, Bluesky
 likes + 2 × (reposts + quotes), YouTube likes; `null` for feeds and
-websites). Engagement is refreshed on every poll that still returns the
-post, without a sync change (it would change on every poll); a client sees
-the new value next time it loads the entry.
+websites), and `comment_count` (comments at the source: Lemmy, Hacker
+News; `null` when the source doesn't say). Engagement and comment counts are
+refreshed on every poll that still returns the post, without a sync change
+(they would change on every poll); a client sees the new values next time it
+loads the entry.
 
 `thin` is true when the feed's text is next to nothing and no article has
 been extracted yet: a link aggregator's item (Lobsters, Hacker News,
@@ -389,7 +391,7 @@ subscribing to the returned `spec` right after doesn't fetch again.
   "spec": {...}, "kind": "hackernews", "title": "Hacker News front page (100+ points)",
   "site_url": "https://news.ycombinator.com/", "icon_url": "...",
   "posts": [{"title": "...", "url": "...", "published": "...", "image": null, "engagement": 312,
-             "author": "pg", "author_avatar": null, "author_handle": null}],
+             "comments": 85, "author": "pg", "author_avatar": null, "author_handle": null}],
   "posts_per_week": 140.5, "last_post_at": "...",
   "warnings": ["Only the last 15 videos are available"],
   "subscribed_channel_id": null

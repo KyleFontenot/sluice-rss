@@ -257,6 +257,8 @@ fn post_list() {
             .starts_with("Went to a sawmill")
     );
     assert_eq!(lumber.engagement, Some(171.0));
+    assert_eq!(lumber.comments, Some(9));
+    assert_eq!(lumber.comments, Some(9));
     assert!((lumber.score.unwrap() - score::normalize(171.0)).abs() < 1e-9);
     assert_eq!(
         lumber.image.as_deref(),

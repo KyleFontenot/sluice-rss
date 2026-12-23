@@ -162,6 +162,7 @@ fn convert_entry(e: model::Entry, base: &Url) -> NewEntry {
         comments_url,
         enclosures,
         engagement: None,
+        comment_count: None,
         author_avatar: None,
         author_handle: None,
         social: false,

@@ -313,6 +313,7 @@ fn convert(v: PostView, instance: &str) -> FetchedPost {
     post.author_avatar = v.creator.avatar.clone().filter(|a| is_http(a));
     post.published = parse_lemmy_time(&p.published);
     post.comments_url = Some(page.clone());
+    post.comments = u64::try_from(v.counts.comments).ok();
 
     let mut html = String::new();
     if image_post && let Some(src) = &link {

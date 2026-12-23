@@ -98,6 +98,7 @@ impl Engine {
             comments_url: None,
             enclosures: Vec::new(),
             engagement: None,
+            comment_count: None,
             author_avatar: None,
             author_handle: None,
             social: false,

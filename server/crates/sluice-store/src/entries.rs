@@ -12,7 +12,7 @@ macro_rules! columns {
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
      e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts, \
-     e.author_avatar, e.author_handle, e.social"
+     e.author_avatar, e.author_handle, e.social, e.comment_count"
     };
 }
 
@@ -277,8 +277,9 @@ impl Store {
                 "INSERT INTO entries (user_id, channel_id, guid, url, title, author, content, published_at,
                                       comments_url, enclosures, created_at, changed_at, canonical_url,
                                       content_hash, status, starred, score, filtered_reason, duplicate_of,
-                                      skip_ai, engagement, thin, author_avatar, author_handle, social)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      skip_ai, engagement, thin, author_avatar, author_handle, social,
+                                      comment_count)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (channel_id, guid) DO NOTHING
                  RETURNING id",
             )
@@ -307,6 +308,7 @@ impl Store {
             .bind(&e.author_avatar)
             .bind(&e.author_handle)
             .bind(e.social)
+            .bind(e.comment_count)
             .fetch_optional(&mut *tx)
             .await?;
             if let Some((id,)) = inserted {
@@ -378,6 +380,32 @@ impl Store {
             .bind(channel_id)
             .bind(guid)
             .bind(engagement)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        }
+        tx.commit().await?;
+        Ok(changed)
+    }
+
+    /// Refreshes the comment counts of entries the channel already has (by
+    /// guid), like [`Store::update_engagement`]. Returns how many changed.
+    pub async fn update_comment_counts(
+        &self,
+        channel_id: i64,
+        items: &[(&str, i64)],
+    ) -> Result<u64> {
+        let mut changed = 0;
+        let mut tx = self.begin_write().await?;
+        for (guid, count) in items {
+            changed += sqlx::query(
+                "UPDATE entries SET comment_count = ?
+                 WHERE channel_id = ? AND guid = ? AND comment_count IS NOT ?",
+            )
+            .bind(count)
+            .bind(channel_id)
+            .bind(guid)
+            .bind(count)
             .execute(&mut *tx)
             .await?
             .rows_affected();

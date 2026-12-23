@@ -266,6 +266,8 @@ pub(crate) struct EntryJson {
     summary: Option<String>,
     /// Raw engagement from the source (points, upvotes, likes); null for feeds.
     engagement: Option<f64>,
+    /// Comments at the source (Lemmy, Hacker News); null when it doesn't say.
+    comment_count: Option<i64>,
     /// A social post (Mastodon, Bluesky, a Nitter-style feed): `title` is
     /// empty; show the author and the text.
     is_social: bool,
@@ -336,6 +338,7 @@ fn entry_json(e: &Entry) -> EntryJson {
         }),
         summary: e.summary.clone(),
         engagement: e.engagement,
+        comment_count: e.comment_count,
         is_social: e.social,
         author_avatar: e.author_avatar.clone(),
         author_handle: e.author_handle.clone(),

@@ -1268,6 +1268,14 @@ impl Engine {
             .filter_map(|e| Some((e.guid.as_str(), e.engagement?)))
             .collect();
         self.store.update_engagement(channel.id, &refreshed).await?;
+        let comments: Vec<(&str, i64)> = entries
+            .iter()
+            .filter(|e| known.contains(&e.guid))
+            .filter_map(|e| Some((e.guid.as_str(), e.comment_count?)))
+            .collect();
+        self.store
+            .update_comment_counts(channel.id, &comments)
+            .await?;
         if api {
             // Posts stored before authors were kept get theirs; avatars move.
             let authors: Vec<(&str, Option<&str>, Option<&str>)> = entries

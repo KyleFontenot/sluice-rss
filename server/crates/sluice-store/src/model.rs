@@ -258,6 +258,8 @@ pub struct Entry {
     pub summary: Option<String>,
     /// Raw engagement the source reports (points, upvotes, likes...).
     pub engagement: Option<f64>,
+    /// Comments the source reports (Lemmy, Hacker News).
+    pub comment_count: Option<i64>,
     /// Whether the feed's text is next to nothing (a "Comments" link, a
     /// one-line teaser); `None` when not looked at.
     pub thin: Option<bool>,
@@ -323,6 +325,8 @@ pub struct NewEntry {
     pub enclosures: Vec<Enclosure>,
     /// Raw engagement the source reports, for channel types that have one.
     pub engagement: Option<f64>,
+    /// Comments the source reports, for channel types that have them.
+    pub comment_count: Option<i64>,
     /// Social posts: the author's avatar URL and handle.
     pub author_avatar: Option<String>,
     pub author_handle: Option<String>,
@@ -452,6 +456,7 @@ mod tests {
             ai_reason: None,
             summary: None,
             engagement: None,
+            comment_count: None,
             thin: None,
             full_text_attempts: 0,
             author_avatar: None,

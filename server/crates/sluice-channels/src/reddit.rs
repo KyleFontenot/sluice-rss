@@ -290,6 +290,8 @@ struct Post {
     preview: Option<Preview>,
     #[serde(default)]
     subreddit_name_prefixed: Option<String>,
+    #[serde(default)]
+    num_comments: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -342,6 +344,7 @@ fn convert(p: Post) -> FetchedPost {
     post.author = p.author.clone().map(|a| format!("u/{a}"));
     post.published = chrono::DateTime::from_timestamp(p.created_utc as i64, 0);
     post.comments_url = Some(comments.clone());
+    post.comments = p.num_comments;
     post.image = p
         .preview
         .as_ref()

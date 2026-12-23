@@ -1,3 +1,11 @@
+-- Lemmy channels, and Reddit set aside.
+--
+-- Entries gain comment_count: the number of comments the source reports
+-- (Lemmy, Hacker News), refreshed with engagement on every poll that still
+-- returns the post. NULL for sources without one.
+
+ALTER TABLE entries ADD COLUMN comment_count INTEGER;
+
 -- Reddit set aside.
 --
 -- Reddit closed its RSS feeds (November 2026) and its public API to

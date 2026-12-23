@@ -77,6 +77,7 @@ pub fn parse_hits(json: &[u8], min_score: Option<i64>) -> Result<Vec<FetchedPost
                 .created_at_i
                 .and_then(|t| chrono::DateTime::from_timestamp(t, 0));
             post.comments_url = Some(item.clone());
+            post.comments = h.num_comments.and_then(|n| u64::try_from(n).ok());
             let mut html = h.story_text.unwrap_or_default();
             html.push_str(&format!(
                 r#"<p><a href="{}">{} points, {} comments</a></p>"#,

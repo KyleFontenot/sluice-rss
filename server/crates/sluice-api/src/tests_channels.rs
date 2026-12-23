@@ -1134,7 +1134,7 @@ async fn lemmy_posts_are_titled_posts_with_authors() {
         )
         .await
         .unwrap();
-    let make = |score: f64| -> FetchedPost {
+    let make = |score: f64, comments: u64| -> FetchedPost {
         serde_json::from_value(json!({
             "guid": "https://lemmy.world/post/1",
             "url": "https://blog.example.com/workbench",
@@ -1146,6 +1146,7 @@ async fn lemmy_posts_are_titled_posts_with_authors() {
             "published": "2026-12-21T10:00:00Z",
             "engagement": score,
             "score": score.ln_1p(),
+            "comments": comments,
             "comments_url": "https://lemmy.ca/post/9",
             "enclosures": [],
             "image": null,
@@ -1154,7 +1155,7 @@ async fn lemmy_posts_are_titled_posts_with_authors() {
     };
     let stored =
         c.t.engine
-            .ingest_typed(&channel, &[make(25.0)], false)
+            .ingest_typed(&channel, &[make(25.0, 3)], false)
             .await
             .unwrap();
     assert_eq!(stored.inserted, 1);
@@ -1171,11 +1172,12 @@ async fn lemmy_posts_are_titled_posts_with_authors() {
     assert_eq!(e["author_handle"], "@thenewred@lemmy.world");
     assert_eq!(e["comments_url"], "https://lemmy.ca/post/9");
     assert_eq!(e["engagement"], 25.0);
+    assert_eq!(e["comment_count"], 3);
     // Only a link and the score: thin, so the article gets fetched.
     assert_eq!(e["thin"], true, "{e}");
 
     c.t.engine
-        .ingest_typed(&channel, &[make(80.0)], false)
+        .ingest_typed(&channel, &[make(80.0, 12)], false)
         .await
         .unwrap();
     let (_, list) = c
@@ -1187,6 +1189,7 @@ async fn lemmy_posts_are_titled_posts_with_authors() {
         .await;
     assert_eq!(list["total"], 1);
     assert_eq!(list["entries"][0]["engagement"], 80.0);
+    assert_eq!(list["entries"][0]["comment_count"], 12);
 
     let (_, json) = c
         .call(
