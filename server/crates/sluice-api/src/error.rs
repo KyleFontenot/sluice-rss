@@ -49,7 +49,7 @@ impl From<sluice_channels::ChannelError> for ApiError {
     fn from(err: sluice_channels::ChannelError) -> Self {
         use sluice_channels::ChannelError as E;
         match err {
-            E::Unrecognized(_) | E::InvalidConfig(_) | E::InvalidUrl(_) => {
+            E::Unrecognized(_) | E::InvalidConfig(_) | E::InvalidUrl(_) | E::PrivateNetwork => {
                 Self::bad_request(err.to_string())
             }
             E::NotFound(_) => Self::new(StatusCode::NOT_FOUND, err.to_string()),
@@ -81,6 +81,9 @@ impl From<FullTextError> for ApiError {
     fn from(err: FullTextError) -> Self {
         match err {
             FullTextError::Store(e) => e.into(),
+            FullTextError::Fetch(e @ FetchError::PrivateNetwork) => {
+                Self::bad_request(e.to_string())
+            }
             FullTextError::Fetch(e) => Self::new(
                 StatusCode::BAD_GATEWAY,
                 format!("could not fetch the page: {e}"),
@@ -97,6 +100,7 @@ impl From<SaveError> for ApiError {
             SaveError::Fetch(FetchError::InvalidUrl(u)) => {
                 Self::bad_request(format!("invalid URL: {u}"))
             }
+            SaveError::Fetch(e @ FetchError::PrivateNetwork) => Self::bad_request(e.to_string()),
             SaveError::Fetch(e) => Self::new(
                 StatusCode::BAD_GATEWAY,
                 format!("could not fetch the page: {e}"),
@@ -112,6 +116,7 @@ impl From<sluice_ai::AiError> for ApiError {
             E::Store(e) => e.into(),
             E::NotConfigured | E::NoModel(_) => Self::new(StatusCode::CONFLICT, err.to_string()),
             E::DailyLimit(_) => Self::new(StatusCode::TOO_MANY_REQUESTS, err.to_string()),
+            E::PrivateNetwork => Self::bad_request(err.to_string()),
             other => Self::new(StatusCode::BAD_GATEWAY, other.to_string()),
         }
     }

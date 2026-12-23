@@ -105,7 +105,7 @@ async fn token_is_fetched_cached_and_renewed() {
     let base = serve(fake.clone()).await;
     let auth = RedditAuth::new("my-client-id", "sluice-device-0123456789")
         .with_endpoints(format!("{base}/api/v1/access_token"), base.clone());
-    let http = sluice_channels::default_client();
+    let http = sluice_channels::client(&sluice_net::FetchPolicy::unrestricted());
     let options = FetchOptions {
         reddit: Some(&auth),
         ..FetchOptions::default()
@@ -155,7 +155,7 @@ async fn refused_client_id_is_a_blocked_error() {
     let base = serve(fake.clone()).await;
     let auth = RedditAuth::new("my-client-id", "sluice-device-0123456789")
         .with_endpoints(format!("{base}/api/v1/access_token"), base.clone());
-    let http = sluice_channels::default_client();
+    let http = sluice_channels::client(&sluice_net::FetchPolicy::unrestricted());
     let err = fetch_with(
         &spec(None),
         &http,

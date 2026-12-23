@@ -102,7 +102,7 @@ impl Engine {
         };
         let state = state.and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
         let ctx = Context {
-            http: sluice_events::client(),
+            http: &self.events_http,
             now: time::now(),
             keys: &keys,
             state: state.as_ref(),

@@ -131,7 +131,7 @@ async fn chapters(
     let list = match cached {
         Some(c) => c,
         None => {
-            let http = sluice_channels::default_client();
+            let http = state.engine.http().clone();
             let fetched = tokio::time::timeout(
                 Duration::from_secs(10),
                 sluice_channels::podcast::fetch_chapters(&http, &url),

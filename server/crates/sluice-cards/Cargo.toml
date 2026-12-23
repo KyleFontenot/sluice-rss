@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+sluice-net.workspace = true
 chrono = { workspace = true, features = ["serde"] }
 chrono-tz = "0.10"
 icalendar = { version = "0.17", default-features = false, features = ["parser"] }

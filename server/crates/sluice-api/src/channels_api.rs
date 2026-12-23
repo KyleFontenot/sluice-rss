@@ -161,7 +161,7 @@ async fn lookup(
         })
         .map(|c| candidate_json(&channels, c))
         .collect();
-    let http = sluice_channels::default_client();
+    let http = state.engine.http().clone();
     let mut results = Vec::new();
     let mut notice = None;
     if let Some(target) = &unsupported {

@@ -37,7 +37,7 @@ pub mod version;
 pub mod webhook;
 
 pub use error::EventError;
-pub use http::{USER_AGENT, client};
+pub use http::{USER_AGENT, client, client_for};
 pub use recognize::recognize;
 pub use types::*;
 

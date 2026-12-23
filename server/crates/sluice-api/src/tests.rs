@@ -45,12 +45,21 @@ pub struct TestApp {
 pub const PASSWORD: &str = "correct horse battery";
 
 impl TestApp {
+    /// The guard on, with the loopback addresses the test servers use
+    /// allowlisted.
     pub async fn new() -> Self {
+        let policy = sluice_net::FetchPolicy::strict()
+            .with_allowlist("127.0.0.1, ::1")
+            .unwrap();
+        Self::with_fetch_policy(policy).await
+    }
+
+    pub async fn with_fetch_policy(policy: sluice_net::FetchPolicy) -> Self {
         let store = Store::open_in_memory().await.unwrap();
         let hash = sluice_core::auth::hash_password(PASSWORD).unwrap();
         store.create_user("kyle", &hash, true).await.unwrap();
-        let engine = Engine::new(store.clone(), 30, 2).unwrap();
-        let ai = sluice_ai::Ai::new(store.clone(), Default::default());
+        let engine = Engine::new(store.clone(), 30, 2, policy.clone()).unwrap();
+        let ai = sluice_ai::Ai::new(store.clone(), Default::default(), &policy);
         Self {
             app: router(AppState::new(engine.clone(), ai.clone(), false)),
             engine,
@@ -1434,7 +1443,7 @@ const AI_RSS: &str = r#"<?xml version="1.0"?><rss version="2.0"><channel>
 
 /// A fake OpenAI-compatible endpoint. Triage calls the "deals" post an ad;
 /// model "thinker" only ever thinks. Every user prompt is recorded.
-async fn fake_llm(prompts: std::sync::Arc<std::sync::Mutex<Vec<String>>>) -> String {
+pub(crate) async fn fake_llm(prompts: std::sync::Arc<std::sync::Mutex<Vec<String>>>) -> String {
     use axum::Json;
     use axum::routing::post;
     let app = Router::new()

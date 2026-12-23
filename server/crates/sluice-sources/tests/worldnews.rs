@@ -58,7 +58,13 @@ fn posts() -> Vec<(FetchedPost, String)> {
 async fn setup(config: serde_json::Value) -> (Store, Arc<Engine>, Channel) {
     let store = Store::open_in_memory().await.unwrap();
     let user = store.create_user("kyle", "x", true).await.unwrap();
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
     let channel = store
         .create_typed_channel(
             user.id,

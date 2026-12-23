@@ -50,7 +50,7 @@ impl Engine {
             .as_ref()
             .and_then(|p| serde_json::from_str::<serde_json::Value>(&p.data).ok());
         let ctx = Context {
-            http: sluice_cards::client(),
+            http: &self.cards_http,
             now: time::now(),
             keys: &keys,
             secret: secret.as_deref(),

@@ -121,11 +121,22 @@ async fn serve() -> anyhow::Result<()> {
         );
     }
 
-    let ai = sluice_ai::Ai::new(store.clone(), config.ai.clone());
+    let fetch_policy = sluice_net::FetchPolicy::from_env()?;
+    if fetch_policy.allows_private_network() {
+        tracing::warn!(
+            "SLUICE_ALLOW_PRIVATE_FETCH is on: any account can make Sluice fetch addresses inside its own network"
+        );
+    }
+    let (private_fetch, fetch_allowlist) = (
+        fetch_policy.allows_private_network(),
+        fetch_policy.has_allowlist(),
+    );
+    let ai = sluice_ai::Ai::new(store.clone(), config.ai.clone(), &fetch_policy);
     let engine = Engine::new(
         store,
         config.poll_interval_minutes,
         config.fetch_concurrency,
+        fetch_policy,
     )?;
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     engine.set_story_ai(std::sync::Arc::new(sluice_ai::worldnews::StoryHelper(
@@ -157,6 +168,8 @@ async fn serve() -> anyhow::Result<()> {
         base_url = config.base_url.as_deref().unwrap_or("(unset)"),
         trust_proxy = config.trust_proxy,
         ai_endpoint = config.ai.base_url.as_deref().unwrap_or("(per user)"),
+        private_fetch,
+        fetch_allowlist,
         "sluice listening"
     );
 

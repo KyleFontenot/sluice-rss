@@ -28,18 +28,23 @@ pub const USER_AGENT: &str = concat!(
 /// Largest response read.
 const MAX_BODY: usize = 6 * 1024 * 1024;
 
-/// The shared client.
+/// A shared client with the fetch policy from the environment
+/// (`SLUICE_ALLOW_PRIVATE_FETCH`, `SLUICE_FETCH_ALLOWLIST`; strict when
+/// unset or invalid). The server uses [`client_for`] with its own policy.
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(25))
-            .redirect(reqwest::redirect::Policy::limited(6))
-            .build()
-            .unwrap_or_default()
-    })
+    CLIENT.get_or_init(|| client_for(&sluice_net::FetchPolicy::from_env().unwrap_or_default()))
+}
+
+/// A client for event sources, guarded by `policy` against fetches into
+/// the private network (watched pages and prices are the user's to choose).
+pub fn client_for(policy: &sluice_net::FetchPolicy) -> reqwest::Client {
+    sluice_net::client_builder(policy, 6)
+        .user_agent(USER_AGENT)
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(25))
+        .build()
+        .expect("reqwest client builds")
 }
 
 /// Minimum time between two requests to a host.
@@ -131,6 +136,9 @@ pub async fn get(http: &reqwest::Client, url: &str, req: &Request<'_>) -> Result
         }
     }
     let response = http.get(url).headers(headers).send().await.map_err(|e| {
+        if sluice_net::is_refused(&e) {
+            return EventError::invalid(sluice_net::BLOCKED_MESSAGE);
+        }
         let e = e.without_url();
         let why = if e.is_timeout() {
             "timed out"

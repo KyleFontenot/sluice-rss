@@ -117,7 +117,7 @@ async fn preview(
     let config = config_of(&body)?;
     let keys = state.engine.event_keys(user.id()).await?;
     let ctx = Context {
-        http: sluice_events::client(),
+        http: state.engine.events_http(),
         now: time::now(),
         keys: &keys,
         state: None,

@@ -18,6 +18,13 @@ pub enum AiError {
     DailyLimit(i64),
     #[error("could not reach the AI endpoint: {0}")]
     Network(String),
+    /// A user's own endpoint points into the server's private network.
+    /// Only the server's default endpoint and admins' settings may.
+    #[error(
+        "{}. Only the server's default AI endpoint (SLUICE_AI_BASE_URL) or an admin's AI settings may use a private address.",
+        sluice_net::BLOCKED_MESSAGE
+    )]
+    PrivateNetwork,
     #[error("the AI endpoint answered HTTP {status}: {body}")]
     Status { status: u16, body: String },
     #[error("the AI endpoint sent something that isn't a chat completion: {0}")]
@@ -50,6 +57,10 @@ pub struct Endpoint {
     pub base_url: String,
     pub api_key: Option<String>,
     pub thinking: Thinking,
+    /// Set by the server operator (`SLUICE_AI_BASE_URL`) or an admin, so it
+    /// may point into the private network (a local model server, say). A
+    /// regular user's own endpoint is fetched through the SSRF guard.
+    pub trusted: bool,
 }
 
 /// Whether a model may think before it answers. Thinking makes calls many
@@ -137,7 +148,10 @@ pub struct Completion {
 
 #[derive(Clone)]
 pub struct LlmClient {
-    http: reqwest::Client,
+    /// For trusted endpoints: unguarded, so a local model server works.
+    trusted: reqwest::Client,
+    /// For everyone else's endpoints: guarded by the fetch policy.
+    guarded: reqwest::Client,
     quirks: Arc<Mutex<HashMap<(String, String), Quirks>>>,
 }
 
@@ -210,16 +224,19 @@ fn has_thinking(text: &str) -> bool {
 }
 
 impl LlmClient {
-    pub fn new() -> Self {
-        let http = reqwest::Client::builder()
-            .user_agent(sluice_core::USER_AGENT)
-            .connect_timeout(Duration::from_secs(10))
-            // Local models can take a while, especially when loading.
-            .timeout(Duration::from_secs(300))
-            .build()
-            .unwrap_or_default();
+    /// A client whose untrusted endpoints are guarded by `policy`.
+    pub fn new(policy: &sluice_net::FetchPolicy) -> Self {
+        // Local models can take a while, especially when loading.
+        let finish = |b: reqwest::ClientBuilder| {
+            b.user_agent(sluice_core::USER_AGENT)
+                .connect_timeout(Duration::from_secs(10))
+                .timeout(Duration::from_secs(300))
+                .build()
+                .expect("reqwest client builds")
+        };
         Self {
-            http,
+            trusted: finish(reqwest::Client::builder()),
+            guarded: finish(sluice_net::client_builder(policy, 10)),
             quirks: Arc::default(),
         }
     }
@@ -336,15 +353,23 @@ impl LlmClient {
         if no_think_kwargs {
             body["chat_template_kwargs"] = json!({"enable_thinking": false});
         }
-        let mut req = self.http.post(&url).json(&body);
+        let http = if endpoint.trusted {
+            &self.trusted
+        } else {
+            &self.guarded
+        };
+        let mut req = http.post(&url).json(&body);
         if let Some(key) = endpoint.api_key.as_deref().filter(|k| !k.is_empty()) {
             req = req.bearer_auth(key);
         }
         let started = Instant::now();
-        let res = req
-            .send()
-            .await
-            .map_err(|e| AiError::Network(without_url(&e)))?;
+        let res = req.send().await.map_err(|e| {
+            if sluice_net::is_refused(&e) {
+                AiError::PrivateNetwork
+            } else {
+                AiError::Network(without_url(&e))
+            }
+        })?;
         let status = res.status();
         let text = res
             .text()
@@ -399,7 +424,7 @@ impl LlmClient {
 
 impl Default for LlmClient {
     fn default() -> Self {
-        Self::new()
+        Self::new(&sluice_net::FetchPolicy::strict())
     }
 }
 
@@ -523,6 +548,8 @@ mod tests {
             base_url: base_url.into(),
             api_key: None,
             thinking,
+            // The test servers are local, as an admin's might be.
+            trusted: true,
         }
     }
 
@@ -540,8 +567,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn untrusted_private_endpoint_is_refused() {
+        let client = LlmClient::new(&sluice_net::FetchPolicy::strict());
+        let (url, seen) = fake(Server::Honours).await;
+        // A regular user's endpoint on a private address: refused unsent.
+        let mut e = endpoint(&url, Thinking::Auto);
+        e.trusted = false;
+        let err = client.chat(&e, "m", "sys", "user", 50).await.unwrap_err();
+        assert!(matches!(err, AiError::PrivateNetwork), "{err}");
+        assert!(!err.is_transient());
+        assert!(seen.lock().unwrap().is_empty());
+        // The server default or an admin's endpoint: allowed.
+        e.trusted = true;
+        assert_eq!(
+            client.chat(&e, "m", "sys", "user", 50).await.unwrap().text,
+            "OK"
+        );
+    }
+
+    #[tokio::test]
     async fn thinking_is_turned_off() {
-        let client = LlmClient::new();
+        let client = LlmClient::default();
         let chat = |e: Endpoint| {
             let client = client.clone();
             async move { client.chat(&e, "m", "sys", "user", 50).await }

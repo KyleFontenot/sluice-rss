@@ -26,13 +26,21 @@ pub(crate) const ACCEPT_FEED: &str = "application/rss+xml, application/atom+xml,
 pub(crate) const ACCEPT_HTML: &str = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5";
 pub(crate) const ACCEPT_JSON: &str = "application/json";
 
-/// A client with [`USER_AGENT`], sensible timeouts and a redirect limit.
+/// A guarded client (see `sluice-net`) with the fetch policy from the
+/// environment (`SLUICE_ALLOW_PRIVATE_FETCH`, `SLUICE_FETCH_ALLOWLIST`;
+/// strict when unset or invalid). The server builds its clients with
+/// [`client`] and its own policy instead.
 pub fn default_client() -> reqwest::Client {
-    reqwest::Client::builder()
+    client(&sluice_net::FetchPolicy::from_env().unwrap_or_default())
+}
+
+/// A client with [`USER_AGENT`], sensible timeouts and a redirect limit,
+/// guarded by `policy` against fetches into the private network.
+pub fn client(policy: &sluice_net::FetchPolicy) -> reqwest::Client {
+    sluice_net::client_builder(policy, 8)
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
-        .redirect(reqwest::redirect::Policy::limited(8))
         .build()
         .expect("reqwest client builds")
 }
@@ -210,7 +218,10 @@ pub(crate) async fn get_json<T: DeserializeOwned>(
     serde_json::from_slice(&body.bytes).map_err(|e| ChannelError::Parse(format!("{url}: {e}")))
 }
 
-fn network(err: reqwest::Error) -> ChannelError {
+pub(crate) fn network(err: reqwest::Error) -> ChannelError {
+    if sluice_net::is_refused(&err) {
+        return ChannelError::PrivateNetwork;
+    }
     let mut text = if err.is_timeout() {
         "timed out".to_owned()
     } else if err.is_connect() {

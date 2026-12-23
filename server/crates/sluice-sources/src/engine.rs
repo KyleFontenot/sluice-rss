@@ -171,6 +171,12 @@ pub struct Engine {
     fetcher: Fetcher,
     /// Client for typed channels (sluice-channels' user agent and limits).
     http: reqwest::Client,
+    /// Client for dashboard card sources.
+    cards_http: reqwest::Client,
+    /// Client for event sources (page watcher, price tracker, releases...).
+    events_http: reqwest::Client,
+    /// What every client above refuses to fetch.
+    fetch_policy: sluice_net::FetchPolicy,
     /// Reddit OAuth credentials and token cache, by user.
     reddit_auth: std::sync::Mutex<HashMap<i64, Arc<RedditAuth>>>,
     /// Recent previews by spec (JSON), for subscribing right after.
@@ -217,15 +223,21 @@ struct Resolved {
 }
 
 impl Engine {
+    /// An engine whose every outbound client is guarded by `fetch_policy`
+    /// against fetches into the private network (see `sluice-net`).
     pub fn new(
         store: Store,
         poll_interval_minutes: u32,
         concurrency: usize,
+        fetch_policy: sluice_net::FetchPolicy,
     ) -> Result<Arc<Self>, FetchError> {
         Ok(Arc::new(Self {
             store,
-            fetcher: Fetcher::new()?,
-            http: sluice_channels::default_client(),
+            fetcher: Fetcher::new(&fetch_policy)?,
+            http: sluice_channels::client(&fetch_policy),
+            cards_http: sluice_cards::client_for(&fetch_policy),
+            events_http: sluice_events::client_for(&fetch_policy),
+            fetch_policy,
             reddit_auth: std::sync::Mutex::default(),
             previews: std::sync::Mutex::default(),
             poll_interval: Duration::from_secs(u64::from(poll_interval_minutes) * 60),
@@ -243,6 +255,26 @@ impl Engine {
 
     pub fn store(&self) -> &Store {
         &self.store
+    }
+
+    /// The guarded client for typed channels (lookups, searches, chapters).
+    pub fn http(&self) -> &reqwest::Client {
+        &self.http
+    }
+
+    /// The guarded client for dashboard card sources.
+    pub fn cards_http(&self) -> &reqwest::Client {
+        &self.cards_http
+    }
+
+    /// The guarded client for event sources.
+    pub fn events_http(&self) -> &reqwest::Client {
+        &self.events_http
+    }
+
+    /// What the engine's clients refuse to fetch.
+    pub fn fetch_policy(&self) -> &sluice_net::FetchPolicy {
+        &self.fetch_policy
     }
 
     /// Makes the scheduler look for due channels now.

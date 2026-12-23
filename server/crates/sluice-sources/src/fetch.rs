@@ -19,6 +19,10 @@ pub enum FetchError {
     Status(u16),
     #[error("network error: {0}")]
     Network(String),
+    /// The address is, or leads to, a private or local address (see
+    /// `sluice-net`).
+    #[error("{}", sluice_net::BLOCKED_MESSAGE)]
+    PrivateNetwork,
     #[error("response larger than {} MB", MAX_BODY_BYTES / 1024 / 1024)]
     TooLarge,
     #[error("response larger than {0} bytes")]
@@ -61,12 +65,13 @@ pub struct Fetcher {
 }
 
 impl Fetcher {
-    pub fn new() -> Result<Self, FetchError> {
-        let client = reqwest::Client::builder()
+    /// A fetcher whose client is guarded by `policy` against fetches into
+    /// the private network.
+    pub fn new(policy: &sluice_net::FetchPolicy) -> Result<Self, FetchError> {
+        let client = sluice_net::client_builder(policy, 8)
             .user_agent(sluice_core::USER_AGENT)
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
-            .redirect(reqwest::redirect::Policy::limited(8))
             .build()
             .map_err(|e| FetchError::Network(e.to_string()))?;
         Ok(Self { client })
@@ -106,7 +111,7 @@ impl Fetcher {
             .timeout(SMALL_TIMEOUT)
             .send()
             .await
-            .map_err(|e| FetchError::Network(describe(&e)))?;
+            .map_err(network)?;
         if !response.status().is_success() {
             return Err(FetchError::Status(response.status().as_u16()));
         }
@@ -148,19 +153,13 @@ impl Fetcher {
         // One quick retry on a temporary server error: some hosts (YouTube's
         // feed endpoint among them) answer 5xx intermittently.
         let retry = request.try_clone();
-        let mut response = request
-            .send()
-            .await
-            .map_err(|e| FetchError::Network(describe(&e)))?;
+        let mut response = request.send().await.map_err(network)?;
         if (response.status().is_server_error()
             || response.status() == StatusCode::TOO_MANY_REQUESTS)
             && let Some(retry) = retry
         {
             tokio::time::sleep(Duration::from_millis(1500)).await;
-            response = retry
-                .send()
-                .await
-                .map_err(|e| FetchError::Network(describe(&e)))?;
+            response = retry.send().await.map_err(network)?;
         }
         let status = response.status();
         if status == StatusCode::NOT_MODIFIED {
@@ -212,11 +211,7 @@ async fn read_body(
         return Err(too_large());
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|e| FetchError::Network(describe(&e)))?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(network)? {
         if body.len() + chunk.len() > max {
             if truncate {
                 body.extend_from_slice(&chunk[..max - body.len()]);
@@ -227,6 +222,14 @@ async fn read_body(
         body.extend_from_slice(&chunk);
     }
     Ok(body)
+}
+
+fn network(err: reqwest::Error) -> FetchError {
+    if sluice_net::is_refused(&err) {
+        FetchError::PrivateNetwork
+    } else {
+        FetchError::Network(describe(&err))
+    }
 }
 
 /// reqwest errors hide the useful part in their source chain.

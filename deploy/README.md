@@ -97,7 +97,11 @@ Quadlet unit maps the host's loopback to `host.containers.internal`, so a
 model server listening only on the host's `127.0.0.1:8012` is
 `http://host.containers.internal:8012/v1`. This also lets the container reach
 every other localhost-only service on the host; remove the `Network=` line
-if you don't want that and don't need a local model.
+if you don't want that and don't need a local model. Only the AI endpoint
+uses that access: feeds, pages, icons and other user-chosen addresses that
+point inside the server's network are refused (and a regular user's own AI
+endpoint too; the server default and admins' are trusted). See
+`SLUICE_FETCH_ALLOWLIST` in `sluice.env.example` for exceptions.
 
 ## Backups
 

@@ -2666,6 +2666,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "sluice-core",
+ "sluice-net",
  "sluice-sources",
  "sluice-store",
  "thiserror 2.0.21",
@@ -2689,6 +2690,7 @@ dependencies = [
  "sluice-compose",
  "sluice-core",
  "sluice-events",
+ "sluice-net",
  "sluice-sources",
  "sluice-store",
  "sqlx",
@@ -2711,6 +2713,7 @@ dependencies = [
  "rrule",
  "serde",
  "serde_json",
+ "sluice-net",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -2729,6 +2732,7 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "sluice-net",
  "thiserror 2.0.21",
  "tokio",
  "url",
@@ -2769,9 +2773,24 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "sluice-net",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "url",
+]
+
+[[package]]
+name = "sluice-net"
+version = "0.2.10"
+dependencies = [
+ "axum",
+ "http",
+ "hyper-util",
+ "reqwest",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower",
  "url",
 ]
 
@@ -2785,6 +2804,7 @@ dependencies = [
  "sluice-ai",
  "sluice-api",
  "sluice-core",
+ "sluice-net",
  "sluice-sources",
  "sluice-store",
  "tokio",
@@ -2815,6 +2835,7 @@ dependencies = [
  "sluice-channels",
  "sluice-core",
  "sluice-events",
+ "sluice-net",
  "sluice-store",
  "thiserror 2.0.21",
  "tokio",

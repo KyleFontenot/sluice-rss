@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+sluice-net.workspace = true
 sluice-core.workspace = true
 sluice-store.workspace = true
 sluice-sources.workspace = true

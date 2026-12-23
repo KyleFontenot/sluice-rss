@@ -14,6 +14,45 @@ Failed logins are rate limited: 10 failures per 15 minutes per username and
 per client address. Behind Cloudflare Tunnel set `SLUICE_TRUST_PROXY=true` so
 the limit applies to the real client address.
 
+## Private addresses are never fetched
+
+Any account can make Sluice fetch an address (a feed, a website, a page to
+watch, a price, a calendar, an icon, a podcast's chapters, an article's full
+text), so Sluice refuses to fetch anything inside its own network: loopback
+(`127.0.0.0/8`, `::1`, `localhost`), private ranges (`10/8`, `172.16/12`,
+`192.168/16`), shared/CGNAT `100.64/10`, link-local (`169.254/16`, including
+the `169.254.169.254` cloud metadata service, and `fe80::/10`), IPv6 unique
+local `fc00::/7`, unspecified, multicast, broadcast and reserved addresses,
+the documentation and benchmarking ranges, and IPv4-mapped, IPv4-compatible,
+NAT64 (`64:ff9b::/96`) and 6to4 addresses that embed any of those.
+
+The check is made when connecting, not just on the address as typed: a
+host name is resolved and refused if it only resolves to such addresses (so
+`localhost`, a name pointing at `10.0.0.5`, and DNS rebinding are all
+refused), literal addresses are refused before anything is sent, every
+redirect hop is checked, and only `http` and `https` are fetched. A refusal
+reads `This address points inside the server's private network, which
+Sluice doesn't fetch` (400 from lookups, previews and subscribe; a channel
+that starts redirecting there gets it as `last_error`). It never names the
+address or says whether anything answered there.
+
+Guarded fetches ignore `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`: through
+a proxy the guard could only see the proxy, not where it connects.
+
+Server settings:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `SLUICE_FETCH_ALLOWLIST` | empty | Comma-separated exceptions: host names (`nas.lan`), whole domains (`*.lan` or `.lan`), addresses (`192.168.1.20`, `[fd00::5]`) and CIDR ranges (`10.0.0.0/24`). An allowed name may resolve anywhere; an allowed address or range may be reached by any name. Anyone with an account can then fetch it. |
+| `SLUICE_ALLOW_PRIVATE_FETCH` | `false` | `true` turns the guard off. Only for a server whose every account is trusted. |
+
+The AI endpoint is a different trust class: the server default
+(`SLUICE_AI_BASE_URL`) and the endpoint an **admin** sets in their own AI
+settings may be private (a local model at
+`http://host.containers.internal:8012/v1`, say) without any allowlist. An
+endpoint a regular user sets for themselves is guarded like any other
+fetch. Inbound webhooks and newsletters are unaffected.
+
 ## Connecting existing apps
 
 **Miniflux clients**: server URL `https://sluice.kylefontenot.com`, then either
@@ -1327,7 +1366,11 @@ Sluice calls any OpenAI-compatible chat completions endpoint (a hosted
 provider, llama.cpp, llama-swap, Ollama, LM Studio...). Nothing runs until
 an endpoint is set, either server-wide (`SLUICE_AI_BASE_URL`,
 `SLUICE_AI_MODEL`, `SLUICE_AI_API_KEY`) or per user below. If the endpoint
-is down, entries stay visible and are retried later.
+is down, entries stay visible and are retried later. The server default and
+admins' own endpoints may be private addresses; a regular user's own
+endpoint may not (see [Private addresses are never
+fetched](#private-addresses-are-never-fetched)), and `POST /ai/test` says
+so in `problem`.
 
 | Method and path | Body / query | Result |
 |---|---|---|

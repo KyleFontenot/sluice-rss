@@ -148,6 +148,8 @@ mod tests_newsletters;
 #[cfg(test)]
 mod tests_social;
 #[cfg(test)]
+mod tests_ssrf;
+#[cfg(test)]
 mod tests_thin;
 #[cfg(test)]
 mod tests_videos;

@@ -81,7 +81,13 @@ async fn pipeline_end_to_end() {
     ] {
         store.create_rule(uid, &r).await.unwrap();
     }
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
 
     let a = engine
         .subscribe(uid, &format!("{base}/a.xml"), &[], None)
@@ -199,7 +205,13 @@ async fn full_text_on_demand_keeps_better_feed_text() {
     let base = serve().await;
     let store = Store::open_in_memory().await.unwrap();
     let user = store.create_user("kyle", "x", true).await.unwrap();
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
     engine
         .subscribe(user.id, &format!("{base}/b.xml"), &[], None)
         .await

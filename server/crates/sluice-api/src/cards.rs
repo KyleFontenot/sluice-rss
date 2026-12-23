@@ -46,19 +46,27 @@ struct Query {
     q: String,
 }
 
-async fn geocode(_user: NativeUser, Json(body): Json<Query>) -> ApiResult<Json<Value>> {
-    let places = sluice_cards::weather::geocode(sluice_cards::client(), &body.q)
+async fn geocode(
+    State(state): State<AppState>,
+    _user: NativeUser,
+    Json(body): Json<Query>,
+) -> ApiResult<Json<Value>> {
+    let places = sluice_cards::weather::geocode(state.engine.cards_http(), &body.q)
         .await
         .map_err(card_error)?;
     Ok(Json(json!({ "results": places })))
 }
 
-async fn coins(_user: NativeUser, Json(body): Json<Query>) -> ApiResult<Json<Value>> {
+async fn coins(
+    State(state): State<AppState>,
+    _user: NativeUser,
+    Json(body): Json<Query>,
+) -> ApiResult<Json<Value>> {
     let q = body.q.trim();
     if q.is_empty() || q.len() > 40 {
         return Err(ApiError::bad_request("type a coin's name or symbol"));
     }
-    let mut hits = sluice_cards::markets::search_coins(sluice_cards::client(), q)
+    let mut hits = sluice_cards::markets::search_coins(state.engine.cards_http(), q)
         .await
         .map_err(card_error)?;
     hits.truncate(10);
@@ -71,7 +79,7 @@ async fn teams(
     Json(body): Json<Query>,
 ) -> ApiResult<Json<Value>> {
     let keys = state.engine.card_keys(user.id()).await?;
-    let teams = sluice_cards::scores::search_teams(sluice_cards::client(), &keys, &body.q)
+    let teams = sluice_cards::scores::search_teams(state.engine.cards_http(), &keys, &body.q)
         .await
         .map_err(card_error)?;
     Ok(Json(json!({ "results": teams })))
@@ -92,10 +100,14 @@ async fn symbols(
         return Err(ApiError::bad_request("give 1 to 20 symbols"));
     }
     let keys = state.engine.card_keys(user.id()).await?;
-    let results =
-        sluice_cards::markets::validate(body.symbols, sluice_cards::client(), &keys, time::now())
-            .await
-            .map_err(card_error)?;
+    let results = sluice_cards::markets::validate(
+        body.symbols,
+        state.engine.cards_http(),
+        &keys,
+        time::now(),
+    )
+    .await
+    .map_err(card_error)?;
     Ok(Json(json!({ "results": results })))
 }
 
@@ -160,7 +172,7 @@ async fn run_once(
 ) -> ApiResult<sluice_cards::Refresh> {
     let keys = state.engine.card_keys(user_id).await?;
     let ctx = Context {
-        http: sluice_cards::client(),
+        http: state.engine.cards_http(),
         now: time::now(),
         keys: &keys,
         secret,
@@ -189,7 +201,7 @@ async fn preview(
     Json(body): Json<CardBody>,
 ) -> ApiResult<Json<Value>> {
     let (config, secret) = config_of(&body).await?;
-    let config = sluice_cards::prepare(config, sluice_cards::client())
+    let config = sluice_cards::prepare(config, state.engine.cards_http())
         .await
         .map_err(card_error)?;
     let refresh = run_once(&state, user.id(), &config, secret.as_deref()).await?;
@@ -246,7 +258,7 @@ async fn create(
         state.store.feed(uid, *id).await?;
     }
     let (config, secret) = config_of(&body).await?;
-    let config = sluice_cards::prepare(config, sluice_cards::client())
+    let config = sluice_cards::prepare(config, state.engine.cards_http())
         .await
         .map_err(card_error)?;
     let identity = config.identity(&nonce());
@@ -259,7 +271,7 @@ async fn create(
     }
     // A calendar is checked before it's kept: a wrong address fails now.
     if let Some(s) = &secret {
-        sluice_cards::calendar::fetch(sluice_cards::client(), s)
+        sluice_cards::calendar::fetch(state.engine.cards_http(), s)
             .await
             .map_err(card_error)?;
     }
@@ -368,7 +380,7 @@ pub(crate) async fn update_config(
         CardConfig::from_parts(&current.channel_type, Value::Object(config)).map_err(card_error)?;
     if let (CardConfig::Calendar(c), Some(url)) = (&mut parsed, &secret) {
         let address = sluice_cards::calendar::fetch_address(url).map_err(card_error)?;
-        sluice_cards::calendar::fetch(sluice_cards::client(), &address)
+        sluice_cards::calendar::fetch(state.engine.cards_http(), &address)
             .await
             .map_err(card_error)?;
         c.ics_url_set = true;
@@ -384,7 +396,7 @@ pub(crate) async fn update_config(
     if let CardConfig::Sky(s) = &mut parsed {
         s.tide_station = None;
     }
-    let parsed = sluice_cards::prepare(parsed, sluice_cards::client())
+    let parsed = sluice_cards::prepare(parsed, state.engine.cards_http())
         .await
         .map_err(card_error)?;
     let identity = match &parsed {

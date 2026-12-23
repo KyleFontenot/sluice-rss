@@ -34,7 +34,7 @@ pub mod sky;
 pub mod weather;
 
 pub use error::CardError;
-pub use http::{USER_AGENT, client};
+pub use http::{USER_AGENT, client, client_for};
 pub use types::*;
 
 use chrono::{DateTime, Utc};

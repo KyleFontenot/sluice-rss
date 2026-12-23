@@ -56,7 +56,7 @@ mod youtube;
 
 pub use brand::{brand, is_social, social_feed};
 pub use error::ChannelError;
-pub use http::{USER_AGENT, default_client};
+pub use http::{USER_AGENT, client, default_client};
 pub use identity::{auto_title, canonical, fetch_url, is_auto_title, lookup_keys};
 pub use recognize::{is_name_query, recognize};
 pub use reddit::{

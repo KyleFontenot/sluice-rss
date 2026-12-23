@@ -12,6 +12,7 @@ name = "sluice"
 path = "src/main.rs"
 
 [dependencies]
+sluice-net.workspace = true
 sluice-core.workspace = true
 sluice-store.workspace = true
 sluice-api.workspace = true

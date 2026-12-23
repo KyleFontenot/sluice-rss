@@ -110,10 +110,17 @@ pub struct Ai {
 }
 
 impl Ai {
-    pub fn new(store: Store, defaults: AiDefaults) -> Arc<Self> {
+    /// `fetch_policy` guards the endpoints regular users set for themselves;
+    /// the server default and admins' endpoints are trusted (see
+    /// [`Endpoint::trusted`]).
+    pub fn new(
+        store: Store,
+        defaults: AiDefaults,
+        fetch_policy: &sluice_net::FetchPolicy,
+    ) -> Arc<Self> {
         Arc::new(Self {
             store,
-            client: LlmClient::new(),
+            client: LlmClient::new(fetch_policy),
             defaults,
             wake: Notify::new(),
             started: time::now_string(),
@@ -133,7 +140,10 @@ impl Ai {
     pub async fn resolve(&self, user_id: i64) -> Result<Resolved, AiError> {
         let settings = self.store.ai_settings(user_id).await?;
         let pick = |v: &Option<String>| v.clone().filter(|s| !s.trim().is_empty());
-        let base_url = pick(&settings.base_url).or_else(|| self.defaults.base_url.clone());
+        let own_url = pick(&settings.base_url);
+        // The server operator's default is trusted; so is an admin's own.
+        let trusted = own_url.is_none() || self.store.user(user_id).await?.is_admin;
+        let base_url = own_url.or_else(|| self.defaults.base_url.clone());
         let api_key = pick(&settings.api_key).or_else(|| self.defaults.api_key.clone());
         let any_model = pick(&settings.triage_model)
             .or_else(|| pick(&settings.summary_model))
@@ -144,6 +154,7 @@ impl Ai {
                 base_url,
                 api_key,
                 thinking: Thinking::parse(&settings.thinking),
+                trusted,
             }),
             triage_model: pick(&settings.triage_model).or_else(|| any_model.clone()),
             summary_model: pick(&settings.summary_model).or_else(|| any_model.clone()),

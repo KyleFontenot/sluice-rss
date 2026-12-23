@@ -16,6 +16,10 @@ pub enum ChannelError {
     Blocked(String),
     #[error("network error: {0}")]
     Network(String),
+    /// The address is, or leads to, a private or local address, which the
+    /// guard refuses (see `sluice-net`).
+    #[error("{}", sluice_net::BLOCKED_MESSAGE)]
+    PrivateNetwork,
     #[error("could not parse response: {0}")]
     Parse(String),
     #[error("not found: {0}")]

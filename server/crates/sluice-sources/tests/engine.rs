@@ -49,7 +49,13 @@ async fn subscribe_via_page_then_refresh_with_etag() {
     let base = serve(Arc::clone(&hits)).await;
     let store = Store::open_in_memory().await.unwrap();
     let user = store.create_user("kyle", "x", true).await.unwrap();
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
 
     // The page advertises the feed; Sluice follows it.
     let feed = engine
@@ -84,7 +90,13 @@ async fn no_feed_and_errors_back_off() {
     let base = serve(Arc::new(AtomicUsize::new(0))).await;
     let store = Store::open_in_memory().await.unwrap();
     let user = store.create_user("kyle", "x", true).await.unwrap();
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
 
     // A site with no feed advertised and none at the common paths.
     let bare = Router::new().route(
@@ -122,7 +134,13 @@ async fn no_feed_and_errors_back_off() {
 async fn opml_import_creates_channels_and_feeds() {
     let store = Store::open_in_memory().await.unwrap();
     let user = store.create_user("kyle", "x", true).await.unwrap();
-    let engine = Engine::new(store.clone(), 30, 2).unwrap();
+    let engine = Engine::new(
+        store.clone(),
+        30,
+        2,
+        sluice_net::FetchPolicy::unrestricted(),
+    )
+    .unwrap();
     let opml = r#"<?xml version="1.0"?><opml version="2.0"><head/><body>
         <outline text="Games"><outline text="A" xmlUrl="https://a.example/feed"/></outline>
         <outline text="B" xmlUrl="https://b.example/feed"/>
