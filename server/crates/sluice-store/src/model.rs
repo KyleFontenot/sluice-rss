@@ -282,6 +282,10 @@ pub struct Entry {
     pub digest_meta: Option<String>,
     /// A post covered by a channel digest: that digest's entry.
     pub in_digest: Option<i64>,
+    /// How prominently to show it: 0 normal, 1 notable, 2 top story
+    /// (fading), 3 top story (world news sets it; see migration 0020).
+    #[sqlx(default)]
+    pub prominence: i64,
 }
 
 impl Entry {
@@ -476,6 +480,7 @@ mod tests {
             duration_seconds: None,
             digest_meta: None,
             in_digest: None,
+            prominence: 0,
         };
         assert_eq!(entry.reading_time(), 2);
     }

@@ -83,6 +83,7 @@ fn build(chans: Vec<Chan>) -> Case {
                     id,
                     published: BASE - off,
                     score,
+                    prominence: 0,
                 },
             ));
         }

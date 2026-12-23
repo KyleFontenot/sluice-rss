@@ -29,10 +29,13 @@ pub enum ChannelKind {
     Bluesky,
     /// A Lemmy community or user.
     Lemmy,
+    /// World news: many outlets' feeds, clustered into stories (see
+    /// [`crate::worldnews`]).
+    Worldnews,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 9] = [
+    pub const ALL: [ChannelKind; 10] = [
         Self::Rss,
         Self::Website,
         Self::Reddit,
@@ -42,6 +45,7 @@ impl ChannelKind {
         Self::Mastodon,
         Self::Bluesky,
         Self::Lemmy,
+        Self::Worldnews,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -55,6 +59,7 @@ impl ChannelKind {
             Self::Mastodon => "mastodon",
             Self::Bluesky => "bluesky",
             Self::Lemmy => "lemmy",
+            Self::Worldnews => "worldnews",
         }
     }
 
@@ -100,6 +105,7 @@ pub enum ChannelConfig {
     Mastodon(MastodonConfig),
     Bluesky(BlueskyConfig),
     Lemmy(LemmyConfig),
+    Worldnews(WorldnewsConfig),
 }
 
 impl ChannelConfig {
@@ -114,6 +120,7 @@ impl ChannelConfig {
             Self::Mastodon(_) => ChannelKind::Mastodon,
             Self::Bluesky(_) => ChannelKind::Bluesky,
             Self::Lemmy(_) => ChannelKind::Lemmy,
+            Self::Worldnews(_) => ChannelKind::Worldnews,
         }
     }
 
@@ -404,6 +411,7 @@ impl LemmySort {
         }
     }
 }
+pub use crate::worldnews::WorldnewsConfig;
 
 /// A channel: what's stored for it, plus what `resolve` learned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -529,6 +537,10 @@ pub struct FetchedPost {
     /// Social posts and Lemmy: the author's handle, `@user@instance` or `@handle`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_handle: Option<String>,
+    /// Aggregate kinds (`worldnews`): where the post came from, as
+    /// `outlet_id/region` (see [`crate::worldnews`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 impl FetchedPost {
@@ -548,6 +560,7 @@ impl FetchedPost {
             image: None,
             author_avatar: None,
             author_handle: None,
+            origin: None,
         }
     }
 

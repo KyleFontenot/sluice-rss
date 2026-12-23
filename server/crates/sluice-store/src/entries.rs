@@ -13,7 +13,7 @@ macro_rules! columns {
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
      e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts, \
      e.author_avatar, e.author_handle, e.social, e.comment_count, e.video_kind, e.duration_seconds, \
-     e.digest_meta, e.in_digest"
+     e.digest_meta, e.in_digest, e.prominence"
     };
 }
 

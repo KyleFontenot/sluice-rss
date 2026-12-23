@@ -45,6 +45,7 @@ mod search;
 mod types;
 pub mod video;
 pub mod website;
+pub mod worldnews;
 mod youtube;
 
 pub use brand::{brand, is_social, social_feed};
@@ -106,6 +107,7 @@ pub async fn resolve(
         },
         ChannelConfig::Bluesky(c) => bluesky::resolve(http, c).await,
         ChannelConfig::Lemmy(c) => lemmy::resolve(http, c).await,
+        ChannelConfig::Worldnews(c) => worldnews::resolve(c),
     }
 }
 
@@ -195,5 +197,6 @@ pub async fn fetch_with(
         ChannelConfig::Mastodon(c) => mastodon::fetch(http, c, state).await,
         ChannelConfig::Bluesky(c) => bluesky::fetch(http, c).await,
         ChannelConfig::Lemmy(c) => lemmy::fetch(http, c).await,
+        ChannelConfig::Worldnews(c) => worldnews::fetch(http, c).await,
     }
 }

@@ -15,6 +15,8 @@ pub struct StreamPost {
     pub score: i64,
     /// Raw engagement from the source, if any.
     pub engagement: Option<f64>,
+    /// `entries.prominence` (0–3).
+    pub prominence: i64,
 }
 
 /// Which of a channel's entries a Feed shows.
@@ -51,7 +53,7 @@ impl StreamFilter {
 macro_rules! posts_sql {
     ($hide:literal, $range:literal, $limit:literal) => {
         concat!(
-            "SELECT id, published_at, score, engagement FROM entries
+            "SELECT id, published_at, score, engagement, prominence FROM entries
              WHERE channel_id = ? AND status != 'removed' AND published_at IS NOT NULL
                AND NOT (digest_meta IS NULL AND created_at >= ?
                         AND (in_digest IS NOT NULL OR ? = 0))",
@@ -82,7 +84,7 @@ const HIDE_SECOND_SQL: &str = posts_sql!(
     ""
 );
 
-type Row = (i64, String, i64, Option<f64>);
+type Row = (i64, String, i64, Option<f64>, i64);
 
 fn secs_string(secs: i64) -> String {
     chrono::DateTime::from_timestamp(secs, 0).map_or_else(
@@ -99,12 +101,13 @@ fn secs_string(secs: i64) -> String {
 
 fn convert(rows: Vec<Row>) -> Vec<StreamPost> {
     rows.into_iter()
-        .filter_map(|(id, published, score, engagement)| {
+        .filter_map(|(id, published, score, engagement, prominence)| {
             Some(StreamPost {
                 id,
                 published: time::parse(&published)?.timestamp(),
                 score,
                 engagement,
+                prominence,
             })
         })
         .collect()

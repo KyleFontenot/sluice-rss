@@ -33,6 +33,8 @@ pub fn fetch_url(config: &ChannelConfig) -> Option<String> {
             BlueskyTarget::Hashtag { tag } => bluesky::search_url(tag, bluesky::HASHTAG_LIMIT),
         }),
         ChannelConfig::Lemmy(c) => lemmy::urls(c).into_iter().next(),
+        // Many feeds: none is "the" address.
+        ChannelConfig::Worldnews(_) => None,
     }
 }
 
@@ -55,6 +57,7 @@ pub fn auto_title(config: &ChannelConfig) -> Option<String> {
             BlueskyTarget::Account { .. } => None,
         },
         ChannelConfig::Lemmy(c) => lemmy::title(c),
+        ChannelConfig::Worldnews(_) => Some("World News".into()),
         ChannelConfig::Rss(_) | ChannelConfig::Website(_) | ChannelConfig::Youtube(_) => None,
     }
 }
@@ -154,7 +157,7 @@ pub fn lookup_keys(config: &ChannelConfig) -> Vec<String> {
             g.owner = g.owner.to_lowercase();
             g.repo = g.repo.to_lowercase();
         }
-        ChannelConfig::Hackernews(_) => {}
+        ChannelConfig::Hackernews(_) | ChannelConfig::Worldnews(_) => {}
         ChannelConfig::Mastodon(m) => {
             m.instance = m.instance.to_lowercase();
             match &mut m.target {

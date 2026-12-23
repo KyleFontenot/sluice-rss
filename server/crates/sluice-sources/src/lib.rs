@@ -16,6 +16,7 @@ pub mod rules;
 pub mod social;
 pub mod thin;
 pub mod typed;
+pub mod worldnews;
 
 pub use engine::{
     BackfillReport, EmailError, EmailOutcome, Engine, FullTextError, ImportReport,

@@ -46,7 +46,8 @@ pub const ENGAGEMENT_WEIGHT: f64 = 3.0;
 /// Cursor format version (the first byte). Bumped whenever the composer's
 /// decisions change, so that older cursors restart (409 reset) instead of
 /// continuing a different composition. 2: coverage and adaptive presence.
-const CURSOR_VERSION: u8 = 2;
+/// 3: front-page (prominent) posts.
+const CURSOR_VERSION: u8 = 3;
 const DEFAULT_LIMIT: usize = 50;
 const MAX_LIMIT: usize = 200;
 /// Entries listed by a Feed preview.
@@ -80,6 +81,7 @@ fn to_post(p: &StreamPost) -> Post {
         id: p.id,
         published: p.published,
         score: post_score(p),
+        prominence: u8::try_from(p.prominence.clamp(0, 3)).unwrap_or(0),
     }
 }
 
@@ -553,6 +555,7 @@ mod tests {
             published: 0,
             score,
             engagement,
+            prominence: 0,
         };
         assert_eq!(post_score(&p(0, None)), 0.0);
         assert!(post_score(&p(0, Some(1000.0))) > post_score(&p(10, Some(10.0))));

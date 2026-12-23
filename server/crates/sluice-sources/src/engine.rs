@@ -188,6 +188,8 @@ pub struct Engine {
     backfilling: std::sync::atomic::AtomicBool,
     /// YouTube video lookups.
     videos: videos::Videos,
+    /// LLM help for world news channels, when the server wires it.
+    story_ai: std::sync::RwLock<Option<Arc<dyn crate::worldnews::StoryAi>>>,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
@@ -199,6 +201,7 @@ mod inbound;
 pub use inbound::{EmailError, EmailOutcome};
 mod videos;
 pub use videos::{VIDEO_LOOKUPS_PER_PASS, VIDEO_MAX_ATTEMPTS, VideoReport, hides_shorts};
+mod worldnews;
 
 /// A feed resolved from user input: where it lives and what's in it.
 struct Resolved {
@@ -227,6 +230,7 @@ impl Engine {
             icons_pending: std::sync::Mutex::default(),
             backfilling: std::sync::atomic::AtomicBool::new(false),
             videos: videos::Videos::default(),
+            story_ai: std::sync::RwLock::default(),
         }))
     }
 
@@ -1271,6 +1275,10 @@ impl Engine {
             .channel_type
             .parse::<ChannelKind>()
             .unwrap_or(ChannelKind::Rss);
+        // World news: articles become stories, one entry each.
+        if kind == ChannelKind::Worldnews {
+            return self.ingest_worldnews(channel, posts).await;
+        }
         let api = typed::is_api_kind(kind);
         let mut seen = HashSet::new();
         let entries: Vec<NewEntry> = posts
@@ -1646,6 +1654,9 @@ impl Engine {
         }
         let parsed = sluice_channels::ChannelConfig::from_parts(kind, config)
             .map_err(SubscribeError::Channel)?;
+        if let sluice_channels::ChannelConfig::Worldnews(c) = &parsed {
+            c.validate().map_err(SubscribeError::Channel)?;
+        }
         let base = channel.site_url.as_deref().unwrap_or(&channel.feed_url);
         let identity = match &parsed {
             // A watched page is identified by its address.

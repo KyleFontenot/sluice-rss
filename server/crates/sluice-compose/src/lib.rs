@@ -153,6 +153,26 @@
 //! the data around each post, never on the ordering stage, so all three
 //! orders apply the same trimming.
 //!
+//! ## Prominence
+//!
+//! A post with [`Post::prominence`] ≥ [`PROMINENT`] (a world news top
+//! story) is **front page**:
+//!
+//! * the quantity filter always keeps it, whatever the channel's weight and
+//!   share, without charging the channel's keep credit (it is extra, so the
+//!   channel's other posts are trimmed as if it weren't there);
+//! * within the page it appears in, it is moved to the top (most prominent
+//!   first, then in composed order); the rest of the page keeps its order.
+//!
+//! Which posts a page holds is decided exactly as without prominence; only
+//! their order within the page changes, and [`State`] (cursors, credits,
+//! frontier) is computed from the composed order. Pagination therefore stays
+//! deterministic: continuing from a page's state gives the same pages as
+//! before, and the pages' items as *sets* concatenate to what one longer
+//! call composes. Only the order inside each page differs from one longer
+//! call (a longer page floats its front-page posts further up). With no
+//! prominent posts the output is unchanged.
+//!
 //! ## Pagination and [`State`]
 //!
 //! Every decision is a deterministic function of the data and of a small
@@ -226,12 +246,39 @@ pub struct Post {
     pub published: i64,
     /// Ranking score (e.g. HN points); higher is better. `NaN` ranks last.
     pub score: f64,
+    /// How prominent the post is, 0–3 (see *Prominence* in the crate docs);
+    /// [`PROMINENT`] or more is a "front page" post.
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub prominence: u8,
+}
+
+/// Prominence from which a post is front page: never trimmed, and placed
+/// at the top of the page it appears in.
+pub const PROMINENT: u8 = 2;
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 impl Post {
+    /// A post with prominence 0.
+    pub fn new(id: i64, published: i64, score: f64) -> Self {
+        Self {
+            id,
+            published,
+            score,
+            prominence: 0,
+        }
+    }
+
     /// The post's sort key.
     pub fn key(&self) -> Key {
         (self.published, self.id)
+    }
+
+    /// Prominence [`PROMINENT`] or more.
+    pub fn is_prominent(&self) -> bool {
+        self.prominence >= PROMINENT
     }
 
     fn rank_score(&self) -> f64 {
@@ -473,6 +520,20 @@ pub fn compose_tuned(
     run.run(limit)
 }
 
+/// Moves front-page items (prominence ≥ [`PROMINENT`]) to the top of the
+/// page, most prominent first; everything else keeps its order.
+fn float_prominent(items: Vec<Item>, prominence: &[u8]) -> Vec<Item> {
+    if !prominence.iter().any(|p| *p >= PROMINENT) {
+        return items;
+    }
+    let mut indexed: Vec<(usize, Item)> = items.into_iter().enumerate().collect();
+    indexed.sort_by_key(|(i, _)| {
+        let p = prominence.get(*i).copied().unwrap_or(0);
+        (std::cmp::Reverse(if p >= PROMINENT { p } else { 0 }), *i)
+    });
+    indexed.into_iter().map(|(_, item)| item).collect()
+}
+
 // ---------------------------------------------------------------------------
 
 const FIXED: f64 = 4_294_967_296.0; // 2^32
@@ -630,6 +691,7 @@ impl<'a, S: PostSource> Run<'a, S> {
 
     fn run(&mut self, limit: usize) -> Page {
         let mut items = Vec::new();
+        let mut prominence: Vec<u8> = Vec::new();
         let done = loop {
             for ci in 0..self.chans.len() {
                 if self.heads[ci].is_none() {
@@ -657,15 +719,20 @@ impl<'a, S: PostSource> Run<'a, S> {
                 channel_id: self.chans[ci].id,
                 published: post.published,
             });
+            prominence.push(post.prominence);
         };
+        // The frontier is computed from the composition order, before the
+        // front-page float below, so continuation doesn't depend on it.
+        let ordered_last = items.last().copied();
         let frontier = self
             .heads
             .iter()
             .flatten()
             .map(Post::key)
             .max()
-            .or_else(|| items.last().map(|i: &Item| (i.published, i.post_id)))
+            .or_else(|| ordered_last.map(|i: Item| (i.published, i.post_id)))
             .or(self.frontier);
+        let items = float_prominent(items, &prominence);
         let expected_kept = self
             .chans
             .iter()
@@ -694,7 +761,12 @@ impl<'a, S: PostSource> Run<'a, S> {
             if self.cs[ci].head_kept {
                 return Some(next);
             }
-            let keep = if self.filtering {
+            // Front-page posts are never trimmed, and don't use up the
+            // channel's share (its keep credit is left alone).
+            let keep = if next.is_prominent() {
+                self.expected[ci] += 1.0;
+                true
+            } else if self.filtering {
                 self.decide(ci, &next)
             } else {
                 self.expected[ci] += 1.0;

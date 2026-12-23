@@ -21,6 +21,7 @@ mod newsletters;
 mod params;
 mod stream;
 mod web;
+mod worldnews;
 
 use std::sync::Arc;
 
@@ -133,3 +134,5 @@ mod tests_social;
 mod tests_thin;
 #[cfg(test)]
 mod tests_videos;
+#[cfg(test)]
+mod tests_worldnews;

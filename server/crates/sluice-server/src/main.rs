@@ -128,6 +128,9 @@ async fn serve() -> anyhow::Result<()> {
         config.fetch_concurrency,
     )?;
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    engine.set_story_ai(std::sync::Arc::new(sluice_ai::worldnews::StoryHelper(
+        std::sync::Arc::clone(&ai),
+    )));
     let scheduler = tokio::spawn(std::sync::Arc::clone(&engine).run(stop_rx.clone()));
     let ai_worker = tokio::spawn(std::sync::Arc::clone(&ai).run(stop_rx));
 

@@ -1,0 +1,301 @@
+{
+  "about": "Outlets the World News channel (channel_type worldnews) reads. Each outlet has one public RSS feed per region it covers: world (international news), us (US national news), politics (US politics). `default: true` outlets are read when a channel names no sources. Every feed was checked live on 2026-12-22 (HTTP 200, items dated that day unless noted). AP and Reuters publish no RSS of their own any more; AP is offered through a Google News search feed, which Google provides for personal, non-commercial use only: fine for a self-hosted personal reader, not for redistribution, so it is off by default. CNN's rss.cnn.com feeds stopped updating in April 2023, WSJ's in January 2025, and NHK World's in August 2026; they are left out.",
+  "outlets": [
+    {
+      "id": "bbc",
+      "name": "BBC News",
+      "homepage": "https://www.bbc.com/news",
+      "country": "GB",
+      "default": true,
+      "feeds": {
+        "world": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "us": "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml"
+      },
+      "notes": "UK public broadcaster."
+    },
+    {
+      "id": "npr",
+      "name": "NPR",
+      "homepage": "https://www.npr.org",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://feeds.npr.org/1004/rss.xml",
+        "us": "https://feeds.npr.org/1003/rss.xml",
+        "politics": "https://feeds.npr.org/1014/rss.xml"
+      },
+      "notes": "US public radio."
+    },
+    {
+      "id": "pbs",
+      "name": "PBS NewsHour",
+      "homepage": "https://www.pbs.org/newshour",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://www.pbs.org/newshour/feeds/rss/world",
+        "us": "https://www.pbs.org/newshour/feeds/rss/nation",
+        "politics": "https://www.pbs.org/newshour/feeds/rss/politics"
+      },
+      "notes": "US public television; carries many AP wire stories."
+    },
+    {
+      "id": "upi",
+      "name": "UPI",
+      "homepage": "https://www.upi.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://rss.upi.com/news/world_news.rss",
+        "us": "https://rss.upi.com/news/top_news.rss"
+      },
+      "notes": "Wire service."
+    },
+    {
+      "id": "guardian",
+      "name": "The Guardian",
+      "homepage": "https://www.theguardian.com",
+      "country": "GB",
+      "default": true,
+      "feeds": {
+        "world": "https://www.theguardian.com/world/rss",
+        "us": "https://www.theguardian.com/us-news/rss"
+      },
+      "notes": "Centre-left UK daily. Refuses browser-like user agents (403); Sluice's own agent is accepted."
+    },
+    {
+      "id": "aljazeera",
+      "name": "Al Jazeera",
+      "homepage": "https://www.aljazeera.com",
+      "country": "QA",
+      "default": true,
+      "feeds": {
+        "world": "https://www.aljazeera.com/xml/rss/all.xml"
+      },
+      "notes": "Qatar-funded international broadcaster."
+    },
+    {
+      "id": "dw",
+      "name": "Deutsche Welle",
+      "homepage": "https://www.dw.com/en",
+      "country": "DE",
+      "default": true,
+      "feeds": {
+        "world": "https://rss.dw.com/rdf/rss-en-world"
+      },
+      "notes": "German public international broadcaster."
+    },
+    {
+      "id": "france24",
+      "name": "France 24",
+      "homepage": "https://www.france24.com/en/",
+      "country": "FR",
+      "default": true,
+      "feeds": {
+        "world": "https://www.france24.com/en/rss",
+        "us": "https://www.france24.com/en/americas/rss"
+      },
+      "notes": "French public international broadcaster."
+    },
+    {
+      "id": "abc",
+      "name": "ABC News",
+      "homepage": "https://abcnews.go.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://abcnews.go.com/abcnews/internationalheadlines",
+        "us": "https://abcnews.go.com/abcnews/usheadlines",
+        "politics": "https://abcnews.go.com/abcnews/politicsheadlines"
+      },
+      "notes": "US network news."
+    },
+    {
+      "id": "cbs",
+      "name": "CBS News",
+      "homepage": "https://www.cbsnews.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://www.cbsnews.com/latest/rss/world",
+        "us": "https://www.cbsnews.com/latest/rss/us",
+        "politics": "https://www.cbsnews.com/latest/rss/politics"
+      },
+      "notes": "US network news."
+    },
+    {
+      "id": "nbc",
+      "name": "NBC News",
+      "homepage": "https://www.nbcnews.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://feeds.nbcnews.com/nbcnews/public/world",
+        "us": "https://feeds.nbcnews.com/nbcnews/public/news",
+        "politics": "https://feeds.nbcnews.com/nbcnews/public/politics"
+      },
+      "notes": "US network news."
+    },
+    {
+      "id": "fox",
+      "name": "Fox News",
+      "homepage": "https://www.foxnews.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://moxie.foxnews.com/google-publisher/world.xml",
+        "us": "https://moxie.foxnews.com/google-publisher/us.xml",
+        "politics": "https://moxie.foxnews.com/google-publisher/politics.xml"
+      },
+      "notes": "Right-leaning US network news. Feeds carry the whole article."
+    },
+    {
+      "id": "thehill",
+      "name": "The Hill",
+      "homepage": "https://thehill.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "us": "https://thehill.com/news/feed/",
+        "politics": "https://thehill.com/homenews/feed/"
+      },
+      "notes": "US politics, centrist."
+    },
+    {
+      "id": "csmonitor",
+      "name": "The Christian Science Monitor",
+      "homepage": "https://www.csmonitor.com",
+      "country": "US",
+      "default": true,
+      "feeds": {
+        "world": "https://rss.csmonitor.com/feeds/world",
+        "us": "https://rss.csmonitor.com/feeds/usa"
+      },
+      "notes": "Centrist US daily; slower, explanatory pieces."
+    },
+    {
+      "id": "skynews",
+      "name": "Sky News",
+      "homepage": "https://news.sky.com",
+      "country": "GB",
+      "default": true,
+      "feeds": {
+        "world": "https://feeds.skynews.com/feeds/rss/world.xml",
+        "us": "https://feeds.skynews.com/feeds/rss/us.xml"
+      },
+      "notes": "UK commercial news channel."
+    },
+    {
+      "id": "cbc",
+      "name": "CBC News",
+      "homepage": "https://www.cbc.ca/news",
+      "country": "CA",
+      "default": true,
+      "feeds": {
+        "world": "https://www.cbc.ca/webfeed/rss/rss-world"
+      },
+      "notes": "Canadian public broadcaster."
+    },
+    {
+      "id": "ap",
+      "name": "Associated Press (via Google News)",
+      "homepage": "https://apnews.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "world": "https://news.google.com/rss/search?q=site:apnews.com+when:1d&hl=en-US&gl=US&ceid=US:en"
+      },
+      "notes": "AP has no RSS. Google News search feeds are for personal, non-commercial use; links go through news.google.com redirects. Off by default."
+    },
+    {
+      "id": "nytimes",
+      "name": "The New York Times",
+      "homepage": "https://www.nytimes.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "world": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+        "us": "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"
+      },
+      "notes": "Paywalled."
+    },
+    {
+      "id": "wapo",
+      "name": "The Washington Post",
+      "homepage": "https://www.washingtonpost.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "world": "https://feeds.washingtonpost.com/rss/world",
+        "us": "https://feeds.washingtonpost.com/rss/national"
+      },
+      "notes": "Paywalled."
+    },
+    {
+      "id": "politico",
+      "name": "Politico",
+      "homepage": "https://www.politico.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "politics": "https://rss.politico.com/politics-news.xml"
+      },
+      "notes": "US politics."
+    },
+    {
+      "id": "washexaminer",
+      "name": "Washington Examiner",
+      "homepage": "https://www.washingtonexaminer.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "us": "https://www.washingtonexaminer.com/feed"
+      },
+      "notes": "Right-leaning US politics."
+    },
+    {
+      "id": "nypost",
+      "name": "New York Post",
+      "homepage": "https://nypost.com",
+      "country": "US",
+      "default": false,
+      "feeds": {
+        "us": "https://nypost.com/news/feed/"
+      },
+      "notes": "Right-leaning tabloid."
+    },
+    {
+      "id": "euronews",
+      "name": "Euronews",
+      "homepage": "https://www.euronews.com",
+      "country": "FR",
+      "default": false,
+      "feeds": {
+        "world": "https://www.euronews.com/rss?level=theme&name=news"
+      },
+      "notes": "Pan-European."
+    },
+    {
+      "id": "scmp",
+      "name": "South China Morning Post",
+      "homepage": "https://www.scmp.com",
+      "country": "HK",
+      "default": false,
+      "feeds": {
+        "world": "https://www.scmp.com/rss/91/feed"
+      },
+      "notes": "Hong Kong daily."
+    },
+    {
+      "id": "timesofindia",
+      "name": "The Times of India",
+      "homepage": "https://timesofindia.indiatimes.com",
+      "country": "IN",
+      "default": false,
+      "feeds": {
+        "world": "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms"
+      },
+      "notes": "Indian daily, world section."
+    }
+  ]
+}

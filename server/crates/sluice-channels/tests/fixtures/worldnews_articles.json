@@ -1,0 +1,348 @@
+[
+ {
+  "key": "bbc:https://www.bbc.co.uk/news/articles/cq9vvpgzyl84o?at_medium=RSS&at_campaign=rss",
+  "outlet": "bbc",
+  "region": "world",
+  "title": "Six members of Maradona's medical team guilty of contributing to his death",
+  "text": "Maradona died while recovering at home from brain surgery to remove a blood clot.",
+  "url": "https://www.bbc.co.uk/news/articles/cq9vvpgzyl84o?at_medium=RSS&at_campaign=rss",
+  "published": 1800033830,
+  "links": [],
+  "event": "maradona"
+ },
+ {
+  "key": "pbs:https://www.pbs.org/newshour/world/diego-maradonas-doctors-and-caregivers-receive-prison-sentences-for-soccer-icons-death",
+  "outlet": "pbs",
+  "region": "world",
+  "title": "Diego Maradona's doctors and caregivers receive prison sentences for soccer icon's death",
+  "text": "An Argentine court has sentenced six healthcare professionals to prison for their roles in Diego Maradona's 2020 death. Maradona died of heart failure at 60 while recovering from surgery.",
+  "url": "https://www.pbs.org/newshour/world/diego-maradonas-doctors-and-caregivers-receive-prison-sentences-for-soccer-icons-death",
+  "published": 1800037421,
+  "links": [],
+  "event": "maradona"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/World-News/2026/12/22/latam-argentina-maradona-trial-verdict/5631797963850/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "Six medical professionals convicted in Maradona's death in Argentina",
+  "text": "An Argentine court convicted six members of Diego Maradona's medical team in his 2020 death and handed down prison sentences of up to 10 years.",
+  "url": "https://www.upi.com/Top_News/World-News/2026/12/22/latam-argentina-maradona-trial-verdict/5631797963850/",
+  "published": 1800035957,
+  "links": [],
+  "event": "maradona"
+ },
+ {
+  "key": "guardian:https://www.theguardian.com/football/2026/dec/22/six-members-diego-maradona-medical-team-convicted-death",
+  "outlet": "guardian",
+  "region": "world",
+  "title": "Six members of Diego Maradona’s medical team convicted over footballer’s death",
+  "text": "Three defendants guilty of homicide with conditional intent by omission and three of negligent homicide A court in Argentina has convicted six members of Diego Maradona’s medical team of homicide over failings and inadequate care that judges concluded led to the football legend’s death in 2020. Three defendants were convicted of homicide with conditional intent by omission, including the lead neurosurgeon overseeing Maradona’s treatment at the time, and three of negligent homicide for failing to act to prevent his death. Continue reading...",
+  "url": "https://www.theguardian.com/football/2026/dec/22/six-members-diego-maradona-medical-team-convicted-death",
+  "published": 1800026617,
+  "links": [
+   "https://www.theguardian.com/football/2026/dec/22/six-members-diego-maradona-medical-team-convicted-death"
+  ],
+  "event": "maradona"
+ },
+ {
+  "key": "aljazeera:https://www.aljazeera.com/video/newsfeed/2026/12/22/maradonas-medical-team-sentenced-over-football-legends-death?traffic_source=rss",
+  "outlet": "aljazeera",
+  "region": "world",
+  "title": "Maradona’s medical team sentenced over football legend’s death",
+  "text": "A court in Argentina has sentenced three members of Diego Maradona’s medical team to prison over his death in 2020.",
+  "url": "https://www.aljazeera.com/video/newsfeed/2026/12/22/maradonas-medical-team-sentenced-over-football-legends-death?traffic_source=rss",
+  "published": 1800046810,
+  "links": [],
+  "event": "maradona"
+ },
+ {
+  "key": "france24:https://www.france24.com/en/americas/20261222-argentine-court-to-rule-if-maradona-killed-by-negligent-doctors",
+  "outlet": "france24",
+  "region": "world",
+  "title": "🔴 Members of Maradona's medical team given prison terms of up to 10 years over football icon's death",
+  "text": "",
+  "url": "https://www.france24.com/en/americas/20261222-argentine-court-to-rule-if-maradona-killed-by-negligent-doctors",
+  "published": 1800025905,
+  "links": [],
+  "event": "maradona"
+ },
+ {
+  "key": "npr:https://www.npr.org/2026/12/22/nx-s1-6088752/red-cross-dc-hq-trump-library",
+  "outlet": "npr",
+  "region": "us",
+  "title": "Watchdogs, Democrats slam Trump's plan to sell Red Cross D.C. HQ to his foundation",
+  "text": "Democrats, who are just days away from taking control of Congress, are calling the transaction illegal and vowing to block it. (Image credit: Mandel Ngan)",
+  "url": "https://www.npr.org/2026/12/22/nx-s1-6088752/red-cross-dc-hq-trump-library",
+  "published": 1800026064,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/US/2026/12/22/Red-Cross-Sqaure-sold-Trump-library/5671797916089/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "Red Cross CEO responds to sale of property; Dems vow to fight it",
+  "text": "The American Red Cross said it can't get in contact with the White House or the GSA to discuss the sale of its headquarters to the Trump family.",
+  "url": "https://www.upi.com/Top_News/US/2026/12/22/Red-Cross-Sqaure-sold-Trump-library/5671797916089/",
+  "published": 1800046122,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "guardian:https://www.theguardian.com/us-news/2026/dec/22/trump-red-cross-headquarters-sale",
+  "outlet": "guardian",
+  "region": "us",
+  "title": "Trump says cut-price deal to sell American Red Cross HQ will expand White House",
+  "text": "Humanitarian body seeks meeting over government’s planned sale of site to post-presidential library foundation Donald Trump has confirmed his administration had agreed to sell the American Red Cross headquarters in Washington DC to the foundation he set up to build a post-presidential library. The US president claimed the “main purpose” of the $25m deal – at a fraction of the site’s address value – would be to expand the White House, where he has already demolished the east wing and started constructing a vast ballroom. Continue reading...",
+  "url": "https://www.theguardian.com/us-news/2026/dec/22/trump-red-cross-headquarters-sale",
+  "published": 1800041735,
+  "links": [
+   "https://www.theguardian.com/us-news/2025/oct/24/white-house-demolition-east-wing-trump-ballroom",
+   "https://www.theguardian.com/us-news/2026/dec/22/trump-red-cross-headquarters-sale"
+  ],
+  "event": "redcross"
+ },
+ {
+  "key": "abc:https://abcnews.com/US/wireStory/red-cross-meet-white-house-report-headquarters-sold-139113501",
+  "outlet": "abc",
+  "region": "us",
+  "title": "Red Cross says it will meet with White House following report its HQ will be sold",
+  "text": "The head of the American Red Cross says the organization plans to meet with the White House following a report that its century-old Washington headquarters will be sold to President Donald Trump's library foundation",
+  "url": "https://abcnews.com/US/wireStory/red-cross-meet-white-house-report-headquarters-sold-139113501",
+  "published": 1800000000,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "cbs:https://www.cbsnews.com/video/details-trumps-controversial-plan-sell-red-cross-hq-library-foundation/",
+  "outlet": "cbs",
+  "region": "us",
+  "title": "Details on Trump's controversial plan to sell Red Cross HQ to his library foundation",
+  "text": "President Trump arranged a purchase of the Red Cross headquarters, a prime piece of real estate just a few blocks from the White House, though Red Cross officials said they were not consulted. Jonah Kaplan has the details.",
+  "url": "https://www.cbsnews.com/video/details-trumps-controversial-plan-sell-red-cross-hq-library-foundation/",
+  "published": 1800056609,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "nbc:https://www.nbcnews.com/politics/trump-administration/trump-administration-sell-red-cross-headquarters-presidents-library-rcna615951",
+  "outlet": "nbc",
+  "region": "us",
+  "title": "Trump says his administration will sell the Red Cross headquarters in D.C. to his presidential library foundation",
+  "text": "President Donald Trump confirmed his administration has agreed to sell the Red Cross headquarters in Washington, D.C., to his presidential library foundation, saying the move would allow for more White House space.",
+  "url": "https://www.nbcnews.com/politics/trump-administration/trump-administration-sell-red-cross-headquarters-presidents-library-rcna615951",
+  "published": 1800029332,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "thehill:https://thehill.com/homenews/administration/6298505-white-criticizes-red-cross-sale/",
+  "outlet": "thehill",
+  "region": "us",
+  "title": "Incoming DC delegate blasts Trump 'self-dealing' with Red Cross building",
+  "text": "Incoming Washington, D.C., Delegate Robert White criticized President Trump for his administration’s decision to sell the American Red Cross headquarters to the president’s library foundation. “The deal between the Trump administration and the president’s library foundation is textbook corruption,” White said in a statement posted on social platform X. “The administration argues that an obscure...",
+  "url": "https://thehill.com/homenews/administration/6298505-white-criticizes-red-cross-sale/",
+  "published": 1800055595,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "thehill:https://thehill.com/homenews/administration/6298255-trump-red-cross-sale-backlash/",
+  "outlet": "thehill",
+  "region": "us",
+  "title": "Trump’s planned purchase of Red Cross complex sparks widespread outrage",
+  "text": "President Trump’s planned takeover of the Red Cross headquarters in Washington, D.C., is drawing backlash and a likely legal battle as the president expands his push to give the capital a makeover in his image. Rep. Joaquin Castro (D-Texas) called the proposed sale of the Red Cross property by the U.S. General Services Administration (GSA)...",
+  "url": "https://thehill.com/homenews/administration/6298255-trump-red-cross-sale-backlash/",
+  "published": 1800048737,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "csmonitor:https://www.csmonitor.com/USA/Politics/2026/1222/Sale-of-Red-Cross-HQ-to-Trump-presidential-library-foundation-sparks-pushback?icid=rss",
+  "outlet": "csmonitor",
+  "region": "us",
+  "title": "Sale of Red Cross HQ to Trump presidential library foundation sparks pushback",
+  "text": "The sale is for a fraction of the building’s assessed value. Democratic Sen. Chuck Schumer said the move is “illegal” and constitutes “self-dealing,” and said Democrats will investigate.",
+  "url": "https://www.csmonitor.com/USA/Politics/2026/1222/Sale-of-Red-Cross-HQ-to-Trump-presidential-library-foundation-sparks-pushback?icid=rss",
+  "published": 1800041955,
+  "links": [],
+  "event": "redcross"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/US/2026/12/22/jarrod-agen-white-house-communications-trump/9071797980009/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "Trump taps Jarrod Agen as White House communications director",
+  "text": "Jarrod Agen, executive director of the White House's National Energy Dominance Council, was tapped to be the next White House communications director.",
+  "url": "https://www.upi.com/Top_News/US/2026/12/22/jarrod-agen-white-house-communications-trump/9071797980009/",
+  "published": 1800052136,
+  "links": [],
+  "event": "agen"
+ },
+ {
+  "key": "aljazeera:https://www.aljazeera.com/news/2026/12/22/trump-picks-energy-official-jarrod-agen-as-new-white-house-comms-director?traffic_source=rss",
+  "outlet": "aljazeera",
+  "region": "world",
+  "title": "Trump picks energy official Jarrod Agen as new White House comms director",
+  "text": "White House communications director focuses on long-term strategy, with Agen set to replace Steven Cheung.",
+  "url": "https://www.aljazeera.com/news/2026/12/22/trump-picks-energy-official-jarrod-agen-as-new-white-house-comms-director?traffic_source=rss",
+  "published": 1800044574,
+  "links": [],
+  "event": "agen"
+ },
+ {
+  "key": "nbc:https://www.nbcnews.com/politics/white-house/jarrod-agen-named-new-white-house-communications-director-trump-adviso-rcna616036",
+  "outlet": "nbc",
+  "region": "us",
+  "title": "Trump energy adviser Jarrod Agen named new White House communications director",
+  "text": "Jarrod Agen, executive director of the White House National Energy Dominance Council, is set to serve as the next White House communications director.",
+  "url": "https://www.nbcnews.com/politics/white-house/jarrod-agen-named-new-white-house-communications-director-trump-adviso-rcna616036",
+  "published": 1800044736,
+  "links": [],
+  "event": "agen"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/US/2026/12/22/cdc-releases-measles-outbreak-plan/8661797967523/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "CDC releases plan on measles outbreak, does not prioritize vaccines",
+  "text": "The U.S. Centers for Disease Controls and Prevention agency released a plan Tuesday to deal with the country's measles outbreak.",
+  "url": "https://www.upi.com/Top_News/US/2026/12/22/cdc-releases-measles-outbreak-plan/8661797967523/",
+  "published": 1800039831,
+  "links": [],
+  "event": "measles"
+ },
+ {
+  "key": "aljazeera:https://www.aljazeera.com/news/2026/12/22/more-than-70-quarantined-in-swiss-border-city-after-measles-outbreak?traffic_source=rss",
+  "outlet": "aljazeera",
+  "region": "world",
+  "title": "More than 70 quarantined in Swiss border city after measles outbreak",
+  "text": "More than 350 people across Switzerland, France and Germany traced after three cases were identified in Basel last week.",
+  "url": "https://www.aljazeera.com/news/2026/12/22/more-than-70-quarantined-in-swiss-border-city-after-measles-outbreak?traffic_source=rss",
+  "published": 1800048716,
+  "links": [],
+  "event": "other:swiss"
+ },
+ {
+  "key": "cbs:https://www.cbsnews.com/news/cdc-measles-elimination-status-plan/",
+  "outlet": "cbs",
+  "region": "us",
+  "title": "CDC announces plan to regain U.S. measles elimination status",
+  "text": "The United States lost its measles elimination status in November amid thousands of cases in dozens of states.",
+  "url": "https://www.cbsnews.com/news/cdc-measles-elimination-status-plan/",
+  "published": 1800040923,
+  "links": [],
+  "event": "measles"
+ },
+ {
+  "key": "nbc:https://www.nbcnews.com/health/health-news/cdcs-measles-elimination-plan-short-details-long-time-rcna615938",
+  "outlet": "nbc",
+  "region": "us",
+  "title": "Under Trump, U.S. lost measles elimination status. The CDC’s plan to regain it may take years.",
+  "text": "It could take up to seven years for the U.S. to regain its measles-elimination status, the head of the Centers for Disease Control and Prevention, Dr. Erica Schwartz, said Tuesday in a media briefing.",
+  "url": "https://www.nbcnews.com/health/health-news/cdcs-measles-elimination-plan-short-details-long-time-rcna615938",
+  "published": 1800037371,
+  "links": [],
+  "event": "measles"
+ },
+ {
+  "key": "thehill:https://thehill.com/newsletters/healthcare/6298288-cdc-has-a-plan-to-eliminate-measles-again/",
+  "outlet": "thehill",
+  "region": "us",
+  "title": "CDC has a plan to eliminate measles again",
+  "text": "{beacon} Healthcare Healthcare The Big Story CDC rolls out plan to regain measles elimination status The U.S. lost its measles elimination status last month. The Centers for Disease Control and Prevention (CDC) on Tuesday released a framework plan to get it back. © Photo credit The plan is short on details but lays out...",
+  "url": "https://thehill.com/newsletters/healthcare/6298288-cdc-has-a-plan-to-eliminate-measles-again/",
+  "published": 1800049210,
+  "links": [],
+  "event": "measles"
+ },
+ {
+  "key": "pbs:https://www.pbs.org/newshour/nation/nba-awards-expansion-franchise-to-las-vegas-which-will-join-for-2029-30-season",
+  "outlet": "pbs",
+  "region": "us",
+  "title": "NBA awards expansion franchise to Las Vegas, which will join for 2029-30 season",
+  "text": "Tuesday's vote led to the first expansion of the NBA in 24 years.",
+  "url": "https://www.pbs.org/newshour/nation/nba-awards-expansion-franchise-to-las-vegas-which-will-join-for-2029-30-season",
+  "published": 1800049806,
+  "links": [],
+  "event": "other:NBA"
+ },
+ {
+  "key": "pbs:https://www.pbs.org/newshour/world/photos-crowds-cheer-sunrise-at-stonehenge-marking-return-of-longer-daylight-hours",
+  "outlet": "pbs",
+  "region": "world",
+  "title": "PHOTOS: Crowds cheer sunrise at Stonehenge, marking return of longer daylight hours",
+  "text": "Stonehenge has been at the heart of solstice celebrations for thousands of years.",
+  "url": "https://www.pbs.org/newshour/world/photos-crowds-cheer-sunrise-at-stonehenge-marking-return-of-longer-daylight-hours",
+  "published": 1800030927,
+  "links": [],
+  "event": "other:Stonehenge"
+ },
+ {
+  "key": "pbs:https://www.pbs.org/newshour/world/jamaica-nears-a-milestone-as-homicides-on-pace-to-fall-below-500-for-1st-time-since-1989",
+  "outlet": "pbs",
+  "region": "world",
+  "title": "Jamaica nears a milestone as homicides on pace to fall below 500 for 1st time since 1989",
+  "text": "This improvement follows a multipronged overhaul of policing strategies, including anti-gang raids and tighter border controls.",
+  "url": "https://www.pbs.org/newshour/world/jamaica-nears-a-milestone-as-homicides-on-pace-to-fall-below-500-for-1st-time-since-1989",
+  "published": 1800048086,
+  "links": [],
+  "event": "other:Jamaica"
+ },
+ {
+  "key": "pbs:https://www.pbs.org/newshour/arts/why-chinas-dune-event-cancellations-highlight-the-dalai-lamas-significance",
+  "outlet": "pbs",
+  "region": "world",
+  "title": "Why China's 'Dune' event cancellations highlight the Dalai Lama's significance",
+  "text": "China has canceled the premiere and screenings of \"Dune: Part Three\" after the film's costume designer mentioned drawing inspiration from the Dalai Lama.",
+  "url": "https://www.pbs.org/newshour/arts/why-chinas-dune-event-cancellations-highlight-the-dalai-lamas-significance",
+  "published": 1800044848,
+  "links": [],
+  "event": "other:Dune"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/World-News/2026/12/22/latam-peru-puno-mudslide-rescue/1341797967657/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "23 killed in Peru after mudslide sweeps away vehicles",
+  "text": "A mudslide swept away vehicles, including two passenger buses, in Peru's Puno region, killing at least 23 people and injuring 38, officials said.",
+  "url": "https://www.upi.com/Top_News/World-News/2026/12/22/latam-peru-puno-mudslide-rescue/1341797967657/",
+  "published": 1800039821,
+  "links": [],
+  "event": "other:Peru"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/US/2026/12/22/nyc-santacon-founder-tax-fraud/1891797968240/",
+  "outlet": "upi",
+  "region": "world",
+  "title": "NYC SantaCon founder pleads guilty to federal tax fraud",
+  "text": "The founder of the SantaCon bar crawl, accused of misappropriating more than $1.4 million from charity, pleaded guilty to a federal tax offense.",
+  "url": "https://www.upi.com/Top_News/US/2026/12/22/nyc-santacon-founder-tax-fraud/1891797968240/",
+  "published": 1800041243,
+  "links": [],
+  "event": "other:SantaCon"
+ },
+ {
+  "key": "upi:https://www.upi.com/Top_News/US/2026/12/22/hegseth-senate-armed-services-committee-iran/8481797957855/",
+  "outlet": "upi",
+  "region": "us",
+  "title": "Hegseth summoned before Senate Armed Services Committe over Iran war",
+  "text": "Defense Secretary Pete Hegseth will testify before the Senate Armed Services Committee in January over his handling of the war in Iran.",
+  "url": "https://www.upi.com/Top_News/US/2026/12/22/hegseth-senate-armed-services-committee-iran/8481797957855/",
+  "published": 1800030794,
+  "links": [],
+  "event": "other:Hegseth"
+ },
+ {
+  "key": "npr:https://www.npr.org/2026/12/22/g-s1-160808/north-korean-leader-kim-calls-for-further-expansion-of-nuclear-forces-in-2027",
+  "outlet": "npr",
+  "region": "world",
+  "title": "North Korean leader Kim calls for further expansion of nuclear forces in 2027",
+  "text": "The year-end party meeting follows an active year of North Korean military demonstrations including tests of intermediate-range missiles designed to overwhelm missile defenses in South Korea and Japan. (Image credit: 朝鮮通信社)",
+  "url": "https://www.npr.org/2026/12/22/g-s1-160808/north-korean-leader-kim-calls-for-further-expansion-of-nuclear-forces-in-2027",
+  "published": 1800016747,
+  "links": [],
+  "event": "other:Kim calls"
+ }
+]

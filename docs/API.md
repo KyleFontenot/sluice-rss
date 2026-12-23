@@ -147,6 +147,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /cards`, `/cards/...` | | dashboard card channels: weather, markets, sky, calendar, scores (see [Dashboard cards](#dashboard-cards)) |
 | `POST /inbound/email` | raw message, `Authorization: Bearer <inbound secret>` | 201/200 `{status, ...}` (see [Newsletters by email](#newsletters-by-email)) |
+| `GET /worldnews/outlets` | | `{outlets, regions, defaults}`: the outlets a World News channel can read (see [World News](#world-news)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `channel_id`, `feed_id` (the Feed's channels), `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
 | `GET /entries/{id}` | | entry |
@@ -280,6 +281,12 @@ the lookup finds them. Turning it off moves the Shorts the channel already
 has there; turning it back on (`PATCH /channels/{id}` with
 `{"config": {"include_shorts": true}}`, or `null`) brings them all back
 as unread. A Short rescued by hand stays rescued.
+`prominence` (0 to 3) says how prominently to show an entry: 0 normal, 1
+notable, 2 top story (fading), 3 top story. Only World News sets it today
+(see [World News](#world-news)); clients should lead with entries of
+prominence 2 or more, and the [composed stream](#composed-feed-stream) puts
+them at the top of the page they appear in. World News entries also carry a
+`story` object (absent on other entries).
 
 ### Channel types
 
@@ -312,6 +319,7 @@ always act on the config.
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
 | `mastodon` | `{instance, target: {type: "account", username, id?} or {type: "hashtag", tag}, min_score?}` | engagement is favourites + 2 × boosts |
 | `bluesky` | `{target: {type: "account", actor, handle?} or {type: "hashtag", tag}, min_score?}` | engagement is likes + 2 × (reposts + quotes) |
+| `worldnews` | `{regions, sources?, custom_sources?, min_outlets_for_top, min_outlets, summarize, home_region}` | many outlets' feeds grouped into stories, one entry per story (see [World News](#world-news)) |
 | `newsletter` | `{sender, list_id, from}` | received by email, never fetched; created by the first email from a sender (see [Newsletters by email](#newsletters-by-email)); `url` and `config` can't be changed |
 
 Posts of every type go through the same pipeline as feed entries: their
@@ -719,6 +727,118 @@ TheSportsDB 2.5 s, Finnhub 1.1 s).
   once a game is over. Set your own key in `/cards/integrations` for more.
   Team artwork isn't used.
 
+### World News
+
+A channel of type `worldnews` reads a curated set of reputable outlets'
+public RSS feeds, groups the articles of different outlets about the same
+event into **stories**, and emits **one entry per story**, updated in place
+as more outlets report. Add it with the lookup input `world news`, or with
+a spec `{"config": {"kind": "worldnews", "config": {}}}`.
+
+**Settings** (`config`, every key optional; defaults shown):
+
+```json
+{"regions": ["world", "us"], "sources": null, "custom_sources": [],
+ "min_outlets_for_top": 3, "min_outlets": 2, "summarize": true, "home_region": "us"}
+```
+
+- `regions`: which regional feed of each outlet to read: `world`
+  (international), `us` (US national), `politics` (US politics).
+- `sources`: catalogue outlet ids; `null` reads the default set.
+  `custom_sources`: extra feeds `[{name, url, region, country?}]`.
+- `min_outlets`: a story gets an entry once this many outlets cover it (1:
+  every article right away). Single-outlet stories are otherwise kept
+  (they may be joined later) but not shown.
+- `min_outlets_for_top`: a story covered by this many outlets is a top
+  story.
+- `summarize`: with an AI endpoint configured, write a synthesis of every
+  outlet's coverage (see below).
+- `home_region`: stories carried by this region's feeds (`us` includes
+  `politics`) weigh more.
+
+**Outlets.** `GET /worldnews/outlets` returns the catalogue
+(`server/catalog/worldnews.json`, compiled in): `{outlets: [{id, name,
+homepage, country, default, feeds: {region: url}, notes}], regions,
+defaults}`. Default outlets (every feed checked live on 2026-12-22): BBC
+News, NPR, PBS NewsHour, UPI, The Guardian, Al Jazeera, Deutsche Welle,
+France 24, ABC News, CBS News, NBC News, Fox News, The Hill, The Christian
+Science Monitor, Sky News, CBC News. Optional: AP via a Google News search
+feed (Google News RSS is for personal, non-commercial use: fine for a
+personal self-hosted reader, off by default), The New York Times, The
+Washington Post, Politico, Washington Examiner, New York Post, Euronews,
+South China Morning Post, The Times of India. Reuters and AP publish no RSS;
+CNN's, WSJ's and NHK's feeds are stale and left out. All feeds are fetched
+on every poll; one failing feed doesn't fail the channel.
+
+**Clustering.** Each article is reduced to its title tokens, all tokens
+(title and description; stop words and news filler such as "live",
+"update" removed; neighbouring pairs such as "red cross" added), capitalised
+phrases (named entities) and links. Tokens are weighted by how rare they are
+among the articles of the last 48 hours. Two articles' similarity combines
+title overlap, overall overlap, shared entities and the total weight of the
+rare tokens they share, fading from 12 to 48 hours apart; the same address,
+or two outlets citing the same rare link, is the same story. A new article
+joins the story holding its most similar article at 0.40 or more; an article
+similar at 0.55 to a second story merges the two. Stories whose overall
+profiles match are merged after each poll, and a lone article that came
+before its story's others joins it. Round-ups ("News Wrap", "... and more
+top headlines") join nothing. With an AI endpoint, an article only
+borderline-similar (0.26 to 0.40) to its best story is settled by one
+"same event? yes/no" call, at most 4 per poll. Articles of one outlet count
+for less against each other (shared boilerplate).
+
+**Importance and prominence.**
+
+```text
+importance = (outlets + 0.5 × velocity) × (1 + 0.35 × home_share) × 0.5^(hours since the newest article / 12)
+```
+
+`outlets` is the number of distinct outlets, `velocity` how many reported
+within 3 hours of the first article, `home_share` the share of outlets that
+carried it in a home-region feed. A story is a **top story** when `outlets
+≥ min_outlets_for_top`, or on a velocity spike (`velocity ≥ max(3, ¾ ×
+min_outlets_for_top)`). Its entry's `prominence` is 3 while the newest
+article is under 12 hours old, then 2 until 24 hours, then 1; any other
+story of two or more outlets has 1. At most the 6 most important stories
+of a channel have prominence 2 or more at once (the rest get 1).
+
+**Entries.** One per story with at least `min_outlets` outlets, guid
+`story:<id>`. `title` is the clearest headline (the article most similar
+to the others, avoiding live pages and questions) or the AI's neutral
+headline; `url` that article's; `author` e.g. "BBC News, NPR and 4 more";
+`published_at` the newest article's time (so a developing story moves up);
+`engagement` the outlet count. `content` (built by Sluice, every link to an
+outlet's article): the AI synthesis when there is one, else the lead
+article's description and "Also covered by: ..." links; then a "Coverage"
+list of every outlet's headline and link. AI triage skips these entries.
+The entry is updated in place, never duplicated; when two stories merge,
+the newer one's entry is removed as a duplicate of the other (`also_in`).
+Stories not updated for 7 days are forgotten (their entries stay, without
+`story`).
+
+```json
+{"id": 4021, "title": "Six members of Maradona's medical team guilty of contributing to his death",
+ "author": "France 24, The Guardian and 4 more", "prominence": 3, "engagement": 6,
+ "story": {"id": 77, "outlets_count": 6, "developing": true, "update_count": 2,
+           "first_seen_at": "...", "updated_at": "...", "regions": ["world"],
+           "importance": 6.7, "summarized": true,
+           "outlets": [{"name": "BBC News", "outlet_id": "bbc", "url": "https://www.bbc.com/news/...",
+                        "title": "...", "published_at": "...", "region": "world", "entry_id": null}]}}
+```
+
+`story.outlets` lists every article, oldest first; `entry_id` is set when
+the same article is stored in another of your channels (open it in the
+reader). `developing` is true when more outlets reported after the entry
+was created, within the last 12 hours.
+
+**AI.** With an endpoint configured and `summarize` on, the summary model
+writes a headline and a synthesis of each story of two or more outlets from
+every outlet's headline and description: concrete facts (who, what, where,
+when, numbers), disagreements between outlets noted, no opinion. At most 3
+syntheses a poll, most important stories first; a story is synthesised
+again when it gains articles. Calls count against the daily limit; when it
+is reached, or without AI, stories keep the plain content above.
+
 ### Composed Feed stream
 
 `GET /api/v1/feeds/{id}/stream?limit=50` returns the first page of the
@@ -766,12 +886,20 @@ Feed's timeline, composed from its settings and memberships:
 - Within the Feed, AI triage `hide` (the membership's `ai_triage`, else
   the channel's, else your setting) leaves out entries the AI judged an ad
   or low value at or above your `hide_confidence`.
+- **Front page**: entries with `prominence` 2 or more (World News top
+  stories) are never trimmed, whatever the channel's weight, and don't use
+  up its share; within the page they appear in they come first (most
+  prominent first), the rest of the page in composed order. Which entries
+  a page holds doesn't depend on this (only their order within the page),
+  so cursors stay deterministic: pages hold the same entries whatever the
+  page size, only ordered differently inside.
 - Scores: a busy channel keeps its posts with the highest `score +
   3 × ln(1 + engagement)`: engagement decides within a channel, and a boost
   rule (+10) counts like ~28× the engagement. Scores are only compared
   within a channel.
 - **Cursor**: pass `cursor` from the last page to get the next; pages
-  concatenate to exactly what one long request would give. It is an opaque
+  concatenate to exactly what one long request would give (up to the
+  front-page order within each page). It is an opaque
   string; `null` (with `done: true`) when nothing older is left. New posts
   that arrive while scrolling appear at the top on the next first page, not
   in later pages. A cursor stays valid as long as the Feed's settings,

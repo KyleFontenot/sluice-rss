@@ -93,6 +93,7 @@ fn post(out: &mut Vec<(i64, Post)>, ch: i64, age: f64, score: f64) {
             id: 0,
             published: NOW - age as i64,
             score,
+            prominence: 0,
         },
     ));
 }

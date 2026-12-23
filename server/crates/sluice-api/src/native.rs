@@ -65,6 +65,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::digests_api::router())
         .merge(crate::newsletters::router())
         .merge(crate::cards::router())
+        .merge(crate::worldnews::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }
@@ -298,6 +299,12 @@ pub(crate) struct EntryJson {
     digest: Option<serde_json::Value>,
     /// A post in a channel digest: that digest's entry id.
     in_digest: Option<i64>,
+    /// How prominently to show it: 0 normal, 1 notable, 2 top story
+    /// (fading), 3 top story.
+    prominence: i64,
+    /// World news: the story behind the entry (every outlet's article).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    story: Option<crate::worldnews::StoryJson>,
 }
 
 #[derive(Serialize)]
@@ -312,6 +319,7 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
     let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
     let mut sources = state.store.duplicate_sources(&ids).await?;
     let mut cards = state.store.cards_of(&ids).await?;
+    let mut stories = crate::worldnews::stories_json(state, entries).await?;
     Ok(entries
         .iter()
         .map(|e| {
@@ -325,6 +333,7 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
                     "expires_at": c.expires_at,
                 })
             });
+            json.story = stories.remove(&e.id);
             if let Some(mut channels) = sources.remove(&e.id) {
                 channels.retain(|c| *c != e.channel_id);
                 channels.sort_unstable();
@@ -383,6 +392,8 @@ fn entry_json(e: &Entry) -> EntryJson {
         card: None,
         digest: crate::digests_api::entry_digest(e.digest_meta.as_deref()),
         in_digest: e.in_digest,
+        prominence: e.prominence,
+        story: None,
     }
 }
 

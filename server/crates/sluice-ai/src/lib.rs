@@ -14,6 +14,7 @@ pub mod json;
 pub mod mapreduce;
 pub mod summary;
 pub mod triage;
+pub mod worldnews;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};

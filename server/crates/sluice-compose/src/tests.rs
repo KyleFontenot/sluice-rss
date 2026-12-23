@@ -27,6 +27,7 @@ fn source(posts: &[(i64, i64, f64)]) -> MemorySource {
                 id: i as i64 + 1,
                 published: t,
                 score: s,
+                prominence: 0,
             },
         )
     }))
@@ -332,6 +333,7 @@ fn sloppy_source_is_sanitised() {
             id: i,
             published: (i * 7919) % 1000,
             score: if i % 3 == 0 { f64::NAN } else { i as f64 },
+            prominence: 0,
         })
         .collect();
     for s in [
@@ -587,4 +589,118 @@ fn get_of(p: &Page, c: i64) -> f64 {
         .iter()
         .find(|e| e.0 == c)
         .map_or(0.0, |e| e.1)
+}
+
+/// Posts `(channel, published, score, prominence)`; ids in order.
+fn source_p(posts: &[(i64, i64, f64, u8)]) -> MemorySource {
+    MemorySource::new(posts.iter().enumerate().map(|(i, &(c, t, s, p))| {
+        (
+            c,
+            Post {
+                prominence: p,
+                ..Post::new(i as i64 + 1, t, s)
+            },
+        )
+    }))
+}
+
+/// A busy channel 1 and a world news channel 2 with a top story (id of the
+/// prominent post returned) among ordinary ones.
+fn with_top_story() -> (Vec<(i64, i64, f64, u8)>, i64) {
+    let mut posts = Vec::new();
+    for i in 0..60 {
+        posts.push((1, NOW - i * 10 * MIN, 0.0, 0));
+    }
+    for i in 0..20 {
+        // The top story is 4 hours old: chronologically it is deep in page 1.
+        let p = if i == 8 { 3 } else { 0 };
+        posts.push((2, NOW - i * 30 * MIN, 0.0, p));
+    }
+    let top = posts.iter().position(|p| p.3 == 3).unwrap() as i64 + 1;
+    (posts, top)
+}
+
+#[test]
+fn prominent_post_tops_its_page() {
+    let (posts, top) = with_top_story();
+    let chans = [ch(1, 1.0), ch(2, 1.0)];
+    for s in [
+        settings(Order::Chronological, true),
+        settings(Order::Diverse, true),
+        settings(Order::Diverse, false),
+        Settings::default(),
+    ] {
+        let p = compose(&chans, &s, &mut source_p(&posts), None, 40);
+        assert_eq!(p.items[0].post_id, top, "{s:?}");
+        // The rest of the page keeps its order.
+        let rest: Vec<Item> = p.items[1..].to_vec();
+        let mut sorted = rest.clone();
+        if s.order == Order::Chronological || !s.use_proportions {
+            sorted.sort_by_key(|i| std::cmp::Reverse((i.published, i.post_id)));
+            assert_eq!(rest, sorted);
+        }
+    }
+}
+
+#[test]
+fn prominent_post_is_never_trimmed() {
+    // Channel 2 weighs almost nothing: its posts are trimmed, except the
+    // top story.
+    let (posts, top) = with_top_story();
+    let chans = [ch(1, 1.0), ch(2, 0.01)];
+    let s = settings(Order::Diverse, false);
+    let (items, skipped) = all(&chans, s, &Tuning::default(), &mut source_p(&posts), 25);
+    assert!(items.iter().any(|i| i.post_id == top));
+    assert!(skipped.iter().all(|i| i.post_id != top));
+    assert!(skipped.iter().any(|i| i.channel_id == 2));
+    // Without prominence the same post is trimmed.
+    let plain: Vec<(i64, i64, f64, u8)> = posts.iter().map(|p| (p.0, p.1, p.2, 0)).collect();
+    let (_, skipped) = all(&chans, s, &Tuning::default(), &mut source_p(&plain), 25);
+    assert!(skipped.iter().any(|i| i.post_id == top));
+}
+
+#[test]
+fn prominence_keeps_pagination_deterministic() {
+    let (posts, _) = with_top_story();
+    let chans = [ch(1, 2.0), ch(2, 1.0)];
+    for s in [
+        settings(Order::Diverse, false),
+        settings(Order::StrictlyDiverse, true),
+        settings(Order::Chronological, false),
+    ] {
+        // Pages of one item: the composed order itself (nothing to float).
+        let (one, _) = all(&chans, s, &Tuning::default(), &mut source_p(&posts), 1);
+        for page in [7, 25] {
+            let (items, _) = all(&chans, s, &Tuning::default(), &mut source_p(&posts), page);
+            assert_eq!(items.len(), one.len());
+            // Same posts in each page; within a page, front page first.
+            for (x, y) in items.chunks(page).zip(one.chunks(page)) {
+                let mut a: Vec<i64> = x.iter().map(|i| i.post_id).collect();
+                let mut b: Vec<i64> = y.iter().map(|i| i.post_id).collect();
+                a.sort_unstable();
+                b.sort_unstable();
+                assert_eq!(a, b, "{s:?} page {page}");
+                let first_plain = x.iter().position(|i| posts[i.post_id as usize - 1].3 < 2);
+                let last_top = x.iter().rposition(|i| posts[i.post_id as usize - 1].3 >= 2);
+                if let (Some(f), Some(l)) = (first_plain, last_top) {
+                    assert!(l < f);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_prominence_no_change() {
+    let posts: Vec<(i64, i64, f64)> = series(1, NOW, 7 * MIN, 50)
+        .into_iter()
+        .chain(series(2, NOW - 3 * MIN, 41 * MIN, 30))
+        .collect();
+    let with_p: Vec<(i64, i64, f64, u8)> = posts.iter().map(|p| (p.0, p.1, p.2, 1)).collect();
+    let chans = [ch(1, 1.0), ch(2, 1.0)];
+    let s = settings(Order::Diverse, false);
+    let a = compose(&chans, &s, &mut source(&posts), None, 30);
+    let b = compose(&chans, &s, &mut source_p(&with_p), None, 30);
+    assert_eq!(a.items, b.items);
+    assert_eq!(a.state, b.state);
 }

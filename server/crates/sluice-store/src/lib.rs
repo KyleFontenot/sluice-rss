@@ -17,6 +17,7 @@ mod rules;
 mod saved;
 #[cfg(test)]
 mod store_tests;
+mod stories;
 mod stream;
 mod tokens;
 mod users;
@@ -41,6 +42,7 @@ pub use newsletters::{InboundSettings, NOTICES_KEPT, NewNotice, Notice};
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
 pub use saved::{NewPage, SAVED_CHANNEL_URL};
+pub use stories::{Story, StoryEntry, StoryEntryChange, StoryMember, StoryStats};
 pub use stream::{DigestHide, StreamFilter, StreamPost};
 pub use videos::{SHORT_REASON, ShortsScope, VideoCandidate};
 

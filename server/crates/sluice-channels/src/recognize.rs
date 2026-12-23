@@ -45,6 +45,9 @@ pub fn recognize(input: &str) -> Vec<Candidate> {
     if let Some(c) = hackernews_phrase(input) {
         return vec![c];
     }
+    if let Some(c) = worldnews_phrase(input) {
+        return vec![c];
+    }
 
     // Split off trailing modifiers ("r/x top 500").
     let mut tokens: Vec<&str> = input.split_whitespace().collect();
@@ -66,6 +69,26 @@ pub fn recognize(input: &str) -> Vec<Candidate> {
         out = name_guesses(&head, &mods);
     }
     dedupe(out)
+}
+
+/// "world news" (and close spellings): the World News channel with the
+/// default outlets.
+fn worldnews_phrase(input: &str) -> Option<Candidate> {
+    let norm: String = input
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect();
+    matches!(norm.as_str(), "worldnews" | "topstories" | "news").then(|| Candidate {
+        spec: ChannelSpec {
+            title: Some("World News".into()),
+            ..ChannelSpec::new(ChannelConfig::Worldnews(
+                crate::worldnews::WorldnewsConfig::default(),
+            ))
+        },
+        label: "World News: top stories from many outlets".into(),
+        confidence: Confidence::High,
+    })
 }
 
 /// True when the input looks like a name rather than an address: the
