@@ -47,7 +47,7 @@ pub fn is_card_type(channel_type: &str) -> bool {
     CARD_TYPES.contains(&channel_type)
 }
 
-/// Integration keys a user may have set (Settings > Integrations).
+/// Integration keys a user may have set (Settings > Dashboard data in Tailrace; `/api/v1/cards/integrations`).
 #[derive(Debug, Clone, Default)]
 pub struct Keys {
     pub finnhub: Option<String>,

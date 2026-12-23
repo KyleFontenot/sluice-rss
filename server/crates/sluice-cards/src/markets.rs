@@ -493,7 +493,7 @@ async fn equity_quote(
     q.insert("error".into(), json!("needs_key"));
     q.insert(
         "error_text".into(),
-        json!("Stock quotes need a free Finnhub or Alpha Vantage key (Settings > Integrations)"),
+        json!("Stock quotes need a free Finnhub or Alpha Vantage key (Settings > Dashboard data)"),
     );
     Value::Object(q)
 }
