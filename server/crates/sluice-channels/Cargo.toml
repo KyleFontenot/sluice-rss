@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 chrono = { workspace = true, features = ["serde"] }
 feed-rs.workspace = true
+pulldown-cmark.workspace = true
 reqwest.workspace = true
 scraper.workspace = true
 serde.workspace = true

@@ -135,17 +135,20 @@ pub struct ChannelJson {
     created_at: String,
     /// The Feeds the channel is in, in Feed order.
     feed_ids: Vec<i64>,
-    /// rss, website, reddit, youtube, github, hackernews, mastodon, bluesky
-    /// or newsletter (received by email).
+    /// rss, website, youtube, github, hackernews, mastodon, bluesky, lemmy,
+    /// reddit (set aside: see `unsupported`) or newsletter (received by email).
     channel_type: String,
     /// The type's settings (e.g. `{"target": {...}, "sort": "top", "min_score": 500}`); null for rss.
     config: Option<serde_json::Value>,
     /// The service the channel belongs to, for a brand mark: mastodon,
-    /// bluesky, twitter, reddit, youtube, hackernews, github, substack,
-    /// lobsters, medium; rss for any other feed, web for watched pages.
+    /// bluesky, twitter, lemmy, reddit, youtube, hackernews, github,
+    /// substack, lobsters, medium; rss for any other feed, web for watched pages.
     brand: &'static str,
     /// Its posts are social posts (no titles; see `is_social` on entries).
     is_social: bool,
+    /// Why Sluice no longer checks this channel, for a type it has set
+    /// aside (Reddit); null otherwise. Its entries are kept.
+    unsupported: Option<&'static str>,
 }
 
 /// What rendering channels needs besides the channels themselves.
@@ -192,6 +195,8 @@ impl ChannelContext {
                 "web"
             },
             is_social: c.is_fetched() && sluice_channels::is_social(&c.channel_type, &c.feed_url),
+            unsupported: (c.is_fetched() && c.is_retired())
+                .then_some(sluice_channels::REDDIT_RETIRED_MESSAGE),
         }
     }
 }

@@ -101,12 +101,17 @@ async fn lookup_recognizes_offline_and_marks_subscribed() {
         .call(
             Method::POST,
             "/api/v1/channels/lookup",
-            json!({"input": "r/woodworking top 500"}),
+            json!({"input": "!woodworking@lemmy.ca 50"}),
         )
         .await;
     let first = &body["candidates"][0];
-    assert_eq!(first["kind"], "reddit");
-    assert_eq!(first["spec"]["config"]["config"]["min_score"], 500);
+    assert_eq!(first["kind"], "lemmy");
+    assert_eq!(first["spec"]["config"]["config"]["min_score"], 50);
+    assert_eq!(
+        first["spec"]["title"],
+        "Woodworking on lemmy.ca (50+ points)"
+    );
+    assert_eq!(body["notice"], Value::Null);
 
     let (status, _) = c
         .call(
@@ -966,4 +971,251 @@ async fn perf_stream_and_preview() {
             "{total} entries, overflow {overflow}: stream page 1 {first:?}, page 2 {second:?}, preview {preview:?}"
         );
     }
+}
+
+/// Reddit is set aside: lookups explain it (with Lemmy suggestions),
+/// previews and subscriptions are refused, existing channels stay but are
+/// never polled.
+#[tokio::test]
+async fn reddit_is_set_aside() {
+    let c = Ctx::new().await;
+    // The lookup leaves Reddit out of the candidates and says why. (It also
+    // searches Lemmy for the name; offline that finds nothing, which is fine.)
+    let (status, body) = c
+        .call(
+            Method::POST,
+            "/api/v1/channels/lookup",
+            json!({"input": "r/woodworking top 500"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let notice = body["notice"].as_str().unwrap();
+    assert!(
+        notice.starts_with("Reddit closed its feeds and public API in late 2026"),
+        "{notice}"
+    );
+    assert!(notice.contains("Try Lemmy: !woodworking@"), "{notice}");
+    let kinds: Vec<&str> = body["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, vec!["lemmy"]);
+    assert!(
+        body["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["kind"] == "lemmy")
+    );
+
+    // Preview and subscribe: 422 with the same kind of message, whether
+    // asked by spec or by input (which must not fall through to the guess).
+    let spec = json!({"config": {"kind": "reddit", "config": {"target": {"type": "subreddit", "name": "rust"}, "sort": "hot"}}});
+    for (uri, body) in [
+        ("/api/v1/channels/preview", json!({"spec": spec})),
+        ("/api/v1/channels/preview", json!({"input": "r/rust"})),
+        ("/api/v1/channels", json!({"spec": spec})),
+        ("/api/v1/channels", json!({"input": "r/rust"})),
+        (
+            "/api/v1/channels",
+            json!({"input": "https://www.reddit.com/user/spez"}),
+        ),
+    ] {
+        let (status, answer) = c.call(Method::POST, uri, body.clone()).await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{uri} {body}: {answer}"
+        );
+        assert!(
+            answer["error"]
+                .as_str()
+                .unwrap()
+                .starts_with("Reddit closed its feeds"),
+            "{answer}"
+        );
+    }
+    assert!(
+        c.t.store
+            .channels(c.user_id())
+            .await
+            .unwrap()
+            .iter()
+            .all(|ch| ch.channel_type != "reddit")
+    );
+
+    // A Reddit channel from before: kept, explained, never due, not refreshed.
+    let channel = c
+        .t
+        .store
+        .create_typed_channel(
+            c.user_id(),
+            "https://www.reddit.com/r/rust/#reddit:sort=hot&target.name=rust&target.type=subreddit",
+            Some("r/rust"),
+            Some("https://www.reddit.com/r/rust/"),
+            "reddit",
+            Some(r#"{"target": {"type": "subreddit", "name": "rust"}, "sort": "hot"}"#),
+        )
+        .await
+        .unwrap();
+    assert!(!channel.is_polled());
+    let due = c.t.store.due_channels(100).await.unwrap();
+    assert!(due.iter().all(|d| d.id != channel.id));
+    let (_, json) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(json["channel_type"], "reddit");
+    assert_eq!(json["brand"], "reddit");
+    assert!(
+        json["unsupported"]
+            .as_str()
+            .unwrap()
+            .starts_with("Reddit closed its feeds in November 2026")
+    );
+    let (_, refreshed) = c
+        .call(
+            Method::POST,
+            &format!("/api/v1/channels/{}/refresh", channel.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(refreshed["result"], "failed", "{refreshed}");
+    let (status, _) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!({"config": {"min_score": 100}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    // Other channels say nothing.
+    let hn = c.hn_channel(100).await;
+    let (_, json) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/channels/{}", hn.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(json["unsupported"], Value::Null);
+    // Unsubscribing works as for any channel.
+    let (status, _) = c
+        .call(
+            Method::DELETE,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+}
+
+/// Lemmy posts keep their titles (not social posts) and their author, and
+/// a later poll refreshes their score.
+#[tokio::test]
+async fn lemmy_posts_are_titled_posts_with_authors() {
+    let c = Ctx::new().await;
+    let config = json!({"instance": "lemmy.ca", "target": {"type": "community", "name": "woodworking"}, "min_score": 20});
+    let channel = c
+        .t
+        .store
+        .create_typed_channel(
+            c.user_id(),
+            "https://lemmy.ca/c/woodworking#lemmy:instance=lemmy.ca&min_score=20&target.name=woodworking&target.type=community",
+            Some("Woodworking on lemmy.ca (20+ points)"),
+            Some("https://lemmy.ca/c/woodworking"),
+            "lemmy",
+            Some(&config.to_string()),
+        )
+        .await
+        .unwrap();
+    let make = |score: f64| -> FetchedPost {
+        serde_json::from_value(json!({
+            "guid": "https://lemmy.world/post/1",
+            "url": "https://blog.example.com/workbench",
+            "title": "My new workbench",
+            "author": "Thenewred",
+            "author_handle": "@thenewred@lemmy.world",
+            "author_avatar": "https://lemmy.world/pictrs/image/a.webp",
+            "content_html": format!("<p><a href=\"https://blog.example.com/workbench\">https://blog.example.com/workbench</a></p><p><a href=\"https://lemmy.ca/post/9\">{score} points, 3 comments</a></p>"),
+            "published": "2026-12-21T10:00:00Z",
+            "engagement": score,
+            "score": score.ln_1p(),
+            "comments_url": "https://lemmy.ca/post/9",
+            "enclosures": [],
+            "image": null,
+        }))
+        .unwrap()
+    };
+    let stored =
+        c.t.engine
+            .ingest_typed(&channel, &[make(25.0)], false)
+            .await
+            .unwrap();
+    assert_eq!(stored.inserted, 1);
+    let (_, list) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/entries?channel_id={}", channel.id),
+            json!(null),
+        )
+        .await;
+    let e = &list["entries"][0];
+    assert_eq!(e["title"], "My new workbench");
+    assert_eq!(e["is_social"], false);
+    assert_eq!(e["author_handle"], "@thenewred@lemmy.world");
+    assert_eq!(e["comments_url"], "https://lemmy.ca/post/9");
+    assert_eq!(e["engagement"], 25.0);
+    // Only a link and the score: thin, so the article gets fetched.
+    assert_eq!(e["thin"], true, "{e}");
+
+    c.t.engine
+        .ingest_typed(&channel, &[make(80.0)], false)
+        .await
+        .unwrap();
+    let (_, list) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/entries?channel_id={}", channel.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(list["total"], 1);
+    assert_eq!(list["entries"][0]["engagement"], 80.0);
+
+    let (_, json) = c
+        .call(
+            Method::GET,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!(null),
+        )
+        .await;
+    assert_eq!(json["brand"], "lemmy");
+    assert_eq!(json["is_social"], false);
+    assert_eq!(json["config"]["min_score"], 20);
+    // The threshold moves the auto title along.
+    let (status, json) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!({"config": {"min_score": 50, "sort": "top_week", "include_nsfw": true}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["title"], "Woodworking on lemmy.ca (50+ points)");
+    assert_eq!(json["config"]["sort"], "top_week");
+    assert_eq!(json["config"]["include_nsfw"], true);
+    let (status, _) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/channels/{}", channel.id),
+            json!({"config": {"sort": "sideways"}}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

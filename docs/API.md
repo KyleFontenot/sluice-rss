@@ -35,8 +35,8 @@ Times are RFC 3339 UTC.
 
 Sluice has two kinds of objects where other readers have feeds and folders:
 
-- A **channel** is one input stream: an RSS/Atom/JSON feed, a subreddit,
-  a Hacker News list, a YouTube channel, a web page without a feed (see
+- A **channel** is one input stream: an RSS/Atom/JSON feed, a Lemmy
+  community, a Hacker News list, a YouTube channel, a web page without a feed (see
   [Channel types](#channel-types)), plus the two built-in pseudo-channels, "Saved pages" (`kind: saved`) and
   "Digests" (`kind: digest`). Everything about fetching lives on the
   channel: its URL, title, full-text and scraper settings, AI triage
@@ -69,15 +69,16 @@ Channel:
   "last_error": null, "error_count": 0, "unread_count": 4,
   "created_at": "...", "feed_ids": [1, 5],
   "channel_type": "rss", "config": null,
-  "brand": "rss", "is_social": false
+  "brand": "rss", "is_social": false, "unsupported": null
 }
 ```
 
 `kind` is `regular`, `saved` (never fetched; a client may show it as part
 of the reading list instead of as a channel) or `digest`. `feed_ids` lists
 the Feeds the channel is in, in Feed order. `channel_type` is what the
-channel is (`rss`, `website`, `reddit`, `youtube`, `github`, `hackernews`,
-`mastodon` or `bluesky`; the pseudo-channels are `rss`) and `config` its
+channel is (`rss`, `website`, `lemmy`, `youtube`, `github`, `hackernews`,
+`mastodon`, `bluesky`, `newsletter`, or `reddit` for channels added before
+Reddit was set aside; the pseudo-channels are `rss`) and `config` its
 type's settings (`null` for `rss`). For an `rss` channel `url` is the feed
 document; for a `website` channel the watched page; for the other types it
 is an address that identifies the channel (its site plus a fragment naming
@@ -88,14 +89,17 @@ it; use `channel_type` and `config`.
 
 `brand` names the service the channel belongs to, for a brand mark next to
 its name: `mastodon`, `bluesky`, `twitter` (a Nitter-style feed),
-`reddit`, `youtube`, `hackernews`, `github`, `substack`, `lobsters` or
-`medium`; `rss` for any other feed and `web` for watched pages and the
-pseudo-channels (show the channel's icon for those). It comes from
-`channel_type`, else the feed's or site's host (`*.substack.com`,
+`lemmy`, `reddit`, `youtube`, `hackernews`, `github`, `substack`,
+`lobsters` or `medium`; `rss` for any other feed and `web` for watched
+pages and the pseudo-channels (show the channel's icon for those). It comes
+from `channel_type`, else the feed's or site's host (`*.substack.com`,
 `lobste.rs`, `medium.com`, `news.ycombinator.com`/`hnrss.org`,
 `github.com`, `youtube.com`, `reddit.com`, `bsky.app`, well-known Mastodon
-servers). `is_social` is true when the channel's posts are social posts
-(see [Social posts](#social-posts)).
+and Lemmy servers). `is_social` is true when the channel's posts are social
+posts (see [Social posts](#social-posts)). `unsupported` is a sentence
+saying why Sluice no longer checks the channel, for a type it has set aside
+(Reddit: see [Reddit](#reddit)), else `null`; show it with a way to
+unsubscribe.
 
 Feed:
 
@@ -119,7 +123,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /me/password` | `{current_password, new_password}` (8 to 1024 characters) | `{signed_out_devices}`: every other device is signed out; 403 if the current password is wrong |
 | `GET /tokens` / `POST /tokens` / `DELETE /tokens/{id}` | `{name}` to create | list (`current` marks yours) / 201 `{id, token}` / 204 |
 | `GET /channels`, `GET /channels/{id}` | | `{channels: [channel]}` / channel |
-| `POST /channels/lookup` | `{input}` | `{candidates, results}`: what the input could be, without fetching anything (see [Adding channels](#adding-channels)) |
+| `POST /channels/lookup` | `{input}` | `{candidates, results, notice}`: what the input could be, without fetching anything (see [Adding channels](#adding-channels)) |
 | `POST /channels/preview` | `{spec}` or `{input}` | what subscribing would bring, fetched now and not stored (see [Adding channels](#adding-channels)) |
 | `POST /channels` | exactly one of `{url}`, `{spec}`, `{input}`; plus `feed_ids?`, `weight?`, `title?` | 201 channel, added to the given Feeds (none by default; 404 if one isn't yours) with `weight` (default 1) in each. `url` may be a web page; Sluice finds its feed. 409 if you already have it. See [Adding channels](#adding-channels) |
 | `PATCH /channels/{id}` | `{title?, url?, site_url?, disabled?, full_text?, scraper_selector?, ai_triage?, feed_ids?, config?}` | channel. `feed_ids` sets the whole list: the channel joins the missing Feeds (default settings) and leaves the others. `config` changes a typed channel's settings (see [Channel types](#channel-types)) |
@@ -135,7 +139,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `DELETE /feeds/{id}/channels/{channel_id}` | | 204; the channel stays. 404 if it isn't in the Feed |
 | `GET /feeds/{id}/stream` | `cursor?`, `limit?` (1–200, default 50) | `{entries, skipped, cursor, done}`: the Feed's composed timeline, one page (see [Composed Feed stream](#composed-feed-stream)) |
 | `POST /feeds/{id}/preview` | `{use_proportions?, order?, allow_quantity_overflow?, weights?}` | the last 7 days composed with these hypothetical settings (see [Feed preview](#feed-preview)) |
-| `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}` (see [Reddit](#reddit)) |
+| `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}`; dormant while Reddit is set aside (see [Reddit](#reddit)) |
 | `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /inbound/email` | raw message, `Authorization: Bearer <inbound secret>` | 201/200 `{status, ...}` (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
@@ -152,15 +156,16 @@ Entries carry `channel_id`, `filtered_reason` (why it's in the Filtered
 bin), `score` (raised by boost rules, lowered by demote rules), `full_text`
 (whether `content` is the extracted article), `also_in` (other channels
 that carried the same story), `saved_at` and `engagement` (the source's raw
-number: Reddit score, HN points, Mastodon favourites + 2 × boosts, Bluesky
+number: Lemmy and Reddit score, HN points, Mastodon favourites + 2 × boosts, Bluesky
 likes + 2 × (reposts + quotes), YouTube likes; `null` for feeds and
 websites). Engagement is refreshed on every poll that still returns the
 post, without a sync change (it would change on every poll); a client sees
 the new value next time it loads the entry.
 
 `thin` is true when the feed's text is next to nothing and no article has
-been extracted yet: a link aggregator's item (Lobsters, Hacker News, Reddit
-link posts) whose description is only a "Comments" link, or a teaser under
+been extracted yet: a link aggregator's item (Lobsters, Hacker News,
+Lemmy and Reddit link posts) whose description is only a "Comments" link or
+a score line, or a teaser under
 about 280 characters with no real media. Social posts (Mastodon, Bluesky,
 Reddit self posts) are their own content: only one that is essentially a
 link (under about 40 characters of its own text) is thin. YouTube and
@@ -232,8 +237,8 @@ clients again, and later avatar or handle changes are sync changes too.
 `/channels/preview` return it and `POST /channels` takes it back, is
 
 ```json
-{"config": {"kind": "reddit", "config": {"target": {"type": "subreddit", "name": "woodworking"}, "sort": "top", "min_score": 500}},
- "fetch_url": "...", "title": "r/woodworking", "site_url": "https://www.reddit.com/r/woodworking/", "icon_url": null}
+{"config": {"kind": "lemmy", "config": {"instance": "lemmy.ca", "target": {"type": "community", "name": "woodworking"}, "min_score": 50}},
+ "fetch_url": "...", "title": "Woodworking on lemmy.ca (50+ points)", "site_url": "https://lemmy.ca/c/woodworking", "icon_url": "..."}
 ```
 
 where `config.kind` is the type and `config.config` the type's settings
@@ -242,15 +247,16 @@ optional. A client may change `config` (e.g. a threshold slider) and send
 the spec back with the other fields as they were: the server derives
 `fetch_url` from `config` for every type (for `rss` and `website` it is
 `config.url`; a `fetch_url` sent by the client is never fetched), and the
-title too where it follows from the config (Hacker News, Reddit, GitHub,
-hashtags), so `POST /channels {spec}` and `POST /channels/preview {spec}`
+title too where it follows from the config (Hacker News, Lemmy
+communities, GitHub, hashtags), so `POST /channels {spec}` and `POST /channels/preview {spec}`
 always act on the config.
 
 | Type | `config` | Notes |
 |---|---|---|
 | `rss` | (null) | a feed document; fetched with conditional GET as always |
 | `website` | `{url}` | a page without a feed: each poll looks for new article links on it; every new entry gets its article fetched (full text) |
-| `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?}` | `min_score`: only posts with at least that score; implies the past week's `top`. Reddit refuses most servers; see [Reddit](#reddit) |
+| `lemmy` | `{instance, target: {type: "community", name} or {type: "user", name}, sort?: "hot"/"active"/"new"/"top_day"/"top_week"/"top_month", min_score?, include_nsfw?}` | see [Lemmy](#lemmy) |
+| `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?}` | set aside: can't be added, existing channels aren't polled; see [Reddit](#reddit) |
 | `youtube` | `{target: {type: "channel", id} or {type: "playlist", id}}` (handles are resolved to a channel id) | only the last 15 videos are available |
 | `github` | `{owner, repo, track: {type: "releases"} or {type: "tags"} or {type: "commits", branch?}}` | |
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
@@ -259,7 +265,7 @@ always act on the config.
 | `newsletter` | `{sender, list_id, from}` | received by email, never fetched; created by the first email from a sender (see [Newsletters by email](#newsletters-by-email)); `url` and `config` can't be changed |
 
 Posts of every type go through the same pipeline as feed entries: their
-HTML is sanitised, then dedup, rules, full text, AI triage. Reddit, Hacker
+HTML is sanitised, then dedup, rules, full text, AI triage. Lemmy, Hacker
 News, Mastodon and Bluesky return every qualifying post of their window on
 each poll: a post Sluice already has only gets its `engagement` refreshed
 (read state, stars, rule effects and AI verdicts stay); a post that crosses
@@ -278,8 +284,40 @@ config would get, with any threshold.)
 A failed check sets `last_error` and `error_count` as for feeds; a
 failure of Sluice's own database during a check (e.g. busy) is not the
 channel's error: it isn't recorded and the check is retried within a few
-minutes. When a service refuses Sluice (Reddit's network block, rate limits) the error says
+minutes. When a service refuses Sluice (a network block, rate limits) the error says
 so in words a person can act on, and the next try waits at least 6 hours.
+
+#### Lemmy
+
+A Lemmy community or user, read through Lemmy's public HTTP API v3 (no
+account). `instance` is the server it is read from; `name` is the
+community's or user's name there, or `name@home` for one of another server
+read through `instance`. Resolving moves a community to its home instance
+when that server answers (`!woodworking@lemmy.ca` found on lemmy.world is
+read from lemmy.ca, which has every post and the real counts).
+
+- `sort` (default: `hot` for a community, `top_day` with a `min_score`,
+  `new` for a user) is the listing polled, 50 posts at a time.
+- `min_score`: only posts with at least that score (upvotes − downvotes).
+  Each poll also re-checks the newest 50 posts (those of the last 7 days),
+  so a post arrives once it crosses the threshold and its `engagement` is
+  refreshed after that.
+- `include_nsfw` (default false): posts marked NSFW, and every post of an
+  NSFW community, are left out unless set. Pinned posts are skipped.
+- Entries keep the post's title (not social posts) plus `author` (display
+  name), `author_handle` (`@user@home-instance`) and `author_avatar`.
+  `comments_url` is the post on `instance`; a link post's `url` is the
+  linked article, an image or text post's `url` is the Lemmy post. The body
+  (markdown) becomes HTML, followed by a "N points, N comments" line (left
+  out of native API `content` as boilerplate). A link post with little text
+  is `thin`, so the article is fetched as for Hacker News.
+- The title Sluice gives a community follows the config ("Woodworking on
+  lemmy.ca (50+ points)"); a user is titled from their profile.
+
+Why v3: every major instance (lemmy.world, lemmy.ml, sh.itjust.works,
+programming.dev, lemmy.zip, lemmy.ca, feddit.org...) runs Lemmy 0.19,
+which only has `/api/v3` (`/api/v4` answers 404 there as of December
+2026); Lemmy 1.0 adds `/api/v4` and keeps v3 for existing clients.
 
 ### Adding channels
 
@@ -287,30 +325,47 @@ The add-a-channel flow is lookup (as the user types), preview (when they
 pick something), subscribe.
 
 **`POST /channels/lookup {input}`** answers right away: `input` is read
-locally (an address, `r/rust top 500`, `hn 100`, `@user@mastodon.social`,
-a YouTube `@handle`, a bare name...). Only for a bare name (when every
-reading is a guess) are public directories searched as well (Bluesky,
-mastodon.social and iTunes podcasts; only the query is sent, with an 8 s
-limit). `results` lists what they found, best first, followed by the
-offline guesses (`source: "guess"`, e.g. `r/<name>`); a directory that
-fails is simply left out.
+locally (an address, `!woodworking@lemmy.ca 50`, `hn 100`,
+`@user@mastodon.social`, a YouTube `@handle`, a bare name...). Lemmy
+input: `!community@instance`, `https://instance/c/community`,
+`https://instance/c/community@other`, `https://instance/u/user`,
+`https://instance/feeds/c/community.xml` (a Lemmy RSS feed becomes a
+`lemmy` channel, with scores), `@user@instance` on a well-known Lemmy server
+(on other servers `@user@host` reads as Mastodon, and subscribing falls back
+to the Lemmy user when the server turns out to be Lemmy), a bare
+`!community` (guesses on lemmy.world, lemmy.ml and sh.itjust.works, plus a
+search), and a trailing threshold or sort (`50`, `top`, `top day`, `new`,
+`active`). Only for a bare name (when every reading is a guess) are public
+directories searched as well (Bluesky, mastodon.social, Lemmy communities
+on lemmy.world and lemmy.ml, and iTunes podcasts; only the query is sent,
+with an 8 s limit). `results` lists what they found, best first, followed
+by the offline guesses (`source: "guess"`, e.g. `!<name>@lemmy.world`); a
+directory that fails is simply left out.
+
+Reddit input (`r/name`, `u/name`, reddit.com addresses) is recognised but
+left out of `candidates`; `notice` says why instead, and for a subreddit
+suggests the biggest Lemmy community of the same name, which (with the
+others found) is in `results`: `"notice": "Reddit closed its feeds and
+public API in late 2026, so Sluice can't follow subreddits. Try Lemmy:
+!woodworking@lemmy.ca"`. `notice` is `null` otherwise.
 
 ```json
 {
   "candidates": [
-    {"label": "Subreddit r/woodworking", "kind": "reddit", "confidence": "high",
+    {"label": "Lemmy community !woodworking@lemmy.world", "kind": "lemmy", "confidence": "guess",
      "spec": {...}, "subscribed_channel_id": null}
   ],
   "results": [
-    {"title": "Woodworking Podcast", "description": "...", "site_url": "...", "icon_url": "...",
-     "followers": null, "source": "itunes", "kind": "rss", "label": "...",
+    {"title": "Woodworking (!woodworking@lemmy.ca)", "description": "...", "site_url": "...", "icon_url": "...",
+     "followers": 9522, "source": "lemmy", "kind": "lemmy", "label": "...",
      "spec": {...}, "subscribed_channel_id": 12}
-  ]
+  ],
+  "notice": null
 }
 ```
 
 Candidates are best first; `confidence` is `high`, `medium`, `low` or
-`guess`. `source` is `bluesky`, `mastodon`, `itunes` or `guess`;
+`guess`. `source` is `bluesky`, `mastodon`, `lemmy`, `itunes` or `guess`;
 `followers` is what the directory reports, when it does.
 `subscribed_channel_id` is set when you already have that channel: same
 type and config, ignoring case where the service does (subreddit,
@@ -346,11 +401,13 @@ start of its text, and its author's avatar and handle are given. `posts_per_week
 the dates of the posts returned (`null` with fewer than two dated posts).
 `warnings` are sentences to show as they are, e.g. "No posts in 6 months",
 "No posts right now", the YouTube limit, that a page without a feed will
-be watched, or that Reddit is refusing this server (then `posts` is empty
-and subscribing still works: the channel is created with the error and
-retried later). Errors: 400 when the input can't be read as a channel or
-the config is invalid, 404 when the subreddit, account or page doesn't
-exist, 502 when the site fails or answers with something unusable.
+be watched, or that a service is refusing this server (then `posts` is
+empty and subscribing still works: the channel is created with the error
+and retried later). Errors: 400 when the input can't be read as a channel or
+the config is invalid, 404 when the community, account or page doesn't
+exist, 422 for Reddit (a spec, or input whose best reading is Reddit; the
+error is the same sentence as the lookup's `notice`), 502 when the site
+fails or answers with something unusable.
 
 **`POST /channels`** with `{spec}` subscribes to a spec from either answer;
 with `{input}` to the best reading of the text (an address goes through
@@ -358,28 +415,31 @@ feed discovery as with `{url}`, and becomes a `website` channel when the
 page has no feed). An `rss` spec uses the same path as `{url}`. `weight`
 (a number above 0) applies to every Feed in `feed_ids`. Errors: 400 for
 none or several of `url`/`spec`/`input`, an invalid weight or an
-unreadable input; 404 / 502 as for preview; 409 if you already have the
-channel.
+unreadable input; 404 / 422 / 502 as for preview; 409 if you already have
+the channel.
 
 ### Reddit
 
-Reddit refuses anonymous requests from most servers. Register an
-"installed app" at <https://www.reddit.com/prefs/apps> (no secret, any
-redirect URI) and store its client id with `PUT /integrations
-{"reddit_client_id": "..."}` (8–64 letters, digits, `-`, `_`; `null`
-removes it). From then on Reddit channels are read through Reddit's OAuth
-API with an app-only token (no Reddit account involved), which Sluice
-requests and renews itself. `GET /integrations` only says whether one is
-set: `{"reddit_client_id_set": true}`. Without a client id Sluice tries
-Reddit's public JSON and RSS and usually gets the "Reddit is refusing
-requests from this server" error.
+Reddit closed its RSS feeds (November 13, 2026) and its public API to
+unregistered apps, so Sluice has set Reddit aside (until after 1.0, when a
+paid-key option may bring it back):
 
-Reddit's own rules decide whether a client id works: since its Responsible
-Builder Policy (November 2025) new apps need approved access, Reddit
-stopped taking new public API access requests on October 31, 2026, and it
-has announced the end of public API access for unregistered apps from
-January 2027 (RSS feeds ended November 13, 2026). Tailrace's Settings >
-Integrations > Reddit explains what this means for a self-hosted reader.
+- `POST /channels/lookup` still recognises Reddit input but leaves it out of
+  `candidates` and explains it in `notice`, with Lemmy communities of the
+  same name in `results` (see [Adding channels](#adding-channels)).
+- `POST /channels/preview` and `POST /channels` with a Reddit spec, or
+  input whose best reading is Reddit, answer 422 with that sentence.
+- Existing Reddit channels are kept with their entries, read state, stars
+  and saved pages, but never polled (the scheduler skips them; a manual
+  refresh answers `failed`). Their `unsupported` and `last_error` say
+  "Reddit closed its feeds in November 2026, so Sluice no longer checks
+  this channel. Its posts stay until you unsubscribe" (migration 0014 set
+  `last_error` and sent the channels to sync clients again). Their config
+  can't be changed (422); deleting them works as for any channel.
+- `GET`/`PUT /integrations` (`reddit_client_id`) still store an "installed
+  app" client id, and the server keeps its Reddit fetcher (JSON, RSS and
+  app-only OAuth) compiled and tested, but nothing uses them while Reddit is
+  set aside.
 
 ### Newsletters by email
 

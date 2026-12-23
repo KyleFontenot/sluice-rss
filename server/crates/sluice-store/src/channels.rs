@@ -284,12 +284,14 @@ impl Store {
     }
 
     /// Channels due for a check, across all users, most overdue first.
+    /// Newsletters (received by email) and Reddit channels (set aside, see
+    /// [`Channel::is_retired`]) are never due.
     pub async fn due_channels(&self, limit: i64) -> Result<Vec<Channel>> {
         Ok(sqlx::query_as::<_, Channel>(concat!(
             "SELECT ",
             columns!(),
             " FROM channels
-             WHERE disabled = 0 AND kind = 'feed' AND channel_type != 'newsletter'
+             WHERE disabled = 0 AND kind = 'feed' AND channel_type NOT IN ('newsletter', 'reddit')
                AND (next_check_at IS NULL OR next_check_at <= ?)
              ORDER BY next_check_at IS NOT NULL, next_check_at LIMIT ?"
         ))
@@ -312,7 +314,7 @@ impl Store {
                     .await?
             }
             None => {
-                sqlx::query("UPDATE channels SET next_check_at = ? WHERE user_id = ? AND disabled = 0 AND kind = 'feed' AND channel_type != 'newsletter'")
+                sqlx::query("UPDATE channels SET next_check_at = ? WHERE user_id = ? AND disabled = 0 AND kind = 'feed' AND channel_type NOT IN ('newsletter', 'reddit')")
                     .bind(now)
                     .bind(user_id)
                     .execute(&self.pool)

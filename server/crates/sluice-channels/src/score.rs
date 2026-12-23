@@ -9,6 +9,7 @@
 //!
 //! | kind       | engagement                                    | score                          |
 //! |------------|-----------------------------------------------|--------------------------------|
+//! | lemmy      | post score (upvotes − downvotes)              | ln(1 + engagement)             |
 //! | reddit     | post score (upvotes − downvotes)              | ln(1 + engagement)             |
 //! | hackernews | points                                        | ln(1 + engagement)             |
 //! | mastodon   | favourites + 2 × boosts                       | ln(1 + engagement)             |

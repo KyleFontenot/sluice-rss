@@ -4,11 +4,16 @@
 //!
 //! | input                                  | candidate                                   |
 //! |----------------------------------------|---------------------------------------------|
-//! | `r/woodworking`, `/r/x`, `r/a+b`       | subreddit                                   |
-//! | `u/name`, `/u/name`, `/user/name`      | Reddit user                                 |
+//! | `!woodworking@lemmy.ca`, `https://lemmy.world/c/rust`, `https://lemmy.world/c/rust@programming.dev` | Lemmy community |
+//! | `!woodworking`                         | Lemmy community guesses on big instances ([`Confidence::Guess`]) |
+//! | `!woodworking@lemmy.ca 50`, `… top`    | … with `min_score` 50 / sort                |
+//! | `https://lemmy.ml/u/name`, `@name@lemmy.ml` (known Lemmy instance) | Lemmy user |
+//! | `https://instance/feeds/c/name.xml`    | Lemmy community (scores, unlike the RSS feed) |
+//! | `r/woodworking`, `/r/x`, `r/a+b`       | subreddit (unsupported: never resolves), then a Lemmy guess for the name |
+//! | `u/name`, `/u/name`, `/user/name`      | Reddit user (unsupported)                   |
 //! | `r/woodworking 500`, `r/x top 1k`      | … with `min_score` 500 / sort top           |
 //! | `hn`, `hn 100`, `hn show 50`, `Hacker News front page with 100+ points` | Hacker News list + `min_score` |
-//! | `@user@instance.social`                | Mastodon account                            |
+//! | `@user@instance.social`                | Mastodon account (resolving falls back to a Lemmy user when the server is Lemmy) |
 //! | `#tag@instance.social`                 | Mastodon hashtag                            |
 //! | `@handle` (no dot)                     | YouTube handle                              |
 //! | `@name.bsky.social`, `name.bsky.social`, `@domain.tld`, `did:plc:…` | Bluesky account |
@@ -17,15 +22,17 @@
 //! | `owner/repo`                           | GitHub, low confidence                      |
 //! | `UC…` (24-char channel id)             | YouTube channel                             |
 //! | `example.com`, `example.com/blog`      | like `https://…`                            |
-//! | a bare name (`woodworking`, `The Verge`) | guesses (`r/woodworking`, `https://theverge.com`) with [`Confidence::Guess`]; use [`crate::search`] for a real pick-list |
+//! | a bare name (`woodworking`, `The Verge`) | guesses (`!woodworking@lemmy.world`, `https://theverge.com`) with [`Confidence::Guess`]; use [`crate::search`] for a real pick-list |
 //!
 //! A trailing threshold (`500`, `500+`, `>=500`, `1k`, `100 points`,
-//! `min 50`) sets `min_score` on kinds that support it (reddit, hackernews,
-//! mastodon, bluesky); a Reddit sort word (`hot`, `new`, `rising`, `top`)
-//! sets the listing.
+//! `min 50`) sets `min_score` on kinds that support it (lemmy, reddit,
+//! hackernews, mastodon, bluesky); a sort word (`hot`, `new`, `active` or
+//! `rising`, `top` (the past week), `top day`, `top month`) sets the
+//! listing of Lemmy and Reddit channels.
 
 use url::Url;
 
+use crate::lemmy;
 use crate::types::*;
 
 /// Parses `input` into candidate channels, most likely first. Empty when the
@@ -72,7 +79,65 @@ pub fn is_name_query(input: &str) -> bool {
 #[derive(Debug, Default, Clone, Copy)]
 struct Modifiers {
     min_score: Option<i64>,
-    sort: Option<RedditSort>,
+    sort: Option<SortWord>,
+}
+
+/// A listing named in the input, mapped onto each kind's sorts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SortWord {
+    Hot,
+    New,
+    Active,
+    /// "top" alone: the past week.
+    Top,
+    TopDay,
+    TopWeek,
+    TopMonth,
+}
+
+impl SortWord {
+    fn parse(w: &str) -> Option<Self> {
+        Some(match w {
+            "hot" => Self::Hot,
+            "new" | "newest" => Self::New,
+            "rising" | "active" => Self::Active,
+            "top" => Self::Top,
+            "day" | "today" | "topday" | "top_day" | "daily" => Self::TopDay,
+            "week" | "topweek" | "top_week" | "weekly" => Self::TopWeek,
+            "month" | "topmonth" | "top_month" | "monthly" => Self::TopMonth,
+            _ => return None,
+        })
+    }
+
+    /// `top` followed by `day` is the day's top.
+    fn merge(self, next: Self) -> Option<Self> {
+        let is_top = |s: Self| matches!(s, Self::TopDay | Self::TopWeek | Self::TopMonth);
+        match (self, next) {
+            (Self::Top, n) if is_top(n) => Some(n),
+            (s, Self::Top) if is_top(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    fn reddit(self) -> RedditSort {
+        match self {
+            Self::Hot => RedditSort::Hot,
+            Self::New => RedditSort::New,
+            Self::Active => RedditSort::Rising,
+            Self::Top | Self::TopDay | Self::TopWeek | Self::TopMonth => RedditSort::Top,
+        }
+    }
+
+    fn lemmy(self) -> LemmySort {
+        match self {
+            Self::Hot => LemmySort::Hot,
+            Self::New => LemmySort::New,
+            Self::Active => LemmySort::Active,
+            Self::Top | Self::TopWeek => LemmySort::TopWeek,
+            Self::TopDay => LemmySort::TopDay,
+            Self::TopMonth => LemmySort::TopMonth,
+        }
+    }
 }
 
 impl Modifiers {
@@ -104,10 +169,11 @@ impl Modifiers {
             ) {
                 continue;
             }
-            if let Some(sort) = reddit_sort(w) {
-                if m.sort.replace(sort).is_some() {
-                    return None;
-                }
+            if let Some(sort) = SortWord::parse(w) {
+                m.sort = match m.sort {
+                    None => Some(sort),
+                    Some(prev) => Some(prev.merge(sort)?),
+                };
                 continue;
             }
             let n = parse_threshold(w)?;
@@ -125,7 +191,15 @@ impl Modifiers {
                     c.min_score = self.min_score;
                 }
                 if let Some(s) = self.sort {
-                    c.sort = s;
+                    c.sort = s.reddit();
+                }
+            }
+            ChannelConfig::Lemmy(c) => {
+                if self.min_score.is_some() {
+                    c.min_score = self.min_score;
+                }
+                if let Some(s) = self.sort {
+                    c.sort = Some(s.lemmy());
                 }
             }
             ChannelConfig::Hackernews(c) if self.min_score.is_some() => {
@@ -202,6 +276,7 @@ fn label_title(config: &ChannelConfig) -> Option<String> {
             YoutubeTarget::Handle { handle } => format!("@{handle}"),
             _ => return None,
         },
+        ChannelConfig::Lemmy(c) => lemmy::title(c).unwrap_or_else(|| lemmy::address(c)),
         _ => return None,
     })
 }
@@ -311,7 +386,10 @@ fn single(token: &str, mods: &Modifiers) -> Vec<Candidate> {
             .unwrap_or_default();
     }
     if let Some(c) = reddit_shorthand(token, mods) {
-        return vec![c];
+        return with_lemmy_suggestion(c, mods);
+    }
+    if let Some(rest) = token.strip_prefix('!') {
+        return lemmy_bang(rest, mods);
     }
     if let Some(rest) = token.strip_prefix('@') {
         return at_handle(rest, mods);
@@ -342,6 +420,16 @@ fn single(token: &str, mods: &Modifiers) -> Vec<Candidate> {
         && is_username(user)
         && valid_host(host)
     {
+        if lemmy::is_known(&host.to_ascii_lowercase()) && lemmy::is_name(user) {
+            return vec![lemmy_candidate(
+                host,
+                LemmyTarget::User {
+                    name: user.to_owned(),
+                },
+                mods,
+                Confidence::Low,
+            )];
+        }
         return vec![mastodon_account(host, user, mods, Confidence::Low)];
     }
     // A host, with or without a path.
@@ -383,6 +471,78 @@ fn reddit_shorthand(token: &str, mods: &Modifiers) -> Option<Candidate> {
     Some(reddit(target, None, mods, Confidence::High))
 }
 
+/// A Reddit candidate (which won't resolve: Reddit is set aside), followed
+/// for a subreddit by a guess at the Lemmy community of the same name.
+fn with_lemmy_suggestion(reddit: Candidate, mods: &Modifiers) -> Vec<Candidate> {
+    let guess = match &reddit.spec.config {
+        ChannelConfig::Reddit(RedditConfig {
+            target: RedditTarget::Subreddit { name },
+            ..
+        }) => lemmy_guess(name.split('+').next().unwrap_or(name), "lemmy.world", mods),
+        _ => None,
+    };
+    std::iter::once(reddit).chain(guess).collect()
+}
+
+/// `!name@lemmy.world` as a [`Confidence::Guess`].
+fn lemmy_guess(name: &str, instance: &str, mods: &Modifiers) -> Option<Candidate> {
+    let name = name.to_ascii_lowercase();
+    lemmy::is_name(&name).then(|| {
+        lemmy_candidate(
+            instance,
+            LemmyTarget::Community { name },
+            mods,
+            Confidence::Guess,
+        )
+    })
+}
+
+fn lemmy_candidate(
+    instance: &str,
+    target: LemmyTarget,
+    mods: &Modifiers,
+    confidence: Confidence,
+) -> Candidate {
+    let instance = instance.to_ascii_lowercase();
+    let target = match target {
+        LemmyTarget::Community { name } => LemmyTarget::Community {
+            name: name.to_ascii_lowercase(),
+        },
+        user => user,
+    };
+    let config = LemmyConfig {
+        instance,
+        target,
+        sort: None,
+        min_score: None,
+        include_nsfw: false,
+    };
+    let label = match &config.target {
+        LemmyTarget::Community { .. } => format!("Lemmy community {}", lemmy::address(&config)),
+        LemmyTarget::User { .. } => format!("Lemmy user {}", lemmy::address(&config)),
+    };
+    cand(ChannelConfig::Lemmy(config), mods, label, confidence)
+}
+
+/// `!community@instance`, or a bare `!community` (guesses on big instances).
+fn lemmy_bang(rest: &str, mods: &Modifiers) -> Vec<Candidate> {
+    match rest.split_once('@') {
+        Some((name, host)) if lemmy::is_name(name) && valid_host(host) => vec![lemmy_candidate(
+            host,
+            LemmyTarget::Community {
+                name: name.to_owned(),
+            },
+            mods,
+            Confidence::High,
+        )],
+        Some(_) => Vec::new(),
+        None => lemmy::GUESS_INSTANCES
+            .iter()
+            .filter_map(|i| lemmy_guess(rest, i, mods))
+            .collect(),
+    }
+}
+
 fn reddit(
     target: RedditTarget,
     sort: Option<RedditSort>,
@@ -408,11 +568,22 @@ fn reddit(
 fn at_handle(rest: &str, mods: &Modifiers) -> Vec<Candidate> {
     // @user@instance
     if let Some((user, host)) = rest.split_once('@') {
-        return if is_username(user) && valid_host(host) {
-            vec![mastodon_account(host, user, mods, Confidence::High)]
-        } else {
-            Vec::new()
-        };
+        if !(is_username(user) && valid_host(host)) {
+            return Vec::new();
+        }
+        // Known Lemmy servers have users, not Mastodon accounts. On other
+        // servers, resolving a Mastodon account probes for Lemmy.
+        if lemmy::is_known(&host.to_ascii_lowercase()) && lemmy::is_name(user) {
+            return vec![lemmy_candidate(
+                host,
+                LemmyTarget::User {
+                    name: user.to_owned(),
+                },
+                mods,
+                Confidence::High,
+            )];
+        }
+        return vec![mastodon_account(host, user, mods, Confidence::High)];
     }
     if rest.contains('.') {
         let lower = rest.to_ascii_lowercase();
@@ -472,6 +643,9 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
     let specific = match bare.as_str() {
         "reddit.com" | "old.reddit.com" | "new.reddit.com" | "np.reddit.com" => {
             reddit_url(&segs, mods)
+                .into_iter()
+                .flat_map(|c| with_lemmy_suggestion(c, mods))
+                .collect()
         }
         "youtube.com" | "music.youtube.com" => youtube_url(url, &segs, mods),
         "github.com" => github_url(url, mods),
@@ -490,6 +664,14 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
     };
     if !specific.is_empty() {
         return specific;
+    }
+
+    // Lemmy: certain on known instances; elsewhere `/c/` and `/feeds/`
+    // paths are likely Lemmy (tried before the page), `/u/` less so.
+    let known_lemmy = lemmy::is_known(&bare);
+    let (lemmy_likely, lemmy_maybe) = lemmy_url(url, &bare, &segs, mods, known_lemmy);
+    if known_lemmy && !(lemmy_likely.is_empty() && lemmy_maybe.is_empty()) {
+        return lemmy_likely.into_iter().chain(lemmy_maybe).collect();
     }
 
     let mut out = Vec::new();
@@ -527,6 +709,7 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
     if known_masto && !out.is_empty() {
         return out;
     }
+    out.extend(lemmy_likely);
     out.push(cand(
         ChannelConfig::Rss(RssConfig {
             url: url.to_string(),
@@ -535,6 +718,7 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
         format!("Feed or site at {}", url),
         Confidence::Medium,
     ));
+    out.extend(lemmy_maybe);
     out.push(cand(
         ChannelConfig::Website(WebsiteConfig {
             url: url.to_string(),
@@ -584,6 +768,84 @@ pub(crate) fn platform_feed(url: &Url, host: &str, segs: &[&str]) -> Option<(Str
         format!("{origin}{path}"),
         format!("{platform} feed of {host}"),
     ))
+}
+
+/// Lemmy addresses: `/c/name`, `/c/name@other`, `/u/name`, and the RSS
+/// feeds `/feeds/c/name.xml` and `/feeds/u/name.xml` (which become Lemmy
+/// channels, with scores). Returns (likely, maybe) candidates.
+fn lemmy_url(
+    url: &Url,
+    host: &str,
+    segs: &[&str],
+    mods: &Modifiers,
+    known: bool,
+) -> (Vec<Candidate>, Vec<Candidate>) {
+    let target = |kind: &str, raw: &str| -> Option<(String, LemmyTarget)> {
+        let (name, home) = match raw.split_once('@') {
+            Some((n, h)) if valid_host(h) => (n, h.to_ascii_lowercase()),
+            Some(_) => return None,
+            None => (raw, host.to_owned()),
+        };
+        if !lemmy::is_name(name) {
+            return None;
+        }
+        let name = name.to_owned();
+        Some(match kind {
+            "c" => (home, LemmyTarget::Community { name }),
+            _ => (home, LemmyTarget::User { name }),
+        })
+    };
+    let (kind, raw, feed) = match segs {
+        [k @ ("c" | "u"), raw, ..] => (*k, *raw, false),
+        ["feeds", k @ ("c" | "u"), file] if file.ends_with(".xml") => {
+            (*k, file.trim_end_matches(".xml"), true)
+        }
+        _ => return (Vec::new(), Vec::new()),
+    };
+    let Some((instance, t)) = target(kind, raw) else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut c = lemmy_candidate(
+        &instance,
+        t,
+        mods,
+        if known {
+            Confidence::High
+        } else if kind == "c" || feed {
+            Confidence::Medium
+        } else {
+            Confidence::Low
+        },
+    );
+    // A feed's `?sort=` carries over unless the input named a sort.
+    if feed
+        && mods.sort.is_none()
+        && let ChannelConfig::Lemmy(l) = &mut c.spec.config
+        && let Some(sort) = url
+            .query_pairs()
+            .find(|(k, _)| k == "sort")
+            .and_then(|(_, v)| lemmy_api_sort(&v))
+    {
+        l.sort = Some(sort);
+    }
+    if known || kind == "c" || feed {
+        (vec![c], Vec::new())
+    } else {
+        (Vec::new(), vec![c])
+    }
+}
+
+fn lemmy_api_sort(value: &str) -> Option<LemmySort> {
+    [
+        LemmySort::Hot,
+        LemmySort::Active,
+        LemmySort::New,
+        LemmySort::TopDay,
+        LemmySort::TopWeek,
+        LemmySort::TopMonth,
+    ]
+    .into_iter()
+    .find(|s| s.api_value().eq_ignore_ascii_case(value))
 }
 
 pub(crate) const KNOWN_MASTODON: &[&str] = &[
@@ -924,17 +1186,10 @@ fn name_guesses(name: &str, mods: &Modifiers) -> Vec<Candidate> {
     }
     let mut out = Vec::new();
     if words.len() == 1
-        && let Some(sub) = valid_subreddit(words[0])
-        && sub.len() >= 3
+        && words[0].len() >= 3
+        && let Some(guess) = lemmy_guess(words[0], "lemmy.world", mods)
     {
-        out.push(reddit(
-            RedditTarget::Subreddit {
-                name: sub.to_owned(),
-            },
-            None,
-            mods,
-            Confidence::Guess,
-        ));
+        out.push(guess);
     }
     let squashed: String = words
         .concat()
@@ -1072,7 +1327,11 @@ pub(crate) fn from_feed_url(feed_url: &str) -> Option<Candidate> {
     if matches!(first.spec.config, ChannelConfig::Website(_)) {
         return None;
     }
-    if host == "reddit.com" || host == "youtube.com" || host == "github.com" {
+    if host == "reddit.com"
+        || host == "youtube.com"
+        || host == "github.com"
+        || matches!(first.spec.config, ChannelConfig::Lemmy(_))
+    {
         return Some(found.swap_remove(0));
     }
     // Everything else: the feed URL itself.

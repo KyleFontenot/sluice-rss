@@ -9,7 +9,9 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
-use sluice_channels::{Candidate, ChannelConfig, ChannelKind, ChannelSpec, FetchedPost};
+use sluice_channels::{
+    Candidate, ChannelConfig, ChannelKind, ChannelSpec, FetchedPost, RedditTarget, SearchResult,
+};
 use sluice_store::Channel;
 
 use crate::AppState;
@@ -93,12 +95,27 @@ struct ResultJson {
     site_url: Option<String>,
     icon_url: Option<String>,
     followers: Option<u64>,
-    /// The directory that found it: bluesky, mastodon, itunes, or guess (offline).
+    /// The directory that found it: bluesky, mastodon, lemmy, itunes, or guess (offline).
     source: String,
     kind: ChannelKind,
     label: String,
     spec: ChannelSpec,
     subscribed_channel_id: Option<i64>,
+}
+
+fn result_json(channels: &[Channel], r: SearchResult) -> ResultJson {
+    ResultJson {
+        subscribed_channel_id: subscribed(channels, &r.candidate.spec),
+        kind: r.candidate.spec.kind(),
+        label: r.candidate.label,
+        spec: r.candidate.spec,
+        title: r.title,
+        description: r.description,
+        site_url: r.site_url,
+        icon_url: r.icon_url,
+        followers: r.followers,
+        source: r.source,
+    }
 }
 
 fn candidate_json(channels: &[Channel], c: Candidate) -> CandidateJson {
@@ -113,6 +130,9 @@ fn candidate_json(channels: &[Channel], c: Candidate) -> CandidateJson {
 
 /// Recognises the input right away (no network); for a bare name also
 /// searches public directories (only the query leaves the server).
+/// Readings of a kind Sluice no longer follows (Reddit) are left out of
+/// `candidates` and explained in `notice`; for a subreddit, Lemmy
+/// communities of the same name are searched for and suggested instead.
 async fn lookup(
     State(state): State<AppState>,
     user: NativeUser,
@@ -123,35 +143,64 @@ async fn lookup(
         return Err(ApiError::bad_request("input is required"));
     }
     let channels = state.store.channels(user.id()).await?;
+    let mut unsupported: Option<RedditTarget> = None;
     let candidates: Vec<CandidateJson> = sluice_channels::recognize(input)
         .into_iter()
+        .filter(|c| {
+            if c.spec.kind().unsupported().is_none() {
+                return true;
+            }
+            if let ChannelConfig::Reddit(r) = &c.spec.config {
+                unsupported.get_or_insert_with(|| r.target.clone());
+            }
+            false
+        })
         .map(|c| candidate_json(&channels, c))
         .collect();
+    let http = sluice_channels::default_client();
     let mut results = Vec::new();
-    if sluice_channels::is_name_query(input) {
-        let http = sluice_channels::default_client();
+    let mut notice = None;
+    if let Some(target) = &unsupported {
+        let mut suggestion = None;
+        if let RedditTarget::Subreddit { name } = target {
+            let name = name.split('+').next().unwrap_or(name).to_lowercase();
+            let mut found = tokio::time::timeout(
+                SEARCH_TIMEOUT,
+                sluice_channels::lemmy_communities(&name, &http),
+            )
+            .await
+            .unwrap_or_default();
+            found.sort_by_key(|r| std::cmp::Reverse(r.followers));
+            // The biggest community with exactly that name.
+            suggestion = found.iter().find_map(|r| match &r.candidate.spec.config {
+                ChannelConfig::Lemmy(l) if l.target.name() == name => {
+                    Some(format!("!{name}@{}", l.instance))
+                }
+                _ => None,
+            });
+            results = found
+                .into_iter()
+                .map(|r| result_json(&channels, r))
+                .collect();
+        }
+        notice = Some(sluice_channels::reddit_unsupported_notice(
+            target,
+            suggestion.as_deref(),
+        ));
+    } else if sluice_channels::is_name_query(input) {
         let found = tokio::time::timeout(SEARCH_TIMEOUT, sluice_channels::search(input, &http))
             .await
             .unwrap_or_default();
         results = found
             .into_iter()
-            .map(|r| ResultJson {
-                subscribed_channel_id: subscribed(&channels, &r.candidate.spec),
-                kind: r.candidate.spec.kind(),
-                label: r.candidate.label,
-                spec: r.candidate.spec,
-                title: r.title,
-                description: r.description,
-                site_url: r.site_url,
-                icon_url: r.icon_url,
-                followers: r.followers,
-                source: r.source,
-            })
+            .map(|r| result_json(&channels, r))
             .collect();
     }
-    Ok(Json(
-        serde_json::json!({ "candidates": candidates, "results": results }),
-    ))
+    Ok(Json(serde_json::json!({
+        "candidates": candidates,
+        "results": results,
+        "notice": notice,
+    })))
 }
 
 #[derive(Deserialize)]
@@ -218,6 +267,8 @@ async fn preview(
         for spec in &specs {
             match engine.preview(uid, spec).await {
                 Ok(p) => return Ok(p),
+                // `r/rust` says why rather than previewing the Lemmy guess.
+                Err(e @ sluice_channels::ChannelError::Unsupported(_)) => return Err(e),
                 Err(e) => {
                     first_error.get_or_insert(e);
                 }

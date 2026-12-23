@@ -928,6 +928,13 @@ impl Engine {
     }
 
     async fn check(&self, channel: &Channel) -> (RefreshOutcome, IconHint) {
+        // Reddit is set aside: its channels are kept but never fetched.
+        if channel.is_fetched() && channel.is_retired() {
+            return (
+                RefreshOutcome::Failed(sluice_channels::REDDIT_RETIRED_MESSAGE.into()),
+                None,
+            );
+        }
         // Newsletters arrive by email; there is nothing to fetch.
         if !channel.is_polled() {
             return (RefreshOutcome::NotModified, None);
@@ -1417,6 +1424,10 @@ impl Engine {
                 .subscribe_spec(user_id, &candidate.spec, feed_ids, title, weight)
                 .await
             {
+                // Input naming Reddit doesn't fall through to a guess.
+                Err(SubscribeError::Channel(e @ ChannelError::Unsupported(_))) => {
+                    return Err(SubscribeError::Channel(e));
+                }
                 Err(SubscribeError::Channel(e)) => {
                     first_error.get_or_insert(e);
                 }
@@ -1592,6 +1603,11 @@ impl Engine {
         if kind == ChannelKind::Rss || !channel.is_fetched() {
             return Err(SubscribeError::Channel(ChannelError::InvalidConfig(
                 "this channel has no config; change its url instead".into(),
+            )));
+        }
+        if let Some(message) = kind.unsupported() {
+            return Err(SubscribeError::Channel(ChannelError::Unsupported(
+                message.to_owned(),
             )));
         }
         let parsed = sluice_channels::ChannelConfig::from_parts(kind, config)

@@ -1,5 +1,14 @@
 //! Reddit subreddits and users.
 //!
+//! **Set aside.** Reddit closed its RSS feeds (November 2026) and its
+//! public API to unregistered apps, so Sluice no longer adds or polls
+//! Reddit channels: [`crate::recognize`] still reads Reddit input (to say
+//! why it can't be followed and suggest Lemmy), [`crate::resolve`] refuses
+//! it with [`crate::ChannelError::Unsupported`], and the server stops
+//! polling existing Reddit channels. The fetcher below (JSON, RSS and
+//! app-only OAuth) stays compiled and tested, reachable through
+//! [`crate::fetch_with`], for a possible future option with a paid API key.
+//!
 //! Fetch strategy: the listing JSON (`/r/{name}/{sort}.json?limit=100&raw_json=1`,
 //! `/user/{name}/submitted.json`), which carries each post's score and
 //! comment count, tried on `www.reddit.com` then `old.reddit.com`; then the
@@ -206,6 +215,33 @@ pub(crate) async fn fetch_oauth(
         }
     }
     Err(ChannelError::Blocked(BLOCKED_MESSAGE.into()))
+}
+
+/// Why Reddit input can't be followed.
+pub const UNSUPPORTED_MESSAGE: &str = "Reddit closed its feeds and public API in late 2026, so Sluice can't follow subreddits or Reddit users";
+
+/// The status of a Reddit channel subscribed before Reddit was set aside.
+pub const RETIRED_MESSAGE: &str = "Reddit closed its feeds in November 2026, so Sluice no longer checks this channel. Its posts stay until you unsubscribe";
+
+/// What to tell someone who asked for `target`: why it can't be followed
+/// and, for a subreddit, the Lemmy community to try (`suggestion`, e.g.
+/// `!woodworking@lemmy.ca`, else `!{name}@lemmy.world`).
+pub fn unsupported_notice(target: &RedditTarget, suggestion: Option<&str>) -> String {
+    match target {
+        RedditTarget::Subreddit { name } => {
+            let name = name.split('+').next().unwrap_or(name).to_lowercase();
+            let try_this = suggestion
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("!{name}@lemmy.world"));
+            format!(
+                "Reddit closed its feeds and public API in late 2026, so Sluice can't follow subreddits. Try Lemmy: {try_this}"
+            )
+        }
+        RedditTarget::User { .. } => {
+            "Reddit closed its feeds and public API in late 2026, so Sluice can't follow Reddit users"
+                .to_owned()
+        }
+    }
 }
 
 /// The message shown when Reddit refuses this server.

@@ -53,6 +53,8 @@ impl From<sluice_channels::ChannelError> for ApiError {
                 Self::bad_request(err.to_string())
             }
             E::NotFound(_) => Self::new(StatusCode::NOT_FOUND, err.to_string()),
+            // Understood, but a kind Sluice no longer follows (Reddit).
+            E::Unsupported(_) => Self::new(StatusCode::UNPROCESSABLE_ENTITY, err.to_string()),
             // The other side failed or refused: not the caller's fault.
             E::Status { .. } | E::Blocked(_) | E::Network(_) | E::Parse(_) => {
                 Self::new(StatusCode::BAD_GATEWAY, err.to_string())

@@ -2,8 +2,8 @@
 //!
 //! A **channel** is one input stream of posts that Sluice polls. Users add a
 //! channel by pasting whatever they have (a site URL, a feed URL,
-//! `r/woodworking`, a YouTube `@handle`, `@user@mastodon.social`, `hn 100`,
-//! …). This crate turns that input into a channel and fetches its posts:
+//! `!woodworking@lemmy.ca`, a YouTube `@handle`, `@user@mastodon.social`,
+//! `hn 100`, …). This crate turns that input into a channel and fetches its posts:
 //!
 //! 1. [`recognize`] (pure, no network) parses the input into ranked
 //!    [`Candidate`]s.
@@ -11,6 +11,9 @@
 //!    [`ChannelSpec`], filling in canonical ids (YouTube channel id, Mastodon
 //!    account id, Bluesky DID), the fetch URL, the title and the site URL.
 //!    [`resolve_input`] does both steps, trying candidates in order.
+//!    Kinds Sluice has set aside (Reddit: see [`ChannelKind::unsupported`])
+//!    are still recognised, so a client can say why, but never resolve:
+//!    they fail with [`ChannelError::Unsupported`].
 //!    For bare names, [`search`] queries free public directories and returns
 //!    a ranked pick-list of [`SearchResult`]s.
 //! 3. [`fetch`] (network) polls a channel and returns new [`FetchedPost`]s plus
@@ -33,6 +36,7 @@ mod github;
 mod hackernews;
 mod http;
 mod identity;
+mod lemmy;
 mod mastodon;
 mod recognize;
 mod reddit;
@@ -49,9 +53,11 @@ pub use identity::{auto_title, canonical, fetch_url, is_auto_title, lookup_keys}
 pub use recognize::{is_name_query, recognize};
 pub use reddit::{
     BLOCKED_MESSAGE as REDDIT_BLOCKED_MESSAGE, CLIENT_ID_REFUSED as REDDIT_CLIENT_ID_REFUSED,
-    RedditAuth,
+    RETIRED_MESSAGE as REDDIT_RETIRED_MESSAGE, RedditAuth,
+    UNSUPPORTED_MESSAGE as REDDIT_UNSUPPORTED_MESSAGE,
+    unsupported_notice as reddit_unsupported_notice,
 };
-pub use search::search;
+pub use search::{lemmy_communities, search};
 pub use types::*;
 
 /// Parsers for the JSON APIs, exposed so they can be tested against fixtures
@@ -59,6 +65,9 @@ pub use types::*;
 pub mod parse {
     pub use crate::bluesky::parse_feed as bluesky_posts;
     pub use crate::hackernews::parse_hits as hackernews_hits;
+    pub use crate::lemmy::{
+        Filter as LemmyFilter, parse_posts as lemmy_posts, search_communities as lemmy_communities,
+    };
     pub use crate::mastodon::parse_statuses as mastodon_statuses;
     pub use crate::reddit::parse_listing as reddit_listing;
     pub use crate::search::{
@@ -78,17 +87,52 @@ pub async fn resolve(
     match &spec.config {
         ChannelConfig::Rss(c) => feed::resolve_url(http, &c.url, false).await,
         ChannelConfig::Website(c) => feed::resolve_url(http, &c.url, true).await,
-        ChannelConfig::Reddit(c) => Ok(reddit::resolve(c)),
+        ChannelConfig::Reddit(c) => Err(ChannelError::Unsupported(reddit::unsupported_notice(
+            &c.target, None,
+        ))),
         ChannelConfig::Youtube(c) => youtube::resolve(http, c).await,
         ChannelConfig::Github(c) => github::resolve(http, c).await,
         ChannelConfig::Hackernews(c) => Ok(hackernews::resolve(c)),
-        ChannelConfig::Mastodon(c) => mastodon::resolve(http, c).await,
+        ChannelConfig::Mastodon(c) => match mastodon::resolve(http, c).await {
+            // `@user@host` on a server that isn't Mastodon: maybe Lemmy.
+            Err(e) if !matches!(e, ChannelError::Network(_)) => {
+                match lemmy_user_instead(http, c).await {
+                    Some(spec) => Ok(spec),
+                    None => Err(e),
+                }
+            }
+            other => other,
+        },
         ChannelConfig::Bluesky(c) => bluesky::resolve(http, c).await,
+        ChannelConfig::Lemmy(c) => lemmy::resolve(http, c).await,
     }
+}
+
+/// The Lemmy user a Mastodon account config names, when its server turns
+/// out to be a Lemmy server that knows the user.
+async fn lemmy_user_instead(http: &reqwest::Client, c: &MastodonConfig) -> Option<ChannelSpec> {
+    let MastodonTarget::Account { username, .. } = &c.target else {
+        return None;
+    };
+    if recognize::KNOWN_MASTODON.contains(&c.instance.as_str()) || !lemmy::is_name(username) {
+        return None;
+    }
+    let config = LemmyConfig {
+        instance: c.instance.clone(),
+        target: LemmyTarget::User {
+            name: username.clone(),
+        },
+        sort: None,
+        min_score: c.min_score,
+        include_nsfw: false,
+    };
+    lemmy::resolve(http, &config).await.ok()
 }
 
 /// [`recognize`] then [`resolve`] the candidates in order, returning the
 /// first that resolves (or the first candidate's error when none does).
+/// Input naming a kind Sluice no longer follows (`r/rust`) fails with
+/// [`ChannelError::Unsupported`] rather than falling through to a guess.
 pub async fn resolve_input(
     input: &str,
     http: &reqwest::Client,
@@ -98,6 +142,7 @@ pub async fn resolve_input(
     for candidate in &candidates {
         match resolve(candidate, http).await {
             Ok(spec) => return Ok(spec),
+            Err(e @ ChannelError::Unsupported(_)) => return Err(e),
             Err(e) => {
                 first_error.get_or_insert(e);
             }
@@ -121,7 +166,8 @@ pub async fn fetch(
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FetchOptions<'a> {
     /// Reddit app-only OAuth; without it Reddit is read anonymously (which
-    /// Reddit often refuses from servers).
+    /// Reddit refuses). Reddit is set aside (see [`ChannelKind::unsupported`]):
+    /// only a direct [`fetch_with`] of a Reddit spec still reaches it.
     pub reddit: Option<&'a RedditAuth>,
 }
 
@@ -147,5 +193,6 @@ pub async fn fetch_with(
         ChannelConfig::Hackernews(c) => hackernews::fetch(http, c).await,
         ChannelConfig::Mastodon(c) => mastodon::fetch(http, c, state).await,
         ChannelConfig::Bluesky(c) => bluesky::fetch(http, c).await,
+        ChannelConfig::Lemmy(c) => lemmy::fetch(http, c).await,
     }
 }

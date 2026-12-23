@@ -9,9 +9,10 @@
 //! value is ever trusted.
 
 use crate::types::{
-    BlueskyTarget, ChannelConfig, ChannelSpec, MastodonTarget, RedditTarget, YoutubeTarget,
+    BlueskyTarget, ChannelConfig, ChannelSpec, LemmyTarget, MastodonTarget, RedditTarget,
+    YoutubeTarget,
 };
-use crate::{bluesky, github, hackernews, mastodon, reddit, youtube};
+use crate::{bluesky, github, hackernews, lemmy, mastodon, reddit, youtube};
 
 /// The address `config` is fetched from, when it is known without the
 /// network (`None` for a YouTube handle or custom path, which resolve to a
@@ -31,12 +32,14 @@ pub fn fetch_url(config: &ChannelConfig) -> Option<String> {
             BlueskyTarget::Account { actor, .. } => bluesky::author_feed_url(actor),
             BlueskyTarget::Hashtag { tag } => bluesky::search_url(tag, bluesky::HASHTAG_LIMIT),
         }),
+        ChannelConfig::Lemmy(c) => lemmy::urls(c).into_iter().next(),
     }
 }
 
 /// The title Sluice gives a channel of this config when it follows from
 /// the config alone (`Hacker News front page (100+ points)`, `r/rust`,
-/// `owner/repo releases`, `#rust on mastodon.social`). `None` where the
+/// `owner/repo releases`, `#rust on mastodon.social`, `Woodworking on
+/// lemmy.ca (50+ points)`). `None` where the
 /// title comes from the source (a feed's or an account's name).
 pub fn auto_title(config: &ChannelConfig) -> Option<String> {
     match config {
@@ -51,6 +54,7 @@ pub fn auto_title(config: &ChannelConfig) -> Option<String> {
             BlueskyTarget::Hashtag { tag } => Some(bluesky::hashtag_title(tag)),
             BlueskyTarget::Account { .. } => None,
         },
+        ChannelConfig::Lemmy(c) => lemmy::title(c),
         ChannelConfig::Rss(_) | ChannelConfig::Website(_) | ChannelConfig::Youtube(_) => None,
     }
 }
@@ -87,6 +91,7 @@ fn with_min_score(config: &ChannelConfig, min_score: Option<i64>) -> ChannelConf
         ChannelConfig::Hackernews(h) => h.min_score = min_score,
         ChannelConfig::Mastodon(m) => m.min_score = min_score,
         ChannelConfig::Bluesky(b) => b.min_score = min_score,
+        ChannelConfig::Lemmy(l) => l.min_score = min_score,
         _ => {}
     }
     c
@@ -94,14 +99,22 @@ fn with_min_score(config: &ChannelConfig, min_score: Option<i64>) -> ChannelConf
 
 /// `spec` with everything its config determines derived again: the fetch
 /// URL always (from the config, never from the client), the title when it
-/// follows from the config, and for Hacker News and Reddit (which resolve
-/// offline) the site address too. Other fields are kept as hints.
+/// follows from the config, and for Hacker News, Reddit and Lemmy (whose
+/// address follows from the config) the site address too. Other fields are
+/// kept as hints.
 pub fn canonical(spec: &ChannelSpec) -> ChannelSpec {
     match &spec.config {
         ChannelConfig::Hackernews(c) => hackernews::resolve(c),
         ChannelConfig::Reddit(c) => ChannelSpec {
             icon_url: spec.icon_url.clone(),
             ..reddit::resolve(c)
+        },
+        ChannelConfig::Lemmy(c) => ChannelSpec {
+            config: spec.config.clone(),
+            fetch_url: fetch_url(&spec.config),
+            title: lemmy::title(c).or_else(|| spec.title.clone()),
+            site_url: Some(lemmy::site_url(c)),
+            icon_url: spec.icon_url.clone(),
         },
         config => ChannelSpec {
             config: config.clone(),
@@ -166,6 +179,18 @@ pub fn lookup_keys(config: &ChannelConfig) -> Vec<String> {
             }
             BlueskyTarget::Hashtag { tag } => *tag = tag.to_lowercase(),
         },
+        ChannelConfig::Lemmy(l) => {
+            // `name@home` read through another instance is the same
+            // community as `name` on `home`; the default sort is explicit.
+            let instance = l.instance.to_lowercase();
+            let (bare, home) = lemmy::split_name(l.target.name(), &instance);
+            let (bare, home) = (bare.to_lowercase(), home.to_lowercase());
+            l.instance = home;
+            l.sort = Some(l.effective_sort());
+            match &mut l.target {
+                LemmyTarget::Community { name } | LemmyTarget::User { name } => *name = bare,
+            }
+        }
     }
     std::iter::once(c)
         .chain(extra)

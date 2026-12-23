@@ -1,4 +1,4 @@
-//! Channels of other types than `rss` (Reddit, Hacker News, YouTube...),
+//! Channels of other types than `rss` (Lemmy, Hacker News, YouTube...),
 //! fetched by `sluice-channels`: turning stored channels into specs and
 //! fetched posts into entries for the usual ingest pipeline.
 
@@ -18,6 +18,7 @@ pub fn is_api_kind(kind: ChannelKind) -> bool {
             | ChannelKind::Hackernews
             | ChannelKind::Mastodon
             | ChannelKind::Bluesky
+            | ChannelKind::Lemmy
     )
 }
 
@@ -101,7 +102,8 @@ pub fn spec_identity(spec: &ChannelSpec) -> String {
 /// A fetched post as a new entry. The HTML from `sluice-channels` is
 /// untrusted: it is sanitised exactly like feed content. Posts of social
 /// kinds (Mastodon, Bluesky) keep an empty title: clients show the author
-/// and the text instead.
+/// and the text instead. Lemmy posts have titles: they are not social posts,
+/// though they keep their author's avatar and handle.
 pub fn to_entry_of(kind: ChannelKind, post: &FetchedPost) -> NewEntry {
     let mut entry = to_entry(post);
     if matches!(kind, ChannelKind::Mastodon | ChannelKind::Bluesky) {

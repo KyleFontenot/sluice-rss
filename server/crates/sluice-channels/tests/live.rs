@@ -38,8 +38,10 @@ async fn check(input: &str) -> (ChannelSpec, FetchOutcome) {
 #[tokio::test]
 #[ignore]
 async fn live_reddit() {
+    // Reddit is set aside (resolve refuses it); the dormant fetcher is
+    // still reachable with a spec built offline.
     let http = client();
-    let spec = resolve_input("r/woodworking 100", &http).await.unwrap();
+    let spec = recognize("r/woodworking 100").remove(0).spec;
     match fetch(&spec, &http, &FetchState::default()).await {
         Ok(out) => {
             println!("reddit: {} posts, note={:?}", out.posts.len(), out.note);
@@ -163,4 +165,60 @@ async fn live_search() {
     }
     assert!(results.iter().any(|r| r.source == "bluesky"));
     assert!(results.iter().any(|r| r.source == "itunes"));
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_lemmy_community() {
+    let (spec, out) = check("!rust@programming.dev").await;
+    assert_eq!(spec.kind(), ChannelKind::Lemmy);
+    assert!(!out.posts.is_empty());
+    assert!(out.posts.iter().all(|p| p.comments_url.is_some()));
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_lemmy_community_moves_home_with_threshold() {
+    // woodworking@lemmy.ca, asked for through lemmy.world.
+    let (spec, out) = check("https://lemmy.world/c/woodworking@lemmy.ca 20").await;
+    let ChannelConfig::Lemmy(c) = &spec.config else {
+        panic!("{spec:?}")
+    };
+    assert_eq!(c.instance, "lemmy.ca");
+    assert_eq!(c.min_score, Some(20));
+    assert_eq!(
+        spec.title.as_deref(),
+        Some("Woodworking on lemmy.ca (20+ points)")
+    );
+    assert!(out.posts.iter().all(|p| p.engagement.unwrap() >= 20.0));
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_lemmy_user() {
+    let (spec, out) = check("@dessalines@lemmy.ml").await;
+    assert_eq!(spec.kind(), ChannelKind::Lemmy);
+    assert!(!out.posts.is_empty());
+    assert!(
+        out.posts
+            .iter()
+            .all(|p| p.author_handle.as_deref() == Some("@dessalines@lemmy.ml"))
+    );
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_lemmy_search() {
+    let results = search("woodworking", &client()).await;
+    for r in results.iter().take(8) {
+        println!(
+            "  {} [{}] {} followers={:?}",
+            r.title, r.source, r.candidate.label, r.followers
+        );
+    }
+    assert!(
+        results
+            .iter()
+            .any(|r| r.source == "lemmy" && r.followers.unwrap_or(0) > 1000)
+    );
 }

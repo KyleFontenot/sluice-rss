@@ -1,0 +1,112 @@
+{
+ "community_view": {
+  "community": {
+   "id": 32585,
+   "name": "woodworking",
+   "title": "Woodworking",
+   "description": "A handmade home for woodworkers and admirers of woodworkers. Our community icon is submitted by [@inquanto@lemmy.world](https://lemmy.world/u/inquanto), winner of the Christmas 2025 gift contest with a lovely series of hardwood cutting boards.",
+   "removed": false,
+   "published": "2023-06-07T18:23:26.184984Z",
+   "updated": "2025-12-27T16:05:28.824498Z",
+   "deleted": false,
+   "nsfw": false,
+   "actor_id": "https://lemmy.ca/c/woodworking",
+   "local": true,
+   "icon": "https://sh.itjust.works/pictrs/image/7c1d6365-e164-4a9b-abc5-8df6fac7d1a2.jpeg",
+   "banner": "https://lemmy.ca/pictrs/image/01302510-fd2f-4ded-81eb-edf8a30ae23b.png",
+   "hidden": false,
+   "posting_restricted_to_mods": false,
+   "instance_id": 119,
+   "visibility": "Public"
+  },
+  "subscribed": "NotSubscribed",
+  "blocked": false,
+  "counts": {
+   "community_id": 32585,
+   "subscribers": 9535,
+   "posts": 623,
+   "comments": 6550,
+   "published": "2023-06-07T18:23:26.184984Z",
+   "users_active_day": 194,
+   "users_active_week": 777,
+   "users_active_month": 1244,
+   "users_active_half_year": 3049,
+   "subscribers_local": 840
+  },
+  "banned_from_community": false
+ },
+ "moderators": [
+  {
+   "community": {
+    "id": 32585,
+    "name": "woodworking",
+    "title": "Woodworking",
+    "description": "A handmade home for woodworkers and admirers of woodworkers. Our community icon is submitted by [@inquanto@lemmy.world](https://lemmy.world/u/inquanto), winner of the Christmas 2025 gift contest with a lovely series of hardwood cutting boards.",
+    "removed": false,
+    "published": "2023-06-07T18:23:26.184984Z",
+    "updated": "2025-12-27T16:05:28.824498Z",
+    "deleted": false,
+    "nsfw": false,
+    "actor_id": "https://lemmy.ca/c/woodworking",
+    "local": true,
+    "icon": "https://sh.itjust.works/pictrs/image/7c1d6365-e164-4a9b-abc5-8df6fac7d1a2.jpeg",
+    "banner": "https://lemmy.ca/pictrs/image/01302510-fd2f-4ded-81eb-edf8a30ae23b.png",
+    "hidden": false,
+    "posting_restricted_to_mods": false,
+    "instance_id": 119,
+    "visibility": "Public"
+   },
+   "moderator": {
+    "id": 336154,
+    "name": "NataliePortland",
+    "display_name": "NataliePortland",
+    "avatar": "https://lemmy.ca/pictrs/image/895c4b26-f224-4d99-a634-e1420be9ab4c.jpeg",
+    "banned": false,
+    "published": "2023-06-07T17:56:09.806835Z",
+    "actor_id": "https://lemmy.ca/u/NataliePortland",
+    "local": true,
+    "deleted": false,
+    "bot_account": false,
+    "instance_id": 119
+   }
+  },
+  {
+   "community": {
+    "id": 32585,
+    "name": "woodworking",
+    "title": "Woodworking",
+    "description": "A handmade home for woodworkers and admirers of woodworkers. Our community icon is submitted by [@inquanto@lemmy.world](https://lemmy.world/u/inquanto), winner of the Christmas 2025 gift contest with a lovely series of hardwood cutting boards.",
+    "removed": false,
+    "published": "2023-06-07T18:23:26.184984Z",
+    "updated": "2025-12-27T16:05:28.824498Z",
+    "deleted": false,
+    "nsfw": false,
+    "actor_id": "https://lemmy.ca/c/woodworking",
+    "local": true,
+    "icon": "https://sh.itjust.works/pictrs/image/7c1d6365-e164-4a9b-abc5-8df6fac7d1a2.jpeg",
+    "banner": "https://lemmy.ca/pictrs/image/01302510-fd2f-4ded-81eb-edf8a30ae23b.png",
+    "hidden": false,
+    "posting_restricted_to_mods": false,
+    "instance_id": 119,
+    "visibility": "Public"
+   },
+   "moderator": {
+    "id": 538408,
+    "name": "captain_aggravated",
+    "display_name": "Captain Aggravated",
+    "avatar": "https://sh.itjust.works/pictrs/image/4912a506-a99f-4779-a5f9-3d3d63822215.jpeg",
+    "banned": false,
+    "published": "2023-06-20T01:23:45.732166Z",
+    "actor_id": "https://sh.itjust.works/u/captain_aggravated",
+    "bio": "Linux gamer, retired aviator, profanity enthusiast",
+    "local": false,
+    "deleted": false,
+    "bot_account": false,
+    "instance_id": 76686
+   }
+  }
+ ],
+ "discussion_languages": [
+  0
+ ]
+}

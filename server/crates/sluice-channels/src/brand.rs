@@ -10,6 +10,7 @@
 
 use url::Url;
 
+use crate::lemmy;
 use crate::recognize::KNOWN_MASTODON;
 
 /// A social network whose posts have no titles.
@@ -138,9 +139,9 @@ pub fn is_social(channel_type: &str, feed_url: &str) -> bool {
 }
 
 /// The brand a channel is labelled with: `mastodon`, `bluesky`, `twitter`,
-/// `reddit`, `youtube`, `hackernews`, `github`, `substack`, `lobsters`,
-/// `medium`, or `rss` for any other feed and `web` for watched pages and
-/// pages saved by URL.
+/// `lemmy`, `reddit`, `youtube`, `hackernews`, `github`, `substack`,
+/// `lobsters`, `medium`, or `rss` for any other feed and `web` for watched
+/// pages and pages saved by URL.
 pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'static str {
     match channel_type {
         "mastodon" => return "mastodon",
@@ -149,6 +150,7 @@ pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'st
         "youtube" => return "youtube",
         "hackernews" => return "hackernews",
         "github" => return "github",
+        "lemmy" => return "lemmy",
         _ => {}
     }
     if channel_type == "rss"
@@ -186,6 +188,8 @@ fn host_brand(host: &str) -> Option<&'static str> {
         "bluesky"
     } else if KNOWN_MASTODON.contains(&host) {
         "mastodon"
+    } else if lemmy::is_known(host) {
+        "lemmy"
     } else if host == "twitter.com" || host == "x.com" {
         "twitter"
     } else {
@@ -230,6 +234,10 @@ mod tests {
         assert!(is_social("rss", "https://hachyderm.io/@a.rss"));
         assert!(!is_social("rss", "https://example.com/feed"));
         assert!(!is_social("reddit", "https://www.reddit.com/r/rust/"));
+        assert!(!is_social(
+            "lemmy",
+            "https://lemmy.ca/c/woodworking#lemmy:x"
+        ));
     }
 
     #[test]
@@ -266,6 +274,13 @@ mod tests {
                 "hackernews",
             ),
             ("github", "https://github.com/a/b#github", None, "github"),
+            (
+                "lemmy",
+                "https://lemmy.ca/c/woodworking#lemmy:x",
+                None,
+                "lemmy",
+            ),
+            ("rss", "https://lemmy.world/feeds/c/rust.xml", None, "lemmy"),
             ("rss", "https://example.substack.com/feed", None, "substack"),
             ("rss", "https://substack.com/@x/feed", None, "substack"),
             ("rss", "https://lobste.rs/rss", None, "lobsters"),

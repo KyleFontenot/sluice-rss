@@ -1,5 +1,5 @@
 //! Thin content: entries whose text is next to nothing. Link aggregators
-//! (Lobsters, Hacker News, Reddit link posts) send an item that points to an
+//! (Lobsters, Hacker News, Lemmy and Reddit link posts) send an item that points to an
 //! article elsewhere with only a "Comments" link as its description; many
 //! feeds send a one-line teaser. Those entries get their article fetched
 //! automatically, whatever the channel's full-text setting says.
@@ -40,6 +40,8 @@ pub enum Style {
 pub fn style_for(channel_type: &str, feed_url: &str) -> Style {
     match channel_type {
         "mastodon" | "bluesky" | "reddit" => return Style::Social,
+        // Lemmy is an aggregator: a link post's text is a teaser at most.
+        "lemmy" | "hackernews" => return Style::Article,
         // Newsletters carry the whole post (the point of receiving them by email).
         "youtube" | "github" | "newsletter" => return Style::Never,
         "rss" => {}
@@ -490,6 +492,23 @@ mod tests {
     }
 
     #[test]
+    fn lemmy_link_and_text_posts() {
+        // As sluice-channels writes them: the link, then the post's score.
+        let page = "https://lemmy.ca/post/75727908";
+        let link_post = format!(
+            r#"<p><a href="https://blog.example.com/a">https://blog.example.com/a</a></p><p><a href="{page}">42 points, 7 comments</a></p>"#
+        );
+        let v = article("https://blog.example.com/a", Some(page), &link_post);
+        assert!(v.thin && !v.keep_post);
+        assert_eq!(v.article_url.as_deref(), Some("https://blog.example.com/a"));
+        assert!(!strip_boilerplate(&link_post).contains("points"));
+        // A short text post is its own page: nothing to fetch.
+        let text = format!(r#"<p>Any tips?</p><p><a href="{page}">3 points, 1 comments</a></p>"#);
+        let v = article(page, Some(page), &text);
+        assert_eq!(v.article_url, None);
+    }
+
+    #[test]
     fn reddit_link_and_self_posts() {
         let comments = "https://www.reddit.com/r/rust/comments/abc/title/";
         let link_post = format!(
@@ -599,6 +618,10 @@ mod tests {
         );
         assert_eq!(style_for("mastodon", "https://x/#m"), Style::Social);
         assert_eq!(style_for("reddit", "https://x/#r"), Style::Social);
+        assert_eq!(
+            style_for("lemmy", "https://lemmy.ca/c/woodworking#lemmy:x"),
+            Style::Article
+        );
         assert_eq!(
             style_for("rss", "https://bsky.app/profile/did:plc:abc/rss"),
             Style::Social

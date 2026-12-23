@@ -5,13 +5,17 @@
 //! - Bluesky `public.api.bsky.app/xrpc/app.bsky.actor.searchActors` → accounts;
 //! - Mastodon `mastodon.social/api/v2/search` → accounts (with follower
 //!   counts) and hashtags (with weekly use); v1 account search needs auth;
+//! - Lemmy `lemmy.world` and `lemmy.ml` `/api/v3/search?type_=Communities`
+//!   → communities (with subscriber counts), each on its home instance,
+//!   found once even when both directories know it;
 //! - iTunes `itunes.apple.com/search?entity=podcast` → podcast feeds (Apple
 //!   allows roughly 20 calls a minute);
-//! - unverified guesses, no network: `r/<name>` (Reddit's own search refuses
-//!   anonymous servers) and `https://<name>.com/`.
+//! - unverified guesses, no network: `!<name>@lemmy.world` and
+//!   `https://<name>.com/`.
 //!
-//! Not used: Feedly's search (its API terms forbid this use), Reddit search
-//! (403 without OAuth), YouTube search (scraping, fragile).
+//! Not used: Feedly's search (its API terms forbid this use), Reddit
+//! (closed to Sluice, see [`crate::ChannelKind::unsupported`]), YouTube
+//! search (scraping, fragile).
 //!
 //! Results are ranked by `ln(1 + followers)` plus a bonus when the title or
 //! handle matches the query exactly; guesses come last.
@@ -20,6 +24,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::http::{self, enc, html_to_text};
+use crate::lemmy;
 use crate::recognize::{self, recognize};
 use crate::{
     BlueskyConfig, BlueskyTarget, Candidate, ChannelConfig, ChannelSpec, Confidence,
@@ -31,6 +36,8 @@ const MASTODON_DIRECTORY: &str = "mastodon.social";
 /// Searches public directories for channels matching `query`, best first.
 pub async fn search(query: &str, http: &reqwest::Client) -> Vec<SearchResult> {
     let query = query.trim();
+    // `!woodworking` (a Lemmy community without its instance) searches by name.
+    let query = query.strip_prefix('!').unwrap_or(query).trim();
     if query.is_empty() {
         return Vec::new();
     }
@@ -39,12 +46,13 @@ pub async fn search(query: &str, http: &reqwest::Client) -> Vec<SearchResult> {
         format!("https://public.api.bsky.app/xrpc/app.bsky.actor.searchActors?q={q}&limit=5");
     let masto = format!("https://{MASTODON_DIRECTORY}/api/v2/search?q={q}&limit=5");
     let itunes = format!("https://itunes.apple.com/search?term={q}&entity=podcast&limit=5");
-    let (bsky, masto, itunes) = tokio::join!(
+    let (bsky, masto, itunes, lemmy) = tokio::join!(
         http::get_body(http, &bsky, http::ACCEPT_JSON),
         http::get_body(http, &masto, http::ACCEPT_JSON),
         http::get_body(http, &itunes, http::ACCEPT_JSON),
+        lemmy_communities(query, http),
     );
-    let mut results = Vec::new();
+    let mut results = lemmy;
     if let Ok(b) = bsky {
         results.extend(bluesky_actors(&b.bytes));
     }
@@ -57,6 +65,31 @@ pub async fn search(query: &str, http: &reqwest::Client) -> Vec<SearchResult> {
     rank(query, results)
 }
 
+/// Lemmy communities matching `query`, from both directory instances.
+pub async fn lemmy_communities(query: &str, http: &reqwest::Client) -> Vec<SearchResult> {
+    let query = query.trim().trim_start_matches('!');
+    let one = |instance: &'static str| async move {
+        match http::get_body(http, &lemmy::search_url(instance, query), http::ACCEPT_JSON).await {
+            Ok(b) if !b.looks_like_html() => lemmy::search_communities(&b.bytes, instance),
+            _ => Vec::new(),
+        }
+    };
+    let [first, second] = lemmy::DIRECTORIES;
+    let (a, b) = tokio::join!(one(first), one(second));
+    let mut out: Vec<SearchResult> = Vec::new();
+    for r in a.into_iter().chain(b) {
+        match out
+            .iter_mut()
+            .find(|o| o.candidate.spec.config == r.candidate.spec.config)
+        {
+            // Instances count the subscribers they know of; keep the larger.
+            Some(o) => o.followers = o.followers.max(r.followers),
+            None => out.push(r),
+        }
+    }
+    out
+}
+
 /// Orders directory results, then appends the no-network guesses.
 pub fn rank(query: &str, mut results: Vec<SearchResult>) -> Vec<SearchResult> {
     let norm = |s: &str| {
@@ -65,7 +98,7 @@ pub fn rank(query: &str, mut results: Vec<SearchResult>) -> Vec<SearchResult> {
             .flat_map(char::to_lowercase)
             .collect::<String>()
     };
-    let q = norm(query);
+    let q = norm(query.trim_start_matches('!'));
     let weight = |r: &SearchResult| {
         let exact = norm(&r.title) == q
             || r.candidate

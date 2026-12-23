@@ -85,8 +85,9 @@ pub struct Channel {
     /// When Sluice last looked for an icon, found or not.
     pub icon_checked_at: Option<String>,
     /// What the channel is: `rss` (fetched through the feed pipeline), or
-    /// one of the kinds sluice-channels fetches (`website`, `reddit`,
-    /// `youtube`, `github`, `hackernews`, `mastodon`, `bluesky`), or
+    /// one of the kinds sluice-channels fetches (`website`, `youtube`,
+    /// `github`, `hackernews`, `mastodon`, `bluesky`, `lemmy`), `reddit`
+    /// (set aside: kept, never fetched; see [`Channel::is_retired`]), or
     /// `newsletter` (received by email, never fetched).
     pub channel_type: String,
     /// Kind-specific configuration (JSON); `None` for `rss`.
@@ -114,6 +115,10 @@ pub const RSS_TYPE: &str = "rss";
 /// The channel type of newsletters received by email: never polled, its
 /// entries arrive through the inbound email endpoint.
 pub const NEWSLETTER_TYPE: &str = "newsletter";
+
+/// Channel types Sluice no longer polls (Reddit closed its feeds and
+/// public API in late 2026). Their channels and entries are kept.
+pub const RETIRED_TYPES: &[&str] = &["reddit"];
 
 /// A channel icon. Shared by every channel whose icon has the same bytes.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -143,7 +148,13 @@ impl Channel {
 
     /// Whether the scheduler polls this channel for new entries.
     pub fn is_polled(&self) -> bool {
-        self.is_fetched() && !self.is_newsletter()
+        self.is_fetched() && !self.is_newsletter() && !self.is_retired()
+    }
+
+    /// A channel of a type Sluice has set aside ([`RETIRED_TYPES`]): kept
+    /// with its entries, never polled.
+    pub fn is_retired(&self) -> bool {
+        RETIRED_TYPES.contains(&self.channel_type.as_str())
     }
 
     /// A newsletter received by email.

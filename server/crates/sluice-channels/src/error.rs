@@ -20,6 +20,10 @@ pub enum ChannelError {
     Parse(String),
     #[error("not found: {0}")]
     NotFound(String),
+    /// A kind Sluice recognises but no longer follows (Reddit); the message
+    /// says why and what to try instead.
+    #[error("{0}")]
+    Unsupported(String),
 }
 
 impl ChannelError {

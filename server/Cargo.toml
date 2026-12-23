@@ -31,6 +31,7 @@ getrandom = "0.4"
 hex = "0.4"
 mail-parser = { version = "1", features = ["full_encoding"] }
 opml = "1"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip", "brotli", "deflate", "charset", "http2"] }
 scraper = "0.29"

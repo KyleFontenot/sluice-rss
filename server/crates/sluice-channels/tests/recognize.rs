@@ -24,6 +24,16 @@ fn sub(name: &str, sort: RedditSort, min: Option<i64>) -> ChannelConfig {
     })
 }
 
+fn lemmy_guess(name: &str) -> ChannelConfig {
+    ChannelConfig::Lemmy(LemmyConfig {
+        instance: "lemmy.world".into(),
+        target: LemmyTarget::Community { name: name.into() },
+        sort: None,
+        min_score: None,
+        include_nsfw: false,
+    })
+}
+
 fn hn(list: HnList, min: Option<i64>) -> ChannelConfig {
     ChannelConfig::Hackernews(HackernewsConfig {
         list,
@@ -90,8 +100,15 @@ fn reddit_inputs() {
         "https://www.reddit.com/r/woodworking/.rss",
         "https://np.reddit.com/r/woodworking",
     ] {
-        assert_eq!(configs(input), vec![hot("woodworking")], "{input}");
+        // Reddit is set aside: still recognised (so clients can say why),
+        // followed by a guess at the Lemmy community of the same name.
+        assert_eq!(
+            configs(input),
+            vec![hot("woodworking"), lemmy_guess("woodworking")],
+            "{input}"
+        );
     }
+    assert_eq!(recognize("r/woodworking")[1].confidence, Confidence::Guess);
     assert_eq!(first("r/rust+programming"), hot("rust+programming"));
     assert_eq!(
         first("https://www.reddit.com/r/woodworking/top/?t=week"),
@@ -467,19 +484,19 @@ fn bare_names_are_guesses() {
     let c = recognize("woodworking");
     assert_eq!(
         c.iter().map(|c| c.spec.config.clone()).collect::<Vec<_>>(),
-        vec![
-            sub("woodworking", RedditSort::Hot, None),
-            rss("https://woodworking.com/")
-        ]
+        vec![lemmy_guess("woodworking"), rss("https://woodworking.com/")]
     );
     assert!(c.iter().all(|c| c.confidence == Confidence::Guess));
     assert!(is_name_query("woodworking"));
     assert!(is_name_query("The Verge"));
     assert_eq!(configs("The Verge"), vec![rss("https://theverge.com/")]);
-    assert_eq!(
-        first("woodworking 500"),
-        sub("woodworking", RedditSort::Hot, Some(500))
-    );
+    assert_eq!(first("woodworking 500"), {
+        let mut c = lemmy_guess("woodworking");
+        if let ChannelConfig::Lemmy(l) = &mut c {
+            l.min_score = Some(500);
+        }
+        c
+    });
     assert!(!is_name_query("r/woodworking"));
     assert!(!is_name_query("https://example.com"));
 }

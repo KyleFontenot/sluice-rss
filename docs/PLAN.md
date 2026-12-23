@@ -46,7 +46,8 @@ Limits of this check: US App Store search only, top 25 results per term; no trad
 | iOS build | On the owner's Mac with Xcode, using free Apple ID signing. No paid Apple Developer membership until the project is a real product contender |
 | Cost | Free wherever possible: no paid services are required to build, run or use any 1.0 feature |
 | Repos and licenses | Two repos. `sluice-rss`: public, `MIT OR Apache-2.0`, never monetised. `tailrace`: private, proprietary (all rights reserved), to keep the option of charging for the app later |
-| Reddit | Subreddit and user channels through app-only OAuth with a user-registered installed-app client id (no account); digests with comments after 1.0 |
+| Lemmy | Community and user channels through the public API v3, with scores, `min_score` windows and NSFW filtering (2026-12-22) |
+| Reddit | Set aside (2026-12-22): Reddit closed its feeds and public API in late 2026. Reddit input is recognised and answered with a Lemmy suggestion; existing channels are kept but not polled. The OAuth fetcher stays for a possible paid-key option after 1.0 |
 
 ## Architecture
 

@@ -13,7 +13,9 @@ pub enum ChannelKind {
     Rss,
     /// A page without a feed, watched for new article links.
     Website,
-    /// A subreddit or a Reddit user.
+    /// A subreddit or a Reddit user. No longer supported (Reddit closed its
+    /// feeds and public API in late 2026): recognised, never resolved or
+    /// polled; see [`ChannelKind::unsupported`].
     Reddit,
     /// A YouTube channel or playlist.
     Youtube,
@@ -25,10 +27,12 @@ pub enum ChannelKind {
     Mastodon,
     /// A Bluesky account or hashtag.
     Bluesky,
+    /// A Lemmy community or user.
+    Lemmy,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 8] = [
+    pub const ALL: [ChannelKind; 9] = [
         Self::Rss,
         Self::Website,
         Self::Reddit,
@@ -37,6 +41,7 @@ impl ChannelKind {
         Self::Hackernews,
         Self::Mastodon,
         Self::Bluesky,
+        Self::Lemmy,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -49,6 +54,16 @@ impl ChannelKind {
             Self::Hackernews => "hackernews",
             Self::Mastodon => "mastodon",
             Self::Bluesky => "bluesky",
+            Self::Lemmy => "lemmy",
+        }
+    }
+
+    /// Why channels of this kind can no longer be added or polled, for
+    /// kinds Sluice still recognises but has set aside (Reddit).
+    pub fn unsupported(self) -> Option<&'static str> {
+        match self {
+            Self::Reddit => Some(crate::reddit::UNSUPPORTED_MESSAGE),
+            _ => None,
         }
     }
 }
@@ -84,6 +99,7 @@ pub enum ChannelConfig {
     Hackernews(HackernewsConfig),
     Mastodon(MastodonConfig),
     Bluesky(BlueskyConfig),
+    Lemmy(LemmyConfig),
 }
 
 impl ChannelConfig {
@@ -97,6 +113,7 @@ impl ChannelConfig {
             Self::Hackernews(_) => ChannelKind::Hackernews,
             Self::Mastodon(_) => ChannelKind::Mastodon,
             Self::Bluesky(_) => ChannelKind::Bluesky,
+            Self::Lemmy(_) => ChannelKind::Lemmy,
         }
     }
 
@@ -123,6 +140,7 @@ impl ChannelConfig {
             Self::Hackernews(c) => c.min_score,
             Self::Mastodon(c) => c.min_score,
             Self::Bluesky(c) => c.min_score,
+            Self::Lemmy(c) => c.min_score,
             _ => None,
         }
     }
@@ -286,6 +304,83 @@ pub enum BlueskyTarget {
     Hashtag { tag: String },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LemmyConfig {
+    /// The instance the channel is read through, e.g. `lemmy.world`:
+    /// the community's (or user's) home instance when it answers, so
+    /// `resolve` moves a community found through another instance home.
+    pub instance: String,
+    pub target: LemmyTarget,
+    /// The listing polled; `None` means `hot` (`top_day` with a
+    /// `min_score`) for a community, `new` for a user (see
+    /// [`LemmyConfig::effective_sort`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<LemmySort>,
+    /// Only emit posts with at least this score (upvotes − downvotes).
+    /// Each poll also re-checks the newest posts, so a post is emitted on
+    /// the first poll after it crosses the threshold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_score: Option<i64>,
+    /// Keep posts marked NSFW (and posts of NSFW communities). Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub include_nsfw: bool,
+}
+
+impl LemmyConfig {
+    /// The sort actually polled.
+    pub fn effective_sort(&self) -> LemmySort {
+        self.sort.unwrap_or(match (&self.target, self.min_score) {
+            (LemmyTarget::User { .. }, _) => LemmySort::New,
+            (LemmyTarget::Community { .. }, Some(_)) => LemmySort::TopDay,
+            (LemmyTarget::Community { .. }, None) => LemmySort::Hot,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum LemmyTarget {
+    /// A community: `name` on `instance`, or `name@host` for a community
+    /// of another server read through `instance` (when its home instance
+    /// isn't a Lemmy server that answers).
+    Community { name: String },
+    /// A user's posts: `name` on `instance`, or `name@host`.
+    User { name: String },
+}
+
+impl LemmyTarget {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Community { name } | Self::User { name } => name,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LemmySort {
+    Hot,
+    Active,
+    New,
+    TopDay,
+    TopWeek,
+    TopMonth,
+}
+
+impl LemmySort {
+    /// The value of Lemmy's `sort` parameter.
+    pub fn api_value(self) -> &'static str {
+        match self {
+            Self::Hot => "Hot",
+            Self::Active => "Active",
+            Self::New => "New",
+            Self::TopDay => "TopDay",
+            Self::TopWeek => "TopWeek",
+            Self::TopMonth => "TopMonth",
+        }
+    }
+}
+
 /// A channel: what's stored for it, plus what `resolve` learned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChannelSpec {
@@ -354,7 +449,7 @@ pub struct SearchResult {
     /// Subscribers / followers / members as reported by the directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub followers: Option<u64>,
-    /// Which directory found it: "feedly", "reddit", "bluesky", "mastodon", "guess".
+    /// Which directory found it: "bluesky", "mastodon", "lemmy", "itunes", "guess".
     pub source: String,
 }
 
@@ -400,11 +495,11 @@ pub struct FetchedPost {
     pub comments_url: Option<String>,
     pub enclosures: Vec<Enclosure>,
     pub image: Option<String>,
-    /// Social posts (Mastodon, Bluesky): the author's avatar URL. For a
-    /// boost or repost, the original author's.
+    /// Social posts (Mastodon, Bluesky) and Lemmy: the author's avatar URL.
+    /// For a boost or repost, the original author's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_avatar: Option<String>,
-    /// Social posts: the author's handle, `@user@instance` or `@handle`.
+    /// Social posts and Lemmy: the author's handle, `@user@instance` or `@handle`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_handle: Option<String>,
 }
