@@ -1,0 +1,20 @@
+[package]
+name = "sluice-net"
+description = "Guarded outbound HTTP for Sluice: refuses fetches that point into the server's private network"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+http = "1"
+hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
+reqwest.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
