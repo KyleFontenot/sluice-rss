@@ -2581,7 +2581,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sluice-ai"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "ammonia",
  "axum",
@@ -2602,7 +2602,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-api"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2625,7 +2625,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-channels"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "axum",
  "chrono",
@@ -2642,7 +2642,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-compose"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "proptest",
  "serde",
@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-server"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "anyhow",
  "axum",
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-sources"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "ammonia",
  "axum",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-store"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "chrono",
  "serde",
