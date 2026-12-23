@@ -2,7 +2,7 @@
 
 use sluice_sources::parse::plain_text;
 
-pub const SYSTEM: &str = "You summarise articles for someone deciding whether to read them. Write two or three plain sentences with the key facts or the main argument. No preamble, no headings, no bullet points, no markdown.";
+pub const SYSTEM: &str = "You summarise articles for someone deciding whether to read them. Write two to four plain sentences with the key facts or the main argument, keeping the concrete details: names, numbers, prices, dates, versions, places, and a short quote when the wording matters. Use only what the article says: no speculation; if something is unclear, say \"unclear\" rather than guess. No preamble, no headings, no bullet points, no markdown.";
 
 /// Characters of article text sent to the model.
 const MAX_CHARS: usize = 12_000;

@@ -62,6 +62,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::stream::router())
         .merge(crate::curation::router())
         .merge(crate::ai::router())
+        .merge(crate::digests_api::router())
         .merge(crate::newsletters::router())
         .merge(crate::cards::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
@@ -150,12 +151,15 @@ pub struct ChannelJson {
     /// Why Sluice no longer checks this channel, for a type it has set
     /// aside (Reddit); null otherwise. Its entries are kept.
     unsupported: Option<&'static str>,
+    /// Digest mode settings and state; null when it never had digest mode.
+    digest: Option<serde_json::Value>,
 }
 
 /// What rendering channels needs besides the channels themselves.
 pub(crate) struct ChannelContext {
     unread: HashMap<i64, i64>,
     feed_ids: HashMap<i64, Vec<i64>>,
+    digests: crate::digests_api::DigestContext,
 }
 
 impl ChannelContext {
@@ -163,6 +167,7 @@ impl ChannelContext {
         Ok(Self {
             unread: state.store.entry_counts(user_id).await?.unread,
             feed_ids: state.store.feed_ids_by_channel(user_id).await?,
+            digests: crate::digests_api::DigestContext::load(state, user_id).await?,
         })
     }
 
@@ -198,6 +203,7 @@ impl ChannelContext {
             is_social: c.is_fetched() && sluice_channels::is_social(&c.channel_type, &c.feed_url),
             unsupported: (c.is_fetched() && c.is_retired())
                 .then_some(sluice_channels::REDDIT_RETIRED_MESSAGE),
+            digest: self.digests.json(c.id),
         }
     }
 }
@@ -288,6 +294,10 @@ pub(crate) struct EntryJson {
     /// Dashboard cards: `{type, period, data, updated_at, expires_at}`.
     #[serde(skip_serializing_if = "Option::is_none")]
     card: Option<serde_json::Value>,
+    /// A digest, briefing or catch-up: what it covers, by topic.
+    digest: Option<serde_json::Value>,
+    /// A post in a channel digest: that digest's entry id.
+    in_digest: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -371,6 +381,8 @@ fn entry_json(e: &Entry) -> EntryJson {
             .or_else(|| sluice_channels::video::is_shorts_url(&e.url).then(|| "short".to_owned())),
         duration_seconds: e.duration_seconds,
         card: None,
+        digest: crate::digests_api::entry_digest(e.digest_meta.as_deref()),
+        in_digest: e.in_digest,
     }
 }
 
@@ -544,9 +556,10 @@ struct CreateChannelBody {
     /// A feed or site address (feed discovery, as before).
     #[serde(default)]
     url: Option<String>,
-    /// A spec from `/channels/lookup` or `/channels/preview`.
+    /// A spec from `/channels/lookup` or `/channels/preview`, or an AI
+    /// channel's (`{"kind": "briefing", "config": {...}}`).
     #[serde(default)]
-    spec: Option<sluice_channels::ChannelSpec>,
+    spec: Option<serde_json::Value>,
     /// Anything the user typed: `r/rust top 500`, `hn 100`, an address...
     #[serde(default)]
     input: Option<String>,
@@ -575,7 +588,33 @@ async fn create_channel(
     }
     let title = body.title.as_deref();
     let uid = user.id();
-    let channel = match (body.url, body.spec, body.input) {
+    if let (None, Some(spec), None) = (&body.url, &body.spec, &body.input)
+        && let Some((kind, config)) = crate::digests_api::ai_spec(spec)
+    {
+        let channel = crate::digests_api::create_ai_channel(
+            &state,
+            uid,
+            &kind,
+            config,
+            &feed_ids,
+            body.weight,
+            title,
+        )
+        .await?;
+        return Ok((
+            StatusCode::CREATED,
+            Json(channel_json(&state, uid, &channel).await?),
+        )
+            .into_response());
+    }
+    let spec = match body.spec {
+        Some(v) => Some(
+            serde_json::from_value::<sluice_channels::ChannelSpec>(v)
+                .map_err(|e| ApiError::bad_request(format!("invalid spec: {e}")))?,
+        ),
+        None => None,
+    };
+    let channel = match (body.url, spec, body.input) {
         (Some(url), None, None) => {
             let channel = state.engine.subscribe(uid, &url, &feed_ids, title).await?;
             if let Some(weight) = body.weight {
@@ -641,6 +680,9 @@ struct UpdateChannelBody {
     /// Changes to a typed channel's config, merged into it (a null value
     /// removes that key).
     config: Option<serde_json::Value>,
+    /// Digest mode settings, merged; null turns it off.
+    #[serde(default, deserialize_with = "double_option")]
+    digest: Option<Option<serde_json::Value>>,
 }
 
 async fn update_channel(
@@ -681,6 +723,15 @@ async fn update_channel(
             "a newsletter channel is identified by its sender; its url and config can't change",
         ));
     }
+    if let Some(digest) = body.digest {
+        crate::digests_api::patch_digest(
+            &state,
+            uid,
+            &current,
+            digest.unwrap_or(serde_json::Value::Null),
+        )
+        .await?;
+    }
     if let Some(changes) = body
         .config
         .clone()
@@ -708,7 +759,9 @@ async fn update_channel(
             }
         }
         let merged = serde_json::Value::Object(config);
-        if current
+        if crate::digests_api::is_ai_channel(&current) {
+            crate::digests_api::set_ai_config(&state, uid, &current, merged).await?;
+        } else if current
             .config
             .as_deref()
             .and_then(|c| serde_json::from_str(c).ok())

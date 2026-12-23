@@ -37,8 +37,8 @@ Sluice has two kinds of objects where other readers have feeds and folders:
 
 - A **channel** is one input stream: an RSS/Atom/JSON feed, a Lemmy
   community, a Hacker News list, a YouTube channel, a web page without a feed (see
-  [Channel types](#channel-types)), plus the two built-in pseudo-channels, "Saved pages" (`kind: saved`) and
-  "Digests" (`kind: digest`). Everything about fetching lives on the
+  [Channel types](#channel-types)), plus the built-in pseudo-channels "Saved pages" (`kind: saved`) and the old
+  "Digests" (`kind: digest`), and the AI channels Sluice writes (briefing, catch-up). Everything about fetching lives on the
   channel: its URL, title, full-text and scraper settings, AI triage
   default, icon, retention, errors. Entries belong to a channel.
 - A **Feed** is a set of channels you put together and read as one, like a
@@ -69,12 +69,16 @@ Channel:
   "last_error": null, "error_count": 0, "unread_count": 4,
   "created_at": "...", "feed_ids": [1, 5],
   "channel_type": "rss", "config": null,
-  "brand": "rss", "is_social": false, "unsupported": null
+  "brand": "rss", "is_social": false, "unsupported": null, "digest": null
 }
 ```
 
 `kind` is `regular`, `saved` (never fetched; a client may show it as part
-of the reading list instead of as a channel) or `digest`. `feed_ids` lists
+of the reading list instead of as a channel) or `digest` (written by
+Sluice, never fetched: the AI channels, `briefing` and `catchup`, and the
+old "Digests" channel; see [AI channels](#ai-channels)). `digest` is the
+channel's digest mode (see [Digests](#digests)), `null` when it never had
+it. `feed_ids` lists
 the Feeds the channel is in, in Feed order. `channel_type` is what the
 channel is (`rss`, `website`, `lemmy`, `youtube`, `github`, `hackernews`,
 `mastodon`, `bluesky`, `newsletter`, or `reddit` for channels added before
@@ -126,7 +130,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /channels/lookup` | `{input}` | `{candidates, results, notice}`: what the input could be, without fetching anything (see [Adding channels](#adding-channels)) |
 | `POST /channels/preview` | `{spec}` or `{input}` | what subscribing would bring, fetched now and not stored (see [Adding channels](#adding-channels)) |
 | `POST /channels` | exactly one of `{url}`, `{spec}`, `{input}`; plus `feed_ids?`, `weight?`, `title?` | 201 channel, added to the given Feeds (none by default; 404 if one isn't yours) with `weight` (default 1) in each. `url` may be a web page; Sluice finds its feed. 409 if you already have it. See [Adding channels](#adding-channels) |
-| `PATCH /channels/{id}` | `{title?, url?, site_url?, disabled?, full_text?, scraper_selector?, ai_triage?, feed_ids?, config?}` | channel. `feed_ids` sets the whole list: the channel joins the missing Feeds (default settings) and leaves the others. `config` changes a typed channel's settings (see [Channel types](#channel-types)) |
+| `PATCH /channels/{id}` | `{title?, url?, site_url?, disabled?, full_text?, scraper_selector?, ai_triage?, feed_ids?, config?, digest?}` | channel. `feed_ids` sets the whole list: the channel joins the missing Feeds (default settings) and leaves the others. `config` changes a typed channel's settings (see [Channel types](#channel-types)) |
 | `DELETE /channels/{id}` | | 204; its entries go too |
 | `POST /channels/{id}/refresh` | | checks now: `{result: updated|not_modified|failed, ...}`; a channel without an icon also gets another look for one |
 | `POST /channels/refresh` | | 202, queues every channel |
@@ -164,6 +168,10 @@ News; `null` when the source doesn't say). Engagement and comment counts are
 refreshed on every poll that still returns the post, without a sync change
 (they would change on every poll); a client sees the new values next time it
 loads the entry.
+
+`digest` is set on entries Sluice writes (channel digests, briefings,
+catch-ups) and `in_digest` on posts a channel digest covers (see
+[Digests](#digests)); both `null` otherwise.
 
 `thin` is true when the feed's text is next to nothing and no article has
 been extracted yet: a link aggregator's item (Lobsters, Hacker News,
@@ -936,18 +944,44 @@ is down, entries stay visible and are retried later.
 | Method and path | Body / query | Result |
 |---|---|---|
 | `GET /ai/settings` | | `{settings, effective, server_default, calls_today}`; the API key is never returned, only `api_key_set` |
-| `PUT /ai/settings` | any of `base_url`, `api_key`, `triage_model`, `summary_model`, `digest_model` (`null` clears, falling back to the server default), `triage_mode` (off, flag, hide), `hide_confidence` (0–1, default 0.8), `auto_summary_words` (0 = off), `daily_call_limit` (default 2000, 0 = none) | as GET |
+| `PUT /ai/settings` | any of `base_url`, `api_key`, `triage_model`, `summary_model`, `digest_model` (`null` clears, falling back to the server default), `triage_mode` (off, flag, hide), `hide_confidence` (0–1, default 0.8), `auto_summary_words` (0 = off), `daily_call_limit` (default 2000, 0 = none), `thinking` (auto, off, on; see below) | as GET |
 | `POST /ai/test` | | `{ok, model, milliseconds, verdict, reply, problem}`: runs a sample triage and says whether the reply is usable |
 | `GET /ai/usage` | `days?` (30) | `{days: [{day, calls, prompt_tokens, completion_tokens}]}` |
 | `POST /entries/{id}/summary` | | entry with `summary`; waits for the model |
 | `POST /entries/{id}/feedback` | `{verdict}` (keep, ad, low_value) | entry; your verdict overrides the AI's and becomes an example for that channel |
-| `GET /digests`, `POST /digests` | digest fields | `{digests}` / 201 digest |
-| `GET`/`PATCH`/`DELETE /digests/{id}` | digest fields | digest / 204 |
-| `POST /digests/{id}/run` | | 202 `{started, digest}`: generates it now in the background; the result arrives as an entry |
+| `PATCH /channels/{id} {digest}` | digest settings (see [Digests](#digests)) | channel |
+| `POST /channels/{id}/digest/run` | | 202 `{started, pending, channel}`: makes a digest (or a briefing) now, in the background |
+| `GET /feeds/{id}/catchup` | | 200 the Feed's current catch-up entry, or 204 (see [What I missed](#what-i-missed-catchup)) |
+| `POST /feeds/{id}/catchup` | | 202 `{started}`: writes a catch-up for the Feed now |
+| `POST /entries/{id}/mark-covered-read` | | `{changed}`: marks the posts a digest, briefing or catch-up covers as read |
+| `GET /digests` ... (deprecated) | | see [Deprecated `/digests` routes](#deprecated-digests-routes) |
 
 Models: a job without its own model uses the first model set among triage,
-summary and digest, then `SLUICE_AI_MODEL`. Use a model or alias with
-thinking turned off; `POST /ai/test` reports a model that only thinks.
+summary and digest, then `SLUICE_AI_MODEL`.
+
+**Thinking.** Models that think before answering (Qwen3, DeepSeek R1 and
+the like) are many times slower and can spend a reply's whole token budget
+thinking, so Sluice turns thinking off unless `thinking` is `on`:
+
+- `auto` (default) and `off` send `"chat_template_kwargs":
+  {"enable_thinking": false}`, which llama.cpp, vLLM and SGLang pass to
+  Qwen3-style chat templates. `auto` leaves it out for hosted APIs that
+  reject unknown fields (api.openai.com, Azure OpenAI, Anthropic, Google,
+  Mistral, Groq, Cohere, DeepSeek); `off` always sends it.
+- A server that answers 400 naming the field is asked again without it.
+- A server that thinks anyway (a proxy such as llama-swap may strip or
+  override the field) is asked again with the reply started by an empty
+  `<think></think>` block, which skips the thinking on servers that
+  continue a final assistant message (llama.cpp, vLLM).
+- Both are remembered per endpoint and model until the server restarts, so
+  the extra request happens once. It counts as one call.
+- `on` sends nothing and allows 4096 more tokens per reply for the thinking.
+
+Replies are read without any `<think>…</think>` block and without
+`reasoning_content`/`reasoning`; a reply that is only thinking fails with
+"the model spent its whole answer thinking", which `POST /ai/test` reports.
+`effective.thinking` in `GET /ai/settings` says what calls do: `off`, `on`,
+or `default` (a hosted API under `auto`: the model decides).
 
 **Triage** classifies new entries as `keep`, `ad` (the post exists to sell:
 sponsored posts, deal roundups, affiliate lists) or `low_value` (clickbait,
@@ -976,23 +1010,231 @@ channel; recent corrections are shown to the model as examples.
 **Summaries**: on demand, or automatically for new entries longer than
 `auto_summary_words`. Entries carry `summary`.
 
-**Digests** have `name`, `scope` (`all`, `feed` for one Feed's channels,
-`channel`, `hackernews`), `feed_id` or `channel_id` for those scopes,
-`window_hours` (24), `hour`
-(local hour to run, 7) with `utc_offset_minutes`, `every_days` (1),
-`max_items` (25) and, for Hacker News, `min_points` (100). Responses add
-`next_run_at`, `last_run_at`, `last_error`, `last_entry_id` and `running`.
-A digest is stored as an unread entry in the "Digests" channel (`kind:
-digest`, in no Feed unless you add it to one), so Miniflux and Google Reader
-clients see it too.
+### Digests
 
-- Digests of channels group the window's top entries (by score, then newest)
-  into themes with an overview. Every link is built by Sluice, not the
-  model.
-- Hacker News digests take the top stories by points in the window (at
-  most 15, from the public HN APIs; no account needed). Each story gets a
-  summary of its article and of its discussion, then an overview of the
-  whole digest.
+A channel can be read **in digest mode**: instead of each post, the channel
+sends a summary of its posts every so often, as one post of its own. Off by
+default. A digest is an ordinary entry of the channel (same `channel_id`),
+so in a Feed it is one post of that channel and the channel's weight applies
+to it as to any post.
+
+`PATCH /channels/{id} {"digest": {...}}` turns it on, changes it or turns it
+off (`{"digest": {"enabled": false}}`, or `"digest": null`). Given keys are
+merged into the current settings. Only regular channels (`kind: regular`)
+have digest mode (400 otherwise).
+
+```json
+"digest": {
+  "enabled": true,
+  "schedule": {"type": "daily", "hour": 7, "utc_offset_minutes": -360},
+  "max_posts_per_digest": 40,
+  "covers_from": "2026-12-21T13:00:00.000Z",
+  "next_run_at": "2026-12-23T13:00:00.000Z", "last_run_at": null,
+  "last_error": null, "last_entry_id": null,
+  "pending": 12, "running": false, "fallback": false
+}
+```
+
+- `schedule` is one of `{"type": "daily", "hour": 0–23, "utc_offset_minutes"}`
+  (once a day at that local hour), `{"type": "every_hours", "hours": 1–168}`
+  or `{"type": "every_posts", "count": 2–200}` (as soon as that many posts
+  are waiting). Every type takes `utc_offset_minutes` (±840, default 0),
+  used for the digest's title ("Tuesday evening digest"). Default
+  `{"type": "daily", "hour": 7}`.
+- `max_posts_per_digest` (5–100, default 40): a digest covers at most this
+  many posts; more waiting posts make several digests ("part 1 of 3"),
+  never a shorter one that leaves posts out.
+- The rest is read-only: `covers_from` (posts first seen from then on go
+  into digests: 24 hours before digest mode was turned on, so the first
+  digest catches up on the last day; older posts stay as they were),
+  `pending` (posts waiting for the next digest), `running`, `next_run_at`
+  (`null` for `every_posts`), `last_run_at`, `last_entry_id` (the newest
+  digest) and `last_error`.
+- **`fallback`**: true when the last attempt failed (no AI endpoint, the
+  daily call limit, the endpoint down...). `last_error` says why. Waiting
+  posts are then shown one by one, as without digest mode, so nothing is
+  lost; Sluice tries again within the hour (or at the next schedule point)
+  and once it succeeds they are folded into a digest.
+- `channel.digest` is `null` for a channel that never had digest mode.
+
+While digest mode is on (and not in `fallback`), the channel's posts first
+seen since `covers_from` are **not in composed Feed streams**
+(`GET /feeds/{id}/stream`, Feed previews): its digests are. In `fallback`,
+only posts already in a digest are left out. Posts stay stored, searchable
+and listed by `GET /entries` (the channel's own page). Clients that build
+their own lists (Tailrace's Today) apply the same rule:
+
+> hide an entry when its channel's `digest.enabled`, the entry has no
+> `digest`, it was first seen (`created_at`) at or after `covers_from`, and
+> either `in_digest` is set or the channel is not in `fallback`.
+
+`POST /channels/{id}/digest/run` makes a digest of the waiting posts now
+(202 `{"started": true, "pending": 12, "channel": {...}}`; `started` is
+false when nothing is waiting or one is already being written; 409 when no
+AI endpoint is configured). The schedule goes on as before.
+
+**Entries.** A digest entry carries `digest`; a post a digest covers
+carries `in_digest` (the digest entry's id, else `null`):
+
+```json
+{
+  "id": 9120, "channel_id": 12, "title": "Hacker News — Tuesday digest (23 posts)",
+  "url": "", "content": "<p>Overview…</p><h3>…</h3>…",
+  "digest": {
+    "kind": "channel",
+    "covered_ids": [9001, 9002],
+    "generated_at": "2026-12-22T13:00:04.000Z",
+    "model": "qwen3-14b",
+    "feed_id": null,
+    "overview": "Two or three sentences…",
+    "sections": [
+      {"title": "Databases", "summary": null, "items": [
+        {"entry_id": 9001, "channel_id": 12, "channel_title": "Hacker News",
+         "title": "Postgres 19 released", "url": "https://…",
+         "summary": "Postgres 19 adds …", "rank": null}
+      ]}
+    ],
+    "calls": 6, "prompt_tokens": 18000, "completion_tokens": 2400
+  },
+  "in_digest": null
+}
+```
+
+`kind` is `channel` (a channel's digest), `briefing` or `catchup` (below).
+`sections` are in reading order; every covered post is in exactly one
+section's `items`, with its own `entry_id` so a client can open it.
+`summary` of an item is that post's own summary (`null` for the
+lower-ranked posts a briefing only lists). `content` is the same as
+sanitised HTML for clients that only show HTML (Miniflux, Google Reader):
+the overview, a heading per topic with each post's summary and link, and a
+"Covered posts" list at the end. Every link is the post's own address,
+put there by Sluice, never by the model.
+
+**Read state.** Covered posts don't count in unread counts
+(`unread_count` of channels and Feeds). Marking a channel's digest read
+(any API) marks the posts it covers read too.
+`POST /entries/{id}/mark-covered-read` marks the covered posts of any
+digest, briefing or catch-up read: `{"changed": 23}`.
+
+**How a digest is written** (map, then reduce):
+
+1. *Map*: each post is summarised on its own, from its full text when
+   Sluice has it (the post's existing `summary` is reused). The model is
+   told to keep the concrete facts (names, numbers, dates, versions,
+   prices, places, short quotes), not to speculate, and to say "unclear"
+   rather than invent. Short posts go several to a call; a post whose
+   summary can't be had is represented by the start of its own text.
+2. *Reduce*: the model groups the posts into topics and writes a 2–4
+   sentence overview; Sluice then builds each topic section from the posts'
+   own summaries. A post the model's answer leaves out (or a reply that
+   isn't usable at all) is put in an "Other posts" section with its
+   summary: **a post is never dropped.** Large batches are reduced in
+   chunks within a per-call budget, and the topics merged.
+
+Every call counts against `daily_call_limit` and is recorded in
+`GET /ai/usage`; the digest's own `calls` and token counts are in its
+`digest` field. Titles read "{channel} — Tuesday digest (23 posts)" (daily),
+"{channel} — Tuesday evening digest (10 posts)" (other schedules), with
+", part 2 of 3" when split.
+
+### AI channels
+
+Two channel types are written by Sluice instead of fetched. They are
+channels (`kind: digest`, never fetched, `brand: web`), so they can be put
+in any Feed with a weight like any channel. Create them with
+`POST /channels {"spec": {"kind": "briefing", "config": {...}}, "feed_ids"?, "weight"?, "title"?}`
+(`{"spec": {"config": {"kind": "briefing", "config": {...}}}}` works too)
+and change them with `PATCH /channels/{id} {config}` (merged, validated;
+400 for bad values). They have no `url` to fetch: `url` is
+`sluice:briefing/all`, `sluice:briefing/feed/{id}` or `sluice:catchup`.
+
+#### Morning briefing (`briefing`)
+
+One post a day at a set hour summarising what came in since the previous
+briefing (the last 24 hours for the first one), across one Feed or all your
+channels. Config:
+
+```json
+{"feed_id": 5, "hour": 7, "utc_offset_minutes": -360, "max_posts": 60}
+```
+
+`feed_id` `null` means all regular channels. `max_posts` (10–150, default
+60) posts get a summary; the rest are still listed (title and link, in an
+"Also in this period" section). Posts are ranked by how many channels
+carried the story (duplicates found by dedup), then rule score and the
+source's engagement; the top five form "Top stories", the others are
+grouped by topic as in a digest. Covered posts are not marked or hidden:
+a briefing is an overview, the posts stay in their channels. Its `digest`
+field has `kind: "briefing"`, items carry `rank` (1 = top story), and
+`channel.digest` shows its schedule state (`next_run_at`, `last_error`...;
+read-only: change the hour through `config`). Default title "Morning
+briefing" (or "Morning briefing: {Feed}"); 409 if you already have a
+briefing for that Feed (or for all channels).
+`POST /channels/{id}/digest/run` writes one now.
+
+#### What I missed (`catchup`)
+
+A catch-up written when you come back to a Feed after a while with a lot
+unread. One "What I missed" channel serves every Feed (409 for a second
+one). Config:
+
+```json
+{"away_hours": 36, "min_unread": 30, "max_posts": 80}
+```
+
+You count as away from a Feed when nothing in it was marked read for
+`away_hours` (1–720, default 36) and at least `min_unread` (5–1000,
+default 30) of its posts are unread. Posts already in a channel digest are
+represented by that digest.
+
+- **`GET /feeds/{id}/catchup`**: 200 with the Feed's current catch-up (an
+  unread catch-up entry for that Feed written in the last `away_hours`), or
+  204 with a `Sluice-Catchup` header saying why there is none:
+  `generating` (being written now; ask again in a little while: a call
+  that finds you away starts it), `not-needed`, `not-configured` (no "What
+  I missed" channel) or `no-ai`. Tailrace shows the entry at the top of
+  the Feed.
+- **`POST /feeds/{id}/catchup`**: writes one now whatever the away rule
+  says (202 `{"started": bool}`; 409 without a "What I missed" channel or
+  AI endpoint).
+
+The entry's `digest` has `kind: "catchup"` and `feed_id`; it is ranked
+like a briefing. `covered_ids` are the unread posts it covers:
+`POST /entries/{id}/mark-covered-read` ("Mark all covered as read").
+
+### Deprecated `/digests` routes
+
+Digest jobs (`/digests`, scopes `all`, `feed`, `channel`, `hackernews`)
+are replaced by digest mode and briefing channels. The routes still work in
+this version and will be removed in the next:
+
+| Method and path | Now |
+|---|---|
+| `GET /digests`, `GET /digests/{id}` | the old jobs as before, each with `deprecated: true` and `migrated_to: {"type": "channel_digest" or "briefing", "channel_id"}`; schedule fields (`next_run_at`, `last_run_at`, `last_error`, `last_entry_id`, `running`, `enabled`) are those of the channel it became |
+| `POST /digests` | creates the equivalent (below) and answers 201 in the old shape |
+| `PATCH /digests/{id}` | `enabled`, `hour`, `utc_offset_minutes`, `every_days` and `max_items` change the equivalent; other fields are ignored |
+| `DELETE /digests/{id}` | 204; turns the channel's digest mode off, or disables the briefing channel (its posts stay) |
+| `POST /digests/{id}/run` | runs the equivalent: 202 `{started, digest}` |
+
+**Migration of existing digests** (on the first start of this version, and
+for every `POST /digests` since):
+
+- `channel` scope: digest mode on that channel, with schedule `daily` at the
+  job's hour and offset (`every_hours: 24 × every_days` when it ran less
+  often than daily), `max_posts_per_digest` = `max_items` (5–100), enabled
+  as the job was. A channel that already had digest settings keeps them.
+- `hackernews` scope: digest mode, as above, on your Hacker News channel
+  (the first `hackernews` channel, else a feed from `news.ycombinator.com`
+  or `hnrss.org`); without one, a briefing channel for all channels.
+- `all` and `feed` scopes: a briefing channel for all channels or for that
+  Feed, titled with the job's name, at the job's hour; a briefing that
+  already exists for the same scope is reused.
+- Digests written before stay where they are: entries of the "Digests"
+  pseudo-channel (`kind: digest`, `channel_type: rss`, url
+  `sluice:digests`), unread or read as they were, readable through
+  `GET /entries?channel_id=` and sync. Nothing new is written there.
+  Tailrace no longer lists it in its navigation; it is still under
+  Channels.
 
 ### OPML
 

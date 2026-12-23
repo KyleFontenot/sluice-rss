@@ -387,7 +387,7 @@ impl Store {
     pub async fn unread_stats(&self, user_id: i64) -> Result<Vec<(i64, i64, String)>> {
         Ok(sqlx::query_as(
             "SELECT channel_id, count(*), max(created_at) FROM entries
-             WHERE user_id = ? AND status = 'unread' GROUP BY channel_id",
+             WHERE user_id = ? AND status = 'unread' AND in_digest IS NULL GROUP BY channel_id",
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -408,7 +408,9 @@ impl Store {
     pub async fn entry_counts(&self, user_id: i64) -> Result<UnreadCounts> {
         let rows: Vec<(i64, String, i64)> = sqlx::query_as(
             "SELECT channel_id, status, count(*) FROM entries
-             WHERE user_id = ? AND status IN ('unread', 'read') GROUP BY channel_id, status",
+             WHERE user_id = ? AND status IN ('unread', 'read')
+               AND NOT (status = 'unread' AND in_digest IS NOT NULL)
+             GROUP BY channel_id, status",
         )
         .bind(user_id)
         .fetch_all(&self.pool)

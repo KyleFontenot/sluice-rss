@@ -845,17 +845,6 @@ async fn migration_0008_turns_categories_into_feeds() {
             (4, "hackernews".into(), None, None),
         ]
     );
-    let wood = store.digest(1, 1).await.unwrap();
-    let tech = store.digest(1, 2).await.unwrap();
-    let ids = |found: Vec<(Entry, String)>| found.iter().map(|(e, _)| e.id).collect::<Vec<_>>();
-    let mut tech_ids = ids(store.digest_entries(&tech, "2000-01-01").await.unwrap());
-    tech_ids.sort_unstable();
-    assert_eq!(tech_ids, [1, 2, 3]);
-    assert_eq!(
-        ids(store.digest_entries(&wood, "2000-01-01").await.unwrap()),
-        [5]
-    );
-
     // Retention: category policies now sit on the category's channels, under
     // their own settings; effective values are what they were.
     let effective = |id| {
@@ -898,6 +887,20 @@ async fn migration_0008_turns_categories_into_feeds() {
                 .len(),
             n,
             "{kind}"
+        );
+    }
+
+    // Migration 0019 then turned them into digest mode (channel scope) and
+    // briefing channels (the rest; no Hacker News channel here).
+    store.migrate_legacy_digests().await.unwrap();
+    assert_eq!(store.digest_migrated_to(1).await.unwrap(), Some(3));
+    assert!(store.channel_digest(3).await.unwrap().unwrap().enabled);
+    for id in [2, 3, 4] {
+        let to = store.digest_migrated_to(id).await.unwrap().unwrap();
+        let c = store.channel(1, to).await.unwrap();
+        assert_eq!(
+            (c.kind.as_str(), c.channel_type.as_str()),
+            ("digest", "briefing")
         );
     }
     assert!(store.latest_seq(1).await.unwrap() > last_seq_before);
@@ -1031,6 +1034,7 @@ async fn stream_posts_page_by_key_even_within_one_second() {
             100,
             StreamFilter {
                 hide_confidence: Some(0.8),
+                ..StreamFilter::default()
             },
         )
         .await

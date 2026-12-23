@@ -33,8 +33,8 @@ use sluice_compose::{
     ChannelInput, MemorySource, Order, Post, PostSource, Settings, State as ComposeState,
 };
 use sluice_store::{
-    Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed, Membership, Store, StreamFilter,
-    StreamPost,
+    DigestHide, Direction, Entry, EntryFilter, EntryOrder, EntryStatus, Feed, Membership, Store,
+    StreamFilter, StreamPost,
 };
 
 use crate::AppState;
@@ -118,6 +118,8 @@ impl Composition {
             .partition(|m| card_channels.contains(&m.channel_id));
         let cards = cards.iter().map(|m| m.channel_id).collect();
         let ai = state.store.ai_settings(user_id).await?;
+        // Channels in digest mode show their digests instead of their posts.
+        let digests = state.store.channel_digests(user_id).await?;
         let mut inputs = Vec::with_capacity(memberships.len());
         for m in &memberships {
             inputs.push(ChannelInput {
@@ -138,6 +140,15 @@ impl Composition {
                     .unwrap_or_else(|| ai.triage_mode.clone());
                 let filter = StreamFilter {
                     hide_confidence: (mode == "hide").then_some(ai.hide_confidence),
+                    digest: digests
+                        .get(&m.channel_id)
+                        .filter(|d| d.enabled)
+                        .and_then(|d| {
+                            Some(DigestHide {
+                                from: sluice_core::time::parse(&d.covers_from)?.timestamp(),
+                                show_pending: d.fallback(),
+                            })
+                        }),
                 };
                 (m.channel_id, filter)
             })
@@ -183,6 +194,10 @@ impl Composition {
                 .and_then(|f| f.hide_confidence)
                 .map_or(u64::MAX, f64::to_bits);
             eat(&hide.to_le_bytes());
+            if let Some(d) = self.filters.get(&c.id).and_then(|f| f.digest) {
+                eat(&d.from.to_le_bytes());
+                eat(&[u8::from(d.show_pending)]);
+            }
         }
         h
     }

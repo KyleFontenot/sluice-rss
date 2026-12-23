@@ -111,7 +111,8 @@ impl Store {
                     f.allow_quantity_overflow,
                     (SELECT count(*) FROM feed_channels fc WHERE fc.feed_id = f.id) AS channel_count,
                     (SELECT count(*) FROM entries e JOIN feed_channels fc ON fc.channel_id = e.channel_id
-                      WHERE fc.feed_id = f.id AND e.status = 'unread') AS unread_count
+                      WHERE fc.feed_id = f.id AND e.status = 'unread'
+                        AND e.in_digest IS NULL) AS unread_count
              FROM feeds f WHERE f.user_id = ? ORDER BY f.position, f.title COLLATE NOCASE, f.id",
         )
         .bind(user_id)
