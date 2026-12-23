@@ -4,6 +4,7 @@
 mod ai;
 mod changes;
 mod channels;
+mod digests;
 mod entries;
 mod feeds;
 mod icons;
@@ -25,6 +26,11 @@ pub use ai::{
     TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
 };
 pub use channels::{ChannelUpdate, UnreadCounts};
+pub use digests::{
+    BRIEFING_MAX_POSTS, BRIEFING_TYPE, CATCHUP_TYPE, CATCHUP_URL, ChannelDigest, DEFAULT_MAX_POSTS,
+    DigestMeta, DigestPatch, DigestPost, DigestSchedule, DigestSection, FIRST_DIGEST_HOURS,
+    MigratedTo, NewGeneratedEntry, RETRY_MINUTES, RankedPost, briefing_url, next_local_hour,
+};
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
 pub use integrations::{REDDIT_CLIENT_ID, REDDIT_DEVICE_ID};
@@ -33,7 +39,7 @@ pub use newsletters::{InboundSettings, NOTICES_KEPT, NewNotice, Notice};
 pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
 pub use saved::{NewPage, SAVED_CHANNEL_URL};
-pub use stream::{StreamFilter, StreamPost};
+pub use stream::{DigestHide, StreamFilter, StreamPost};
 pub use videos::{SHORT_REASON, ShortsScope, VideoCandidate};
 
 use std::path::Path;
@@ -130,7 +136,10 @@ impl Store {
 
         MIGRATOR.run(&pool).await?;
         tracing::debug!("database migrations applied");
-        Ok(Self { pool })
+        let store = Self { pool };
+        // Old digest jobs become digest mode or briefing channels (0016).
+        store.migrate_legacy_digests().await?;
+        Ok(store)
     }
 
     pub fn pool(&self) -> &SqlitePool {

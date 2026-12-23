@@ -1,14 +1,17 @@
 //! Bring-your-own-LLM features for Sluice: triage of new entries (keep, ad,
-//! low value), entry summaries, and digests of feeds or Hacker News.
+//! low value), entry summaries, channel digests (digest mode), and the AI
+//! channels: morning briefings and "What I missed" catch-ups.
 //!
 //! Sluice only calls an OpenAI-compatible endpoint it is given. With none
 //! configured every feature here is off and the rest of Sluice is unaffected;
 //! when the endpoint is down, entries stay visible and are retried later.
 
+pub mod briefing;
+pub mod catchup;
 pub mod client;
-pub mod digest;
-pub mod hn;
+pub mod digests;
 pub mod json;
+pub mod mapreduce;
 pub mod summary;
 pub mod triage;
 
@@ -18,10 +21,11 @@ use std::time::Duration;
 
 use sluice_core::config::AiDefaults;
 use sluice_core::time;
-use sluice_sources::Fetcher;
-use sluice_store::{AiSettings, Digest, Entry, NewDigestEntry, Store, TriageCandidate};
+use sluice_store::{AiSettings, Entry, Store, TriageCandidate};
 use tokio::sync::{Notify, watch};
 
+pub use briefing::BriefingConfig;
+pub use catchup::{Catchup, CatchupConfig};
 pub use client::{AiError, Completion, Endpoint, LlmClient};
 
 /// Entries sent to the model in one triage call.
@@ -34,8 +38,6 @@ const MAX_ATTEMPTS: i64 = 5;
 const TICK: Duration = Duration::from_secs(30);
 /// Triage never reaches further back than this, whatever the settings say.
 const LOOKBACK_HOURS: i64 = 48;
-/// Most Hacker News stories in one digest (each costs a model call).
-const HN_MAX_STORIES: usize = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Job {
@@ -45,7 +47,7 @@ pub enum Job {
 }
 
 impl Job {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Triage => "triage",
             Self::Summary => "summaries",
@@ -96,12 +98,14 @@ pub struct PassReport {
 pub struct Ai {
     store: Store,
     client: LlmClient,
-    fetcher: Fetcher,
     defaults: AiDefaults,
     wake: Notify,
     started: String,
-    /// Digests being generated now.
-    running: Mutex<HashSet<i64>>,
+    /// Digests, briefings and catch-ups being written now
+    /// (`channel:{id}`, `catchup:{feed id}`).
+    running: Mutex<HashSet<String>>,
+    /// When a Feed's catch-up last failed.
+    catchup_failures: Mutex<HashMap<i64, std::time::Instant>>,
 }
 
 impl Ai {
@@ -109,11 +113,11 @@ impl Ai {
         Arc::new(Self {
             store,
             client: LlmClient::new(),
-            fetcher: Fetcher::new().expect("HTTP client"),
             defaults,
             wake: Notify::new(),
             started: time::now_string(),
             running: Mutex::default(),
+            catchup_failures: Mutex::default(),
         })
     }
 
@@ -123,13 +127,6 @@ impl Ai {
 
     pub fn defaults(&self) -> &AiDefaults {
         &self.defaults
-    }
-
-    pub fn is_running(&self, digest_id: i64) -> bool {
-        self.running
-            .lock()
-            .map(|r| r.contains(&digest_id))
-            .unwrap_or(false)
     }
 
     pub async fn resolve(&self, user_id: i64) -> Result<Resolved, AiError> {
@@ -443,167 +440,8 @@ impl Ai {
         Ok(())
     }
 
-    /// Generates a digest now and stores it as an entry.
-    pub async fn run_digest(&self, d: &Digest) -> Result<Entry, AiError> {
-        let r = self.resolve(d.user_id).await?;
-        let since = time::format(time::now() - chrono::Duration::hours(d.window_hours));
-        let date = (time::now() + chrono::Duration::minutes(d.utc_offset_minutes))
-            .format("%b %-d")
-            .to_string();
-        let title = format!("{}: {date}", d.name);
-        let (content, url) = if d.scope == "hackernews" {
-            (
-                self.hn_digest(&r, d).await?,
-                "https://news.ycombinator.com/".to_owned(),
-            )
-        } else {
-            let found = self.store.digest_entries(d, &since).await?;
-            if found.is_empty() {
-                (
-                    "<p>Nothing new in this digest's channels during this period.</p>".to_owned(),
-                    String::new(),
-                )
-            } else {
-                let items: Vec<digest::DigestItem> = found
-                    .into_iter()
-                    .map(|(e, feed)| digest::DigestItem {
-                        title: sluice_sources::social::title_for_clients(
-                            &e.title, &e.content, &e.url,
-                        ),
-                        feed,
-                        url: e.url,
-                        content: e.content,
-                        summary: e.summary,
-                    })
-                    .collect();
-                let prompt = digest::feed_prompt(&d.name, &items);
-                let c = self
-                    .call(
-                        d.user_id,
-                        &r,
-                        Job::Digest,
-                        digest::FEED_SYSTEM,
-                        &prompt,
-                        1500,
-                    )
-                    .await?;
-                (digest::render_feed(&c.text, &items), String::new())
-            }
-        };
-        let content = ammonia::clean(&content);
-        let entry = self
-            .store
-            .add_digest_entry(
-                d.user_id,
-                &NewDigestEntry {
-                    title,
-                    content,
-                    url,
-                },
-            )
-            .await?;
-        Ok(entry)
-    }
-
-    async fn hn_digest(&self, r: &Resolved, d: &Digest) -> Result<String, AiError> {
-        let limit = usize::try_from(d.max_items)
-            .unwrap_or(10)
-            .min(HN_MAX_STORIES);
-        let stories = hn::top_stories(&self.fetcher, d.window_hours, d.min_points, limit)
-            .await
-            .map_err(|e| AiError::Network(format!("Hacker News: {e}")))?;
-        if stories.is_empty() {
-            return Ok(
-                "<p>No Hacker News stories reached the score threshold in this period.</p>".into(),
-            );
-        }
-        let mut done = Vec::new();
-        for story in stories {
-            let article = match &story.url {
-                Some(url) => hn::article(&self.fetcher, url).await,
-                None => None,
-            };
-            let discussion = hn::discussion(&self.fetcher, &story.id)
-                .await
-                .unwrap_or_default();
-            let prompt = digest::story_prompt(&story, article.as_deref(), &discussion);
-            let (summary, talk) = match self
-                .call(
-                    d.user_id,
-                    r,
-                    Job::Digest,
-                    digest::STORY_SYSTEM,
-                    &prompt,
-                    400,
-                )
-                .await
-            {
-                Ok(c) => digest::parse_story(&c.text),
-                Err(e) if e.is_transient() || matches!(e, AiError::DailyLimit(_)) => return Err(e),
-                Err(e) => {
-                    tracing::debug!(story = %story.id, error = %e, "story summary failed");
-                    (String::new(), String::new())
-                }
-            };
-            done.push((story, summary, talk));
-        }
-        let overview = match self
-            .call(
-                d.user_id,
-                r,
-                Job::Digest,
-                digest::OVERVIEW_SYSTEM,
-                &digest::overview_prompt(&done),
-                400,
-            )
-            .await
-        {
-            Ok(c) => summary::clean(&c.text),
-            Err(e) if e.is_transient() || matches!(e, AiError::DailyLimit(_)) => return Err(e),
-            Err(_) => String::new(),
-        };
-        Ok(digest::render_hn(&overview, &done))
-    }
-
-    /// Starts a digest in the background. False when it's already running.
-    pub fn start_digest(self: &Arc<Self>, d: Digest) -> bool {
-        {
-            let Ok(mut running) = self.running.lock() else {
-                return false;
-            };
-            if !running.insert(d.id) {
-                return false;
-            }
-        }
-        let ai = Arc::clone(self);
-        tokio::spawn(async move {
-            let result = ai.run_digest(&d).await;
-            let (entry_id, error) = match &result {
-                Ok(e) => {
-                    tracing::info!(digest_id = d.id, entry_id = e.id, "digest generated");
-                    (Some(e.id), None)
-                }
-                Err(e) => {
-                    tracing::warn!(digest_id = d.id, error = %e, "digest failed");
-                    (None, Some(e.to_string()))
-                }
-            };
-            if let Err(e) = ai
-                .store
-                .finish_digest_run(&d, entry_id, error.as_deref())
-                .await
-            {
-                tracing::error!(digest_id = d.id, error = %e, "could not record digest run");
-            }
-            if let Ok(mut running) = ai.running.lock() {
-                running.remove(&d.id);
-            }
-        });
-        true
-    }
-
-    /// Runs until `shutdown` turns true: triage passes for every user and
-    /// digests that are due.
+    /// Runs until `shutdown` turns true: triage passes for every user, and
+    /// the digests and briefings that are due.
     pub async fn run(self: Arc<Self>, mut shutdown: watch::Receiver<bool>) {
         tracing::info!(
             server_endpoint = self.defaults.base_url.is_some(),
@@ -615,14 +453,7 @@ impl Ai {
             if *shutdown.borrow() {
                 break;
             }
-            match self.store.due_digests().await {
-                Ok(due) => {
-                    for d in due {
-                        self.start_digest(d);
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "could not list due digests"),
-            }
+            self.start_due_digests().await;
             let users = self.store.user_ids().await.unwrap_or_default();
             for user_id in users {
                 if paused_until

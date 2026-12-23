@@ -12,7 +12,8 @@ macro_rules! columns {
      e.status, e.starred, e.comments_url, e.enclosures, e.filtered_reason, e.duplicate_of, \
      e.score, e.skip_ai, e.full_text_at, e.pruned_at, e.saved_at, e.ai_state, e.ai_verdict, \
      e.ai_confidence, e.ai_reason, e.summary, e.engagement, e.thin, e.full_text_attempts, \
-     e.author_avatar, e.author_handle, e.social, e.comment_count, e.video_kind, e.duration_seconds"
+     e.author_avatar, e.author_handle, e.social, e.comment_count, e.video_kind, e.duration_seconds, \
+     e.digest_meta, e.in_digest"
     };
 }
 
@@ -706,7 +707,18 @@ impl Store {
             qb.push(" OR starred != ").push_bind(st);
         }
         qb.push(")");
-        Ok(qb.build().execute(&self.pool).await?.rows_affected())
+        let changed = qb.build().execute(&self.pool).await?.rows_affected();
+        if status == Some(EntryStatus::Read) {
+            // Reading a channel's digest reads the posts it covers.
+            let mut qb =
+                QueryBuilder::<Sqlite>::new("UPDATE entries SET status = 'read', changed_at = ");
+            qb.push_bind(time::now_string());
+            qb.push(" WHERE user_id = ").push_bind(user_id);
+            qb.push(" AND status = 'unread'");
+            push_id_list(&mut qb, "in_digest", ids);
+            qb.build().execute(&self.pool).await?;
+        }
+        Ok(changed)
     }
 
     /// Marks unread entries in `scope` as read. With `before`, only entries

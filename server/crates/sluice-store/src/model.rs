@@ -277,6 +277,11 @@ pub struct Entry {
     pub video_kind: Option<String>,
     /// YouTube videos: the length, when known.
     pub duration_seconds: Option<i64>,
+    /// A digest, briefing or catch-up: what it covers (JSON, see
+    /// [`crate::DigestMeta`]).
+    pub digest_meta: Option<String>,
+    /// A post covered by a channel digest: that digest's entry.
+    pub in_digest: Option<i64>,
 }
 
 impl Entry {
@@ -469,6 +474,8 @@ mod tests {
             social: false,
             video_kind: None,
             duration_seconds: None,
+            digest_meta: None,
+            in_digest: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

@@ -2,7 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 use sluice_core::time;
-use sqlx::{QueryBuilder, Sqlite};
 
 use crate::{Channel, DIGEST_KIND, Entry, Result, Store, StoreError};
 
@@ -615,41 +614,6 @@ impl Store {
         Ok(())
     }
 
-    /// Enabled digests whose time has come, across all users.
-    pub async fn due_digests(&self) -> Result<Vec<Digest>> {
-        Ok(sqlx::query_as::<_, Digest>(concat!(
-            "SELECT ",
-            digest_columns!(),
-            " FROM digests WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at"
-        ))
-        .bind(time::now_string())
-        .fetch_all(&self.pool)
-        .await?)
-    }
-
-    /// Records a run (successful or not) and schedules the next one.
-    pub async fn finish_digest_run(
-        &self,
-        d: &Digest,
-        entry_id: Option<i64>,
-        error: Option<&str>,
-    ) -> Result<()> {
-        let now = time::now();
-        sqlx::query(
-            "UPDATE digests SET last_run_at = ?, last_error = ?,
-                    last_entry_id = COALESCE(?, last_entry_id), next_run_at = ?
-             WHERE id = ?",
-        )
-        .bind(time::format(now))
-        .bind(error)
-        .bind(entry_id)
-        .bind(next_digest_run(d, now, true))
-        .bind(d.id)
-        .execute(&self.pool)
-        .await?;
-        Ok(())
-    }
-
     /// The user's "Digests" channel, created on first use. It is in no Feed.
     pub async fn digest_channel(&self, user_id: i64) -> Result<Channel> {
         if let Some(channel) = self.channel_by_url(user_id, DIGEST_CHANNEL_URL).await? {
@@ -691,42 +655,6 @@ impl Store {
         .fetch_one(&self.pool)
         .await?;
         self.entry(user_id, id).await
-    }
-
-    /// Entries for a digest: first seen within the window, visible, from the
-    /// scope's channels; highest score first, then newest. Returns each with
-    /// its channel's title.
-    pub async fn digest_entries(&self, d: &Digest, since: &str) -> Result<Vec<(Entry, String)>> {
-        let mut qb = QueryBuilder::<Sqlite>::new(
-            "SELECT e.id, COALESCE(NULLIF(c.title, ''), c.site_url, c.feed_url)
-             FROM entries e JOIN channels c ON c.id = e.channel_id
-             WHERE e.user_id = ",
-        );
-        qb.push_bind(d.user_id);
-        qb.push(" AND c.kind = 'feed' AND e.status != 'removed' AND e.created_at >= ")
-            .push_bind(since.to_owned());
-        match d.scope.as_str() {
-            "channel" => {
-                qb.push(" AND e.channel_id = ")
-                    .push_bind(d.channel_id.unwrap_or(0));
-            }
-            "feed" => {
-                qb.push(
-                    " AND e.channel_id IN (SELECT channel_id FROM feed_channels WHERE feed_id = ",
-                )
-                .push_bind(d.feed_id.unwrap_or(0))
-                .push(")");
-            }
-            _ => {}
-        }
-        qb.push(" ORDER BY e.score DESC, e.starred DESC, COALESCE(e.published_at, e.created_at) DESC LIMIT ")
-            .push_bind(d.max_items);
-        let rows: Vec<(i64, String)> = qb.build_query_as().fetch_all(&self.pool).await?;
-        let mut out = Vec::with_capacity(rows.len());
-        for (id, channel_title) in rows {
-            out.push((self.entry(d.user_id, id).await?, channel_title));
-        }
-        Ok(out)
     }
 }
 

@@ -23,6 +23,28 @@ pub struct StreamFilter {
     /// `Some(c)`: leave out entries the AI judged an ad or low value with
     /// confidence ≥ `c` (AI triage `hide` within this Feed).
     pub hide_confidence: Option<f64>,
+    /// The channel is in digest mode: its posts give way to its digests.
+    pub digest: Option<DigestHide>,
+}
+
+/// How a channel in digest mode hides its posts: those first seen at or
+/// after `from` (unix seconds) that are in a digest, and, unless
+/// `show_pending` (fallback after a failed digest), those still waiting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DigestHide {
+    pub from: i64,
+    pub show_pending: bool,
+}
+
+impl StreamFilter {
+    /// The `created_at` from which posts may be hidden (far future: none)
+    /// and whether waiting posts are shown.
+    fn digest_binds(&self) -> (String, i64) {
+        match self.digest {
+            Some(d) => (secs_string(d.from), i64::from(d.show_pending)),
+            None => ("9999".to_owned(), 1),
+        }
+    }
 }
 
 // Removed entries (filtered, duplicates, pruned) are never shown.
@@ -30,7 +52,9 @@ macro_rules! posts_sql {
     ($hide:literal, $range:literal, $limit:literal) => {
         concat!(
             "SELECT id, published_at, score, engagement FROM entries
-             WHERE channel_id = ? AND status != 'removed' AND published_at IS NOT NULL",
+             WHERE channel_id = ? AND status != 'removed' AND published_at IS NOT NULL
+               AND NOT (digest_meta IS NULL AND created_at >= ?
+                        AND (in_digest IS NOT NULL OR ? = 0))",
             $hide,
             $range,
             " ORDER BY published_at DESC, id DESC",
@@ -115,7 +139,11 @@ impl Store {
                 (false, true) => NO_HIDE_BEFORE_SQL,
                 (true, true) => HIDE_BEFORE_SQL,
             };
-            let mut q = sqlx::query_as::<_, Row>(sql).bind(channel_id);
+            let (from, show) = filter.digest_binds();
+            let mut q = sqlx::query_as::<_, Row>(sql)
+                .bind(channel_id)
+                .bind(from)
+                .bind(show);
             if let Some(c) = filter.hide_confidence {
                 q = q.bind(c);
             }
@@ -133,7 +161,9 @@ impl Store {
                 } else {
                     NO_HIDE_SECOND_SQL
                 })
-                .bind(channel_id);
+                .bind(channel_id)
+                .bind(filter.digest_binds().0)
+                .bind(filter.digest_binds().1);
                 if let Some(c) = filter.hide_confidence {
                     q = q.bind(c);
                 }
@@ -177,7 +207,9 @@ impl Store {
         } else {
             NO_HIDE_SECOND_SQL
         })
-        .bind(channel_id);
+        .bind(channel_id)
+        .bind(filter.digest_binds().0)
+        .bind(filter.digest_binds().1);
         if let Some(c) = filter.hide_confidence {
             q = q.bind(c);
         }

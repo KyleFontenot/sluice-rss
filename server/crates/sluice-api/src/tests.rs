@@ -1650,7 +1650,8 @@ async fn ai_triage_summaries_feedback_and_digests() {
         "Noise cancelling plays an inverse wave."
     );
 
-    // Feed digests: themes from the model, links from Sluice.
+    // The old digest routes still work (deprecated): a channel digest
+    // becomes digest mode on that channel.
     let (status, digest) = t
         .json(
             Method::POST,
@@ -1660,6 +1661,8 @@ async fn ai_triage_summaries_feedback_and_digests() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{digest}");
+    assert_eq!(digest["deprecated"], true);
+    assert_eq!(digest["migrated_to"]["type"], "channel_digest");
     assert!(
         digest["next_run_at"]
             .as_str()
@@ -1675,25 +1678,36 @@ async fn ai_triage_summaries_feedback_and_digests() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let d = t
-        .store
-        .digest(1, digest["id"].as_i64().unwrap())
-        .await
-        .unwrap();
-    let entry = t.ai.run_digest(&d).await.unwrap();
-    assert!(entry.title.starts_with("Gadgets: "));
-    assert!(entry.content.contains("<h3>Audio</h3>"));
+    let feed_id = feed["id"].as_i64().unwrap();
+    let written = t.ai.run_channel_digest(1, feed_id).await.unwrap();
+    assert_eq!(written.len(), 1);
+    let entry = &written[0];
+    // The rescued deal post and the explainer.
+    assert!(entry.title.contains("digest (2 posts)"), "{}", entry.title);
     assert!(entry.content.contains("Gadgets were in the news."));
+    // The model put one post in a topic; the other isn't dropped.
+    assert!(entry.content.contains("<h3>Audio</h3>"));
+    assert!(entry.content.contains("<h3>Other posts</h3>"));
+    // The post's own summary and link, put there by Sluice.
+    assert!(
+        entry
+            .content
+            .contains("Noise cancelling plays an inverse wave.")
+    );
+    assert!(entry.content.contains("https://gadgets.example/anc"));
     let (_, feeds) = t
         .json(Method::GET, "/api/v1/channels", &auth, Value::Null)
         .await;
-    assert!(
-        feeds["channels"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|f| f["kind"] == "digest" && f["unread_count"] == 1)
-    );
+    let channel = feeds["channels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == feed["id"])
+        .unwrap()
+        .clone();
+    // The covered post doesn't count as unread; the digest does.
+    assert_eq!(channel["unread_count"], 1, "{channel}");
+    assert_eq!(channel["digest"]["enabled"], true);
     let (_, usage) = t
         .json(Method::GET, "/api/v1/ai/usage", &auth, Value::Null)
         .await;

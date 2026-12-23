@@ -11,6 +11,7 @@ mod ai;
 mod auth;
 mod channels_api;
 mod curation;
+mod digests_api;
 mod error;
 mod greader;
 mod miniflux;
@@ -119,6 +120,8 @@ async fn healthz(State(state): State<AppState>) -> Response {
 mod tests;
 #[cfg(test)]
 mod tests_channels;
+#[cfg(test)]
+mod tests_digests;
 #[cfg(test)]
 mod tests_newsletters;
 #[cfg(test)]

@@ -1,13 +1,12 @@
 //! Native API for AI features: settings, connection test, usage, entry
-//! summaries and feedback, and digests.
+//! summaries and feedback. Digests are in `digests_api`.
 
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sluice_store::{AiSettings, Digest, DigestInput, TRIAGE_MODES};
+use sluice_store::{AiSettings, TRIAGE_MODES};
 
 use crate::AppState;
 use crate::error::{ApiError, ApiResult};
@@ -20,12 +19,6 @@ pub fn router() -> Router<AppState> {
         .route("/ai/usage", get(usage))
         .route("/entries/{id}/summary", post(summarize))
         .route("/entries/{id}/feedback", post(feedback))
-        .route("/digests", get(list_digests).post(create_digest))
-        .route(
-            "/digests/{id}",
-            get(get_digest).patch(update_digest).delete(delete_digest),
-        )
-        .route("/digests/{id}/run", post(run_digest))
 }
 
 // ---- settings ----------------------------------------------------------------
@@ -205,93 +198,4 @@ async fn feedback(
     let entry = state.store.entry(user.id(), id).await?;
     let mut list = entries_json(&state, std::slice::from_ref(&entry)).await?;
     Ok(Json(list.remove(0)))
-}
-
-// ---- digests ---------------------------------------------------------------------
-
-fn digest_json(state: &AppState, d: &Digest) -> Value {
-    let mut v = serde_json::to_value(d).unwrap_or_default();
-    v["running"] = json!(state.ai.is_running(d.id));
-    v
-}
-
-fn conflict_is_bad_request(e: sluice_store::StoreError) -> ApiError {
-    match e {
-        sluice_store::StoreError::Conflict(m) => ApiError::bad_request(m),
-        other => other.into(),
-    }
-}
-
-async fn list_digests(State(state): State<AppState>, user: NativeUser) -> ApiResult<Json<Value>> {
-    let list: Vec<Value> = state
-        .store
-        .digests(user.id())
-        .await?
-        .iter()
-        .map(|d| digest_json(&state, d))
-        .collect();
-    Ok(Json(json!({ "digests": list })))
-}
-
-async fn get_digest(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<Json<Value>> {
-    let d = state.store.digest(user.id(), id).await?;
-    Ok(Json(digest_json(&state, &d)))
-}
-
-async fn create_digest(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Json(body): Json<DigestInput>,
-) -> ApiResult<(StatusCode, Json<Value>)> {
-    let d = state
-        .store
-        .create_digest(user.id(), body)
-        .await
-        .map_err(conflict_is_bad_request)?;
-    Ok((StatusCode::CREATED, Json(digest_json(&state, &d))))
-}
-
-async fn update_digest(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-    Json(body): Json<DigestInput>,
-) -> ApiResult<Json<Value>> {
-    let d = state
-        .store
-        .update_digest(user.id(), id, body)
-        .await
-        .map_err(conflict_is_bad_request)?;
-    Ok(Json(digest_json(&state, &d)))
-}
-
-async fn delete_digest(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<StatusCode> {
-    state.store.delete_digest(user.id(), id).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// Generates a digest now, in the background: the result arrives as a new
-/// entry in the Digests feed (and through sync). 409 when AI isn't set up.
-async fn run_digest(
-    State(state): State<AppState>,
-    user: NativeUser,
-    Path(id): Path<i64>,
-) -> ApiResult<(StatusCode, Json<Value>)> {
-    let d = state.store.digest(user.id(), id).await?;
-    if state.ai.resolve(user.id()).await?.endpoint.is_none() {
-        return Err(sluice_ai::AiError::NotConfigured.into());
-    }
-    let started = state.ai.start_digest(d.clone());
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(json!({ "started": started, "digest": digest_json(&state, &d) })),
-    ))
 }
