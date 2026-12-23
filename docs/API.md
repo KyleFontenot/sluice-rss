@@ -474,8 +474,11 @@ of the same name in Apple's directory; when there is none the lookup says
 so) and a search for a show's name lists podcasts from the iTunes search
 API. Entries keep their audio enclosure, `duration_seconds`, artwork,
 `episode`/`season`, and `chapters_url` for `GET /entries/{id}/chapters`.
-A plain feed URL can be added as `rss` too; the player works for any entry
-with an audio enclosure.
+A plain feed address (typed, or found on a site's page) resolves to
+`podcast` when the feed is a podcast: Apple's `itunes` namespace and an
+audio episode, or audio enclosures on most items (video feeds stay `rss`).
+A feed can still be added as `rss` by sending that config; the player works
+for any entry with an audio enclosure.
 
 **Letterboxd (`letterboxd`).** `letterboxd.com/{username}/rss/`: diary
 entries and reviews (title "Film (Year)", the poster as the image, stars

@@ -246,10 +246,20 @@ pub(crate) async fn resolve_url(
     .await?;
     if !body.looks_like_html() {
         let parsed = parse(&body.bytes, &body.url, Flavor::Plain)?;
-        return Ok(ChannelSpec {
-            config: ChannelConfig::Rss(RssConfig {
+        // A podcast's feed becomes a podcast channel (player, durations, chapters).
+        let config = if crate::podcast::is_podcast_feed(&body.bytes, &parsed.posts) {
+            ChannelConfig::Podcast(crate::podcast::PodcastConfig {
                 url: body.url.to_string(),
-            }),
+                apple_id: None,
+                spotify_id: None,
+            })
+        } else {
+            ChannelConfig::Rss(RssConfig {
+                url: body.url.to_string(),
+            })
+        };
+        return Ok(ChannelSpec {
+            config,
             fetch_url: Some(body.url.to_string()),
             title: parsed.title,
             site_url: parsed.site_url,
@@ -287,9 +297,17 @@ pub(crate) async fn resolve_url(
                 .map(|c| c.spec.config)
                 .filter(|c| !matches!(c, ChannelConfig::Rss(_) | ChannelConfig::Website(_)))
                 .unwrap_or_else(|| {
-                    ChannelConfig::Rss(RssConfig {
-                        url: feed_body.url.to_string(),
-                    })
+                    if crate::podcast::is_podcast_feed(&feed_body.bytes, &parsed.posts) {
+                        ChannelConfig::Podcast(crate::podcast::PodcastConfig {
+                            url: feed_body.url.to_string(),
+                            apple_id: None,
+                            spotify_id: None,
+                        })
+                    } else {
+                        ChannelConfig::Rss(RssConfig {
+                            url: feed_body.url.to_string(),
+                        })
+                    }
                 });
             return Ok(ChannelSpec {
                 config,

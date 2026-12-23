@@ -177,6 +177,39 @@ pub(crate) async fn resolve(
     })
 }
 
+/// Whether a feed is a podcast: Apple's `itunes` namespace and an audio
+/// episode, or audio in most of its items.
+pub(crate) fn is_podcast_feed(bytes: &[u8], posts: &[FetchedPost]) -> bool {
+    let audio = posts
+        .iter()
+        .filter(|p| {
+            p.enclosures
+                .iter()
+                .any(|e| is_audio_only(e.mime_type.as_deref(), &e.url))
+        })
+        .count();
+    if audio == 0 {
+        return false;
+    }
+    let head = &bytes[..bytes.len().min(4096)];
+    let itunes = String::from_utf8_lossy(head).contains("xmlns:itunes");
+    itunes || audio * 2 > posts.len()
+}
+
+/// Audio, not video (a video feed with enclosures stays a feed).
+fn is_audio_only(mime: Option<&str>, url: &str) -> bool {
+    match mime {
+        Some(m) if m.starts_with("audio/") => true,
+        Some(m) if m.starts_with("video/") => false,
+        _ => {
+            let path = url.split('?').next().unwrap_or(url).to_ascii_lowercase();
+            [".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".flac"]
+                .iter()
+                .any(|ext| path.ends_with(ext))
+        }
+    }
+}
+
 fn is_audio(mime: Option<&str>, url: &str) -> bool {
     match mime {
         Some(m) if m.starts_with("audio/") => true,
@@ -377,6 +410,24 @@ pub async fn fetch_chapters(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn podcast_feeds_are_told_from_others() {
+        let base = Url::parse("https://example.com/feed").unwrap();
+        let pc20 = include_bytes!("../tests/fixtures/podcast_pc20.xml");
+        let posts = feed::parse(pc20, &base, feed::Flavor::Plain).unwrap().posts;
+        assert!(is_podcast_feed(pc20, &posts));
+        // Letterboxd's feed has no enclosures: not a podcast.
+        let lb = include_bytes!("../tests/fixtures/letterboxd_rss.xml");
+        let posts = feed::parse(lb, &base, feed::Flavor::Plain).unwrap().posts;
+        assert!(!is_podcast_feed(lb, &posts));
+        // A video feed with enclosures stays a feed.
+        let video = br#"<rss version="2.0"><channel><title>V</title><item><title>a</title><link>https://e.com/a</link><enclosure url="https://e.com/a.mp4" type="video/mp4" length="1"/></item></channel></rss>"#;
+        let posts = feed::parse(video, &base, feed::Flavor::Plain)
+            .unwrap()
+            .posts;
+        assert!(!is_podcast_feed(video, &posts));
+    }
 
     #[test]
     fn chapters() {
