@@ -734,7 +734,7 @@ async fn feed_stream_pages_concatenate_and_cursors_expire_on_changes() {
         .await;
     assert_eq!(
         page,
-        json!({"entries": [], "skipped": 0, "cursor": null, "done": true})
+        json!({"entries": [], "skipped": 0, "cursor": null, "done": true, "cards": []})
     );
 }
 

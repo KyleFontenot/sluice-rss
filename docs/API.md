@@ -141,6 +141,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /feeds/{id}/preview` | `{use_proportions?, order?, allow_quantity_overflow?, weights?}` | the last 7 days composed with these hypothetical settings (see [Feed preview](#feed-preview)) |
 | `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}`; dormant while Reddit is set aside (see [Reddit](#reddit)) |
 | `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
+| `POST /cards`, `/cards/...` | | dashboard card channels: weather, markets, sky, calendar, scores (see [Dashboard cards](#dashboard-cards)) |
 | `POST /inbound/email` | raw message, `Authorization: Bearer <inbound secret>` | 201/200 `{status, ...}` (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `channel_id`, `feed_id` (the Feed's channels), `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
@@ -552,13 +553,171 @@ stay). A feed item arriving after the email is the duplicate, as usual.
 a notice list (the newest 50) instead of becoming entries, so the user can
 open them and click the link.
 
+### Dashboard cards
+
+A **card channel** shows a live card instead of a pile of posts: the
+weather, markets, an almanac (sun, moon, tides), your day's calendar, or
+your teams' scores. It is configured, not discovered: create it with
+`POST /cards`. Its `channel_type` is `weather`, `markets`, `sky`,
+`calendar` or `scores`; it is polled like any channel and sits in Feeds
+like any other (`brand` is `web`; `url` is an identity such as
+`sluice:card/weather/29.9547,-90.0751`, not an address).
+
+| Route | Body | Result |
+|---|---|---|
+| `POST /cards` | `{type, config, ics_url?, feed_ids?, weight?, title?}` | 201 channel; the first card is made right away (a failure is recorded on the channel as `last_error` and retried). 409 `{error, channel_id}` if you already have the same card (same place, same symbols, same teams) |
+| `POST /cards/preview` | as `POST /cards` | `{type, title, config, items: [{type, period, title, data, expires_at, html}], warnings}`: the card fetched now, nothing stored |
+| `POST /cards/geocode` | `{q}` (`New Orleans`, `Paris, France`, `Springfield, IL`) | `{results: [{name, lat, lon, country, country_code, admin1, timezone, population}]}` (Open-Meteo's geocoder; only the text is sent) |
+| `POST /cards/symbols` | `{symbols: [{symbol, kind}]}` | `{results: [quote + {ok, id}]}`: each symbol checked with its source (a coin's CoinGecko `id` is filled in) |
+| `POST /cards/coins` | `{q}` | `{results: [{id, name, symbol, market_cap_rank}]}` (CoinGecko search) |
+| `POST /cards/teams` | `{q}` | `{results: [{team_id, name, league, sport, location}]}` (TheSportsDB) |
+| `GET`/`PUT /cards/integrations` | `{finnhub_api_key?, alphavantage_api_key?, thesportsdb_api_key?}` (string, or `null` to remove) | `{finnhub_api_key_set, alphavantage_api_key_set, thesportsdb_api_key_set}`; keys are never returned |
+
+`PATCH /channels/{id} {config}` changes a card's settings as for typed
+channels (merged; `null` removes a key) and refreshes it; for a calendar
+`{"config": {"ics_url": "..."}}` replaces its address.
+
+**Configs** (`config` of `POST /cards`, the channel's `config` after):
+
+| Type | `config` | Refreshed |
+|---|---|---|
+| `weather` | `{location: {name, lat, lon, country?, country_code?, admin1?, timezone?}, units: imperial\|metric (default imperial; apps pick from the locale), alerts: true}` | every 30 minutes; a new card each local day |
+| `markets` | `{symbols: [{symbol, kind: stock\|index\|crypto\|fx, label?}], close_post: false}` (1–20 symbols; `EURUSD` for fx; `BTC` for crypto) | every 15 minutes while US markets are open, 30 in pre-market, after hours and for crypto/fx, then once after the close; a new card each trading day |
+| `sky` | `{location, tides: true}`; `tide_station` (nearest NOAA station within 60 km) is filled in | once a day, just after local midnight |
+| `calendar` | `{days_ahead: 1 (1–7), timezone (IANA; default the calendar's own, else UTC), hour: 5}` plus `ics_url` (top level) | hourly; today's card from `hour` (local) on |
+| `scores` | `{teams: [{league, team_id, name, sport?}], timezone}` (up to 12; ids from `/cards/teams`) | hourly; every 10 minutes around game time |
+
+`location` comes from `/cards/geocode` as picked. Weather and tides
+send the place's coordinates to their sources: that's inherent to a
+forecast (apps should say so).
+
+**Entries.** Each card is an entry with a readable HTML `content` (a
+table or a list, with the sources' attribution) for Miniflux and Google
+Reader clients, plus, in the native API, `card`:
+
+```json
+"card": {"type": "weather", "period": "2026-12-22", "updated_at": "...",
+         "expires_at": "2026-12-23T06:00:00.000Z", "data": {...}}
+```
+
+- One card per period (`weather:2026-12-22`, `markets:2026-12-22`...),
+  **updated in place**: a refresh changes the same entry's `title`,
+  `content` and `card.data`, which bumps `changed_at` (and `GET /sync`
+  sends it again) but keeps its read state. A new period's card arrives
+  unread. With `close_post: true` the markets card is marked unread again
+  when the close is final (its title becomes "Markets at the close: ...").
+- `expires_at`: when the card stops being current (the end of its local
+  day; for markets 4:00 New York time on the next trading day, so a
+  weekend shows Friday's close).
+- **Severe weather alerts** (US locations, `alerts: true`) are separate
+  entries of type `weather_alert`, unread when they arrive, one per alert
+  event (NWS updates of the same event, by its VTEC code, update the entry
+  in place); they expire when the alert ends, or as soon as NWS stops
+  listing it. Only `Severe`/`Extreme` alerts and warnings are kept. The
+  weather card's `data.alerts` lists the active ones.
+- Cards skip the feed pipeline (dedup, rules, full text, AI triage).
+  Retention applies as usual.
+
+**In a Feed's stream**, cards aren't composed with the posts. The first
+page (no `cursor`) carries the Feed's **current** cards in `cards`:
+the newest unexpired card of each card channel and type, with alerts
+first, then in membership order. Pages after the first have `"cards":
+[]`; cards of past periods never appear in streams (they stay in `GET
+/entries?channel_id=`). Card channels have no share of the Feed: their
+weights change nothing, and the Feed preview ignores them.
+
+**`data` by type** (all times local to the place as `YYYY-MM-DDTHH:MM`,
+unless noted; numbers may be `null` when a source has none):
+
+- `weather`: `{location: {name, label, lat, lon, country, timezone},
+  units, temp_unit, wind_unit, precip_unit, current: {time, temp,
+  feels_like, humidity, code, condition, icon, is_day, wind_speed,
+  wind_dir, precip}, today: daily row, hourly: [{time, temp, precip_prob,
+  code, icon}] (next 24 h), daily: [{date, high, low, code, condition,
+  icon, precip_sum, precip_prob, wind_max, sunrise, sunset, uv_max}] (7
+  days), air: {aqi, scale: us|european, category, pm2_5, uv_index,
+  uv_category} or null, alerts: [{id, event, severity, headline, ends}],
+  attribution: {text, url}}`. `icon` is one of `clear`, `partly`,
+  `cloudy`, `fog`, `drizzle`, `rain`, `freezing`, `snow`, `showers`,
+  `thunder` (`code` is the WMO weather code).
+- `weather_alert`: `{event, severity, urgency, certainty, headline,
+  description, instruction, area, sender, onset, ends (RFC 3339),
+  location, source}`.
+- `markets`: `{date (trading day), session: pre|open|after|closed,
+  session_text, final, as_of, updated_text, disclaimer, attribution:
+  [{text, url}], quotes: [{symbol, label, kind, price, change,
+  change_pct, change_basis: day|24h, open, high, low, prev_close,
+  currency, time, spark: [numbers], spark_kind: intraday|7d|30d, source,
+  proxy?, proxy_note?, error?, error_text?}]}`. `error: "needs_key"`
+  means stocks need a key (see below). Show `disclaimer` ("Delayed data.
+  Not investment advice.").
+- `sky`: `{date, location, sun: {sunrise, sunset, solar_noon, dawn,
+  dusk, golden_morning: {start, end}, golden_evening, daylight_minutes,
+  daylight_change_seconds, max_elevation}, moon: {phase (0 new, 0.5
+  full), illumination, name, age_days, next_full, next_new}, tides:
+  {station: {id, name, distance_km}, datum, unit, events: [{time, type:
+  high|low, height}], source} or null}`. Sunrise, twilight and golden
+  hours (sun between 6° below and 6° above the horizon) are computed with
+  NOAA's solar formulas, moon phases with Meeus's algorithms.
+- `calendar`: `{date, timezone, calendar (its name), days: [{date,
+  events: [{title, location, all_day, start, end, continues,
+  continues_after}]}]}`; all-day events have dates as `start`/`end`
+  (inclusive). Recurring events are expanded in their own time zone
+  (EXDATE, RDATE and RECURRENCE-ID overrides honoured; cancelled events
+  left out); Windows zone names from Outlook are understood.
+- `scores`: `{date, timezone, teams, today: [game], recent: [game]
+  (finished in the last 7 days), upcoming: [game], attribution}`, a game
+  being `{id, team_id, team, league, event, home, away, home_score,
+  away_score, is_home, status, finished, result: W|L|T|null, start (RFC
+  3339), local_start, venue}`.
+
+**Secrets.** A calendar's `ics_url` (Google's "secret address", Apple's
+and Outlook's published links) is stored apart from the channel (never in
+`config`, `url`, sync, OPML or the compatibility APIs) and is never
+returned or logged; `config` only says `ics_url_set: true` and its
+`ics_host`. Errors name the host only. Sluice has no encryption at rest,
+so the address is as safe as the database file. Integration keys are
+kept the same way as Reddit's client id.
+
+**Sources and their terms.** Sluice identifies itself to every source as
+`Sluice/<version> (self-hosted feed reader; dashboard cards)` and sends
+nothing about you beyond what the query needs (coordinates, a symbol, a
+team id). Requests to each host are spaced out (CoinGecko 7 s apart,
+TheSportsDB 2.5 s, Finnhub 1.1 s).
+
+- Weather: [Open-Meteo](https://open-meteo.com/) (forecast, air
+  quality, geocoding), free for non-commercial use without a key (under
+  10 000 calls a day), CC BY 4.0: cards carry "Weather data by
+  Open-Meteo.com" with a link. Alerts: [api.weather.gov](https://www.weather.gov/documentation/services-web-api)
+  (free; requires a User-Agent).
+- Markets: crypto from [CoinGecko](https://www.coingecko.com/)'s public
+  API ("Data provided by CoinGecko" in the card), fx from
+  [Frankfurter](https://frankfurter.dev/) (ECB reference rates, no key).
+  **Stocks and indexes need your own free key**: no free, keyless source
+  allows this (Stooq's CSV quotes are gone and its downloads sit behind a
+  bot check; Yahoo's and Nasdaq's endpoints aren't public APIs). With a
+  [Finnhub](https://finnhub.io/) key: quotes every 15 minutes and an
+  intraday line built from them; with an [Alpha Vantage](https://www.alphavantage.co/)
+  key (25 requests a day): daily closes once per trading day and after
+  the close, with a 30-day line. Indexes are shown through the ETF that
+  tracks them (S&P 500 as SPY, Dow as DIA, Nasdaq-100 as QQQ, Russell 2000
+  as IWM), which the card says. Market hours follow NYSE's calendar
+  (holidays and early closes by rule; unscheduled closures aren't known).
+- Tides: [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) predictions
+  (high/low, feet above MLLW, station local time).
+- Scores: [TheSportsDB](https://www.thesportsdb.com/)'s free key, meant
+  for development and personal testing (30 requests a minute), gives each
+  team's last and next game; live scores are premium, so results show
+  once a game is over. Set your own key in `/cards/integrations` for more.
+  Team artwork isn't used.
+
 ### Composed Feed stream
 
 `GET /api/v1/feeds/{id}/stream?limit=50` returns the first page of the
 Feed's timeline, composed from its settings and memberships:
 
 ```json
-{"entries": [entry, ...], "skipped": 3, "cursor": "AQAAAAB...", "done": false}
+{"entries": [entry, ...], "skipped": 3, "cursor": "AQAAAAB...", "done": false, "cards": [entry, ...]}
 ```
 
 - `entries` are full entry objects, read ones included (with `status:
@@ -614,8 +773,11 @@ Feed's timeline, composed from its settings and memberships:
   Sluice version whose composition differs gets **409 `{"error": "cursor
   from an older version", "reset": true}`**: handle every 409 with `reset:
   true` the same way. 400 for a cursor that isn't one.
+- `cards`: the Feed's current dashboard cards, on the first page only
+  (see [Dashboard cards](#dashboard-cards)); card channels aren't part of
+  the composition.
 - A Feed with no channels: `{"entries": [], "skipped": 0, "cursor": null,
-  "done": true}`.
+  "done": true, "cards": []}`.
 
 ### Feed preview
 

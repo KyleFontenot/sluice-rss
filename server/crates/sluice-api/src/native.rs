@@ -63,6 +63,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::curation::router())
         .merge(crate::ai::router())
         .merge(crate::newsletters::router())
+        .merge(crate::cards::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }
@@ -284,6 +285,9 @@ pub(crate) struct EntryJson {
     /// YouTube videos: the length in seconds; null when unknown (streams,
     /// premieres, not looked up yet).
     duration_seconds: Option<i64>,
+    /// Dashboard cards: `{type, period, data, updated_at, expires_at}`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    card: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -297,10 +301,20 @@ pub(crate) struct AiVerdictJson {
 pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResult<Vec<EntryJson>> {
     let ids: Vec<i64> = entries.iter().map(|e| e.id).collect();
     let mut sources = state.store.duplicate_sources(&ids).await?;
+    let mut cards = state.store.cards_of(&ids).await?;
     Ok(entries
         .iter()
         .map(|e| {
             let mut json = entry_json(e);
+            json.card = cards.remove(&e.id).map(|c| {
+                serde_json::json!({
+                    "type": c.card_type,
+                    "period": c.period,
+                    "data": serde_json::from_str::<serde_json::Value>(&c.data).unwrap_or_default(),
+                    "updated_at": c.updated_at,
+                    "expires_at": c.expires_at,
+                })
+            });
             if let Some(mut channels) = sources.remove(&e.id) {
                 channels.retain(|c| *c != e.channel_id);
                 channels.sort_unstable();
@@ -356,6 +370,7 @@ fn entry_json(e: &Entry) -> EntryJson {
             .clone()
             .or_else(|| sluice_channels::video::is_shorts_url(&e.url).then(|| "short".to_owned())),
         duration_seconds: e.duration_seconds,
+        card: None,
     }
 }
 
@@ -666,7 +681,13 @@ async fn update_channel(
             "a newsletter channel is identified by its sender; its url and config can't change",
         ));
     }
-    if let Some(changes) = body.config {
+    if let Some(changes) = body
+        .config
+        .clone()
+        .filter(|_| sluice_cards::is_card_type(&current.channel_type))
+    {
+        crate::cards::update_config(&state, uid, &current, changes).await?;
+    } else if let Some(changes) = body.config {
         let serde_json::Value::Object(changes) = changes else {
             return Err(ApiError::bad_request("config must be an object"));
         };

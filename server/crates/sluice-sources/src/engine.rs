@@ -194,6 +194,7 @@ pub struct Engine {
 /// feed wasn't parsed (304 or failure), else the icon URL it gives, if any.
 type IconHint = Option<Option<String>>;
 
+mod cards;
 mod inbound;
 pub use inbound::{EmailError, EmailOutcome};
 mod videos;
@@ -952,6 +953,9 @@ impl Engine {
         // Newsletters arrive by email; there is nothing to fetch.
         if !channel.is_polled() {
             return (RefreshOutcome::NotModified, None);
+        }
+        if sluice_cards::is_card_type(&channel.channel_type) {
+            return self.check_card(channel).await;
         }
         if !channel.is_rss() {
             return self.check_typed(channel).await;

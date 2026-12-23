@@ -96,18 +96,27 @@ struct Composition {
     settings: Settings,
     channels: Vec<ChannelInput>,
     filters: HashMap<i64, StreamFilter>,
+    /// The Feed's card channels, in membership order.
+    cards: Vec<i64>,
 }
 
 impl Composition {
     async fn load(state: &AppState, user_id: i64, feed: &Feed) -> ApiResult<Self> {
         let memberships = state.store.feed_memberships(user_id, feed.id).await?;
-        let triage: HashMap<i64, Option<String>> = state
-            .store
-            .channels_in_feed(user_id, feed.id)
-            .await?
-            .into_iter()
-            .map(|c| (c.id, c.ai_triage))
+        let in_feed = state.store.channels_in_feed(user_id, feed.id).await?;
+        // Dashboard cards aren't composed: the current ones head the first
+        // page (`cards`), older ones aren't shown.
+        let card_channels: std::collections::HashSet<i64> = in_feed
+            .iter()
+            .filter(|c| sluice_cards::is_card_type(&c.channel_type))
+            .map(|c| c.id)
             .collect();
+        let triage: HashMap<i64, Option<String>> =
+            in_feed.into_iter().map(|c| (c.id, c.ai_triage)).collect();
+        let (cards, memberships): (Vec<Membership>, Vec<Membership>) = memberships
+            .into_iter()
+            .partition(|m| card_channels.contains(&m.channel_id));
+        let cards = cards.iter().map(|m| m.channel_id).collect();
         let ai = state.store.ai_settings(user_id).await?;
         let mut inputs = Vec::with_capacity(memberships.len());
         for m in &memberships {
@@ -141,6 +150,7 @@ impl Composition {
             },
             channels,
             filters,
+            cards,
         })
     }
 
@@ -287,9 +297,20 @@ async fn stream(
         }
     };
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    // The first page carries the Feed's current cards.
+    let cards = if resume.is_none() {
+        let ids = state
+            .store
+            .current_cards(uid, &composition.cards, &sluice_core::time::now_string())
+            .await?;
+        let entries = entries_in_order(&state.store, uid, &ids).await?;
+        entries_json(&state, &entries).await?
+    } else {
+        Vec::new()
+    };
     if composition.channels.is_empty() {
         return Ok(Json(serde_json::json!({
-            "entries": [], "skipped": 0, "cursor": null, "done": true
+            "entries": [], "skipped": 0, "cursor": null, "done": true, "cards": cards
         }))
         .into_response());
     }
@@ -318,6 +339,7 @@ async fn stream(
         "skipped": page.skipped.len(),
         "cursor": cursor,
         "done": page.done,
+        "cards": cards,
     }))
     .into_response())
 }
@@ -372,6 +394,10 @@ async fn preview(
             .map_err(|_| ApiError::bad_request(format!("weights: {key:?} is not a channel id")))?;
         if !(weight.is_finite() && *weight > 0.0) {
             return Err(ApiError::bad_request("weights must be numbers above 0"));
+        }
+        // Card channels aren't composed; their weight changes nothing.
+        if composition.cards.contains(&channel_id) {
+            continue;
         }
         let Some(c) = composition.channels.iter_mut().find(|c| c.id == channel_id) else {
             return Err(ApiError::bad_request(format!(

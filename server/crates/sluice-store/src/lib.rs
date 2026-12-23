@@ -2,6 +2,7 @@
 //! queries every API layer shares.
 
 mod ai;
+mod cards;
 mod changes;
 mod channels;
 mod entries;
@@ -24,6 +25,7 @@ pub use ai::{
     AiSettings, DIGEST_CHANNEL_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
     TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
 };
+pub use cards::{CardRow, NewCard};
 pub use channels::{ChannelUpdate, UnreadCounts};
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
