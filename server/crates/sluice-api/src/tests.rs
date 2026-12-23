@@ -1551,6 +1551,38 @@ async fn ai_triage_summaries_feedback_and_digests() {
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
+    // Thinking: off by default (asked of a local server), on when chosen.
+    assert_eq!(s["settings"]["thinking"], "auto");
+    assert_eq!(s["effective"]["thinking"], "off");
+    let (_, s) = t
+        .json(
+            Method::PUT,
+            "/api/v1/ai/settings",
+            &auth,
+            json!({"thinking": "on"}),
+        )
+        .await;
+    assert_eq!(
+        (&s["settings"]["thinking"], &s["effective"]["thinking"]),
+        (&json!("on"), &json!("on"))
+    );
+    let (status, _) = t
+        .json(
+            Method::PUT,
+            "/api/v1/ai/settings",
+            &auth,
+            json!({"thinking": "maybe"}),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    t.json(
+        Method::PUT,
+        "/api/v1/ai/settings",
+        &auth,
+        json!({"thinking": "auto"}),
+    )
+    .await;
+
     // New entries get triaged: the deal post is hidden, the sponsored one is
     // caught without the model, the explainer stays.
     let (status, feed) = t
@@ -1589,7 +1621,9 @@ async fn ai_triage_summaries_feedback_and_digests() {
         "{reasons:?}"
     );
     assert!(reasons.contains(&"AI: Ad (Labelled as sponsored)"));
-    // Only the two entries without a sponsorship label went to the model.
+    // Only the two entries without a sponsorship label went to the model
+    // (one pass; the other three prompts are the connection tests, the
+    // thinker's asked twice: with its reply pre-filled the second time).
     assert_eq!(
         prompts
             .lock()
@@ -1597,7 +1631,7 @@ async fn ai_triage_summaries_feedback_and_digests() {
             .iter()
             .filter(|p| p.contains("Entries:"))
             .count(),
-        3
+        4
     );
 
     // Rescuing the deal post teaches the model about this feed.

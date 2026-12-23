@@ -6,7 +6,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sluice_store::{AiSettings, TRIAGE_MODES};
+use sluice_store::{AiSettings, THINKING_MODES, TRIAGE_MODES};
 
 use crate::AppState;
 use crate::error::{ApiError, ApiResult};
@@ -38,6 +38,7 @@ async fn settings_json(state: &AppState, user_id: i64) -> ApiResult<Value> {
             "hide_confidence": s.hide_confidence,
             "auto_summary_words": s.auto_summary_words,
             "daily_call_limit": s.daily_call_limit,
+            "thinking": s.thinking,
         },
         "effective": {
             "configured": r.endpoint.is_some(),
@@ -45,6 +46,14 @@ async fn settings_json(state: &AppState, user_id: i64) -> ApiResult<Value> {
             "triage_model": r.triage_model,
             "summary_model": r.summary_model,
             "digest_model": r.digest_model,
+            // Whether calls ask the server not to think (`auto` does unless
+            // the endpoint is a hosted API that rejects the field).
+            "thinking": r.endpoint.as_ref().map(|e| match e.thinking {
+                sluice_ai::Thinking::On => "on",
+                sluice_ai::Thinking::Off => "off",
+                sluice_ai::Thinking::Auto if sluice_ai::client::is_hosted(&e.base_url) => "default",
+                sluice_ai::Thinking::Auto => "off",
+            }),
         },
         "server_default": {
             "base_url": defaults.base_url,
@@ -76,6 +85,7 @@ struct SettingsBody {
     hide_confidence: Option<f64>,
     auto_summary_words: Option<i64>,
     daily_call_limit: Option<i64>,
+    thinking: Option<String>,
 }
 
 fn set_text(field: &mut Option<String>, value: Option<Option<String>>) {
@@ -113,6 +123,12 @@ async fn put_settings(
             ));
         }
         s.triage_mode = mode;
+    }
+    if let Some(mode) = body.thinking {
+        if !THINKING_MODES.contains(&mode.as_str()) {
+            return Err(ApiError::bad_request("thinking must be auto, off or on"));
+        }
+        s.thinking = mode;
     }
     if let Some(v) = body.hide_confidence {
         s.hide_confidence = v;

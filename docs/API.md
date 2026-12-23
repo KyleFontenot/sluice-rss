@@ -782,7 +782,7 @@ is down, entries stay visible and are retried later.
 | Method and path | Body / query | Result |
 |---|---|---|
 | `GET /ai/settings` | | `{settings, effective, server_default, calls_today}`; the API key is never returned, only `api_key_set` |
-| `PUT /ai/settings` | any of `base_url`, `api_key`, `triage_model`, `summary_model`, `digest_model` (`null` clears, falling back to the server default), `triage_mode` (off, flag, hide), `hide_confidence` (0–1, default 0.8), `auto_summary_words` (0 = off), `daily_call_limit` (default 2000, 0 = none) | as GET |
+| `PUT /ai/settings` | any of `base_url`, `api_key`, `triage_model`, `summary_model`, `digest_model` (`null` clears, falling back to the server default), `triage_mode` (off, flag, hide), `hide_confidence` (0–1, default 0.8), `auto_summary_words` (0 = off), `daily_call_limit` (default 2000, 0 = none), `thinking` (auto, off, on; see below) | as GET |
 | `POST /ai/test` | | `{ok, model, milliseconds, verdict, reply, problem}`: runs a sample triage and says whether the reply is usable |
 | `GET /ai/usage` | `days?` (30) | `{days: [{day, calls, prompt_tokens, completion_tokens}]}` |
 | `POST /entries/{id}/summary` | | entry with `summary`; waits for the model |
@@ -795,8 +795,31 @@ is down, entries stay visible and are retried later.
 | `GET /digests` ... (deprecated) | | see [Deprecated `/digests` routes](#deprecated-digests-routes) |
 
 Models: a job without its own model uses the first model set among triage,
-summary and digest, then `SLUICE_AI_MODEL`. Use a model or alias with
-thinking turned off; `POST /ai/test` reports a model that only thinks.
+summary and digest, then `SLUICE_AI_MODEL`.
+
+**Thinking.** Models that think before answering (Qwen3, DeepSeek R1 and
+the like) are many times slower and can spend a reply's whole token budget
+thinking, so Sluice turns thinking off unless `thinking` is `on`:
+
+- `auto` (default) and `off` send `"chat_template_kwargs":
+  {"enable_thinking": false}`, which llama.cpp, vLLM and SGLang pass to
+  Qwen3-style chat templates. `auto` leaves it out for hosted APIs that
+  reject unknown fields (api.openai.com, Azure OpenAI, Anthropic, Google,
+  Mistral, Groq, Cohere, DeepSeek); `off` always sends it.
+- A server that answers 400 naming the field is asked again without it.
+- A server that thinks anyway (a proxy such as llama-swap may strip or
+  override the field) is asked again with the reply started by an empty
+  `<think></think>` block, which skips the thinking on servers that
+  continue a final assistant message (llama.cpp, vLLM).
+- Both are remembered per endpoint and model until the server restarts, so
+  the extra request happens once. It counts as one call.
+- `on` sends nothing and allows 4096 more tokens per reply for the thinking.
+
+Replies are read without any `<think>…</think>` block and without
+`reasoning_content`/`reasoning`; a reply that is only thinking fails with
+"the model spent its whole answer thinking", which `POST /ai/test` reports.
+`effective.thinking` in `GET /ai/settings` says what calls do: `off`, `on`,
+or `default` (a hosted API under `auto`: the model decides).
 
 **Triage** classifies new entries as `keep`, `ad` (the post exists to sell:
 sponsored posts, deal roundups, affiliate lists) or `low_value` (clickbait,

@@ -26,7 +26,7 @@ use tokio::sync::{Notify, watch};
 
 pub use briefing::BriefingConfig;
 pub use catchup::{Catchup, CatchupConfig};
-pub use client::{AiError, Completion, Endpoint, LlmClient};
+pub use client::{AiError, Completion, Endpoint, LlmClient, Thinking};
 
 /// Entries sent to the model in one triage call.
 const BATCH: usize = 6;
@@ -139,7 +139,11 @@ impl Ai {
             .or_else(|| pick(&settings.digest_model))
             .or_else(|| self.defaults.model.clone());
         Ok(Resolved {
-            endpoint: base_url.map(|base_url| Endpoint { base_url, api_key }),
+            endpoint: base_url.map(|base_url| Endpoint {
+                base_url,
+                api_key,
+                thinking: Thinking::parse(&settings.thinking),
+            }),
             triage_model: pick(&settings.triage_model).or_else(|| any_model.clone()),
             summary_model: pick(&settings.summary_model).or_else(|| any_model.clone()),
             digest_model: pick(&settings.digest_model).or_else(|| any_model.clone()),

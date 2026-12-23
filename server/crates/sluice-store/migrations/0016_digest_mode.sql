@@ -39,3 +39,8 @@ CREATE INDEX channel_digests_due ON channel_digests (next_run_at) WHERE enabled 
 -- Old digest jobs become digest mode or briefing channels (see
 -- Store::migrate_legacy_digests); this records which channel each became.
 ALTER TABLE digests ADD COLUMN migrated_channel_id INTEGER REFERENCES channels (id) ON DELETE SET NULL;
+
+-- Whether models may think before answering (see THINKING_MODES): `auto`
+-- asks OpenAI-compatible servers that support it (llama.cpp, vLLM, SGLang)
+-- to skip thinking.
+ALTER TABLE ai_settings ADD COLUMN thinking TEXT NOT NULL DEFAULT 'auto';

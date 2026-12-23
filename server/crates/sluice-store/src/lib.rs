@@ -23,7 +23,7 @@ mod videos;
 
 pub use ai::{
     AiSettings, DIGEST_CHANNEL_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
-    TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
+    THINKING_MODES, TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
 };
 pub use channels::{ChannelUpdate, UnreadCounts};
 pub use digests::{
