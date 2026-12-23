@@ -111,6 +111,8 @@ impl Engine {
             Ok(r) => r,
             Err(e) => return (self.event_failed(channel, &e).await, None),
         };
+        // A channel made without a title takes the page's or product's.
+        let title = config.default_title(refresh.title.as_deref());
         let stored = async {
             let (inserted, updated) = self.store_event_items(channel, &refresh.items).await?;
             self.store
@@ -122,7 +124,7 @@ impl Engine {
                     None,
                     None,
                     None,
-                    None,
+                    Some(&title),
                     &time::format(refresh.next_check),
                 )
                 .await?;

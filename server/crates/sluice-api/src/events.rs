@@ -201,19 +201,19 @@ async fn create(
         )
             .into_response());
     }
+    // Without a title, the first check names it (the page's or product's).
     let title = body
         .title
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty())
-        .map(|t| t.chars().take(200).collect::<String>())
-        .unwrap_or_else(|| config.default_title(None));
+        .map(|t| t.chars().take(200).collect::<String>());
     let channel = state
         .store
         .create_typed_channel(
             uid,
             &identity,
-            Some(&title),
+            title.as_deref(),
             config.site_url().as_deref(),
             config.event_type(),
             Some(&config.config_json().to_string()),
@@ -265,7 +265,20 @@ async fn create(
     );
     // The first check now; a failure is recorded on the channel and retried.
     state.engine.refresh_now(&channel).await;
-    let channel = state.store.channel(uid, channel.id).await?;
+    let mut channel = state.store.channel(uid, channel.id).await?;
+    if channel.title.is_none() {
+        channel = state
+            .store
+            .update_channel(
+                uid,
+                channel.id,
+                sluice_store::ChannelUpdate {
+                    title: Some(config.default_title(None)),
+                    ..Default::default()
+                },
+            )
+            .await?;
+    }
     let mut out = serde_json::to_value(channel_json(&state, uid, &channel).await?)
         .map_err(ApiError::internal)?;
     if let Some(w) = webhook {

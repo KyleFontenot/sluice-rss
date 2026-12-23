@@ -801,12 +801,15 @@ protection**: a robot check, a Cloudflare challenge or a 403/429 wall
 fails the check with a clear `last_error` ("Amazon blocked this check;
 try again later. Last known price: $262.95 (2026-12-22)."), keeps the
 history, and asks again no sooner than in three hours. In testing
-(December 2026) Amazon served product pages to Sluice's user agent;
+(December 2026) Amazon served Sluice's own client a "continue shopping"
+interstitial (curl with the same user agent got the page: Amazon
+fingerprints clients, and Sluice doesn't imitate a browser);
 Newegg and B&H answered with a Cloudflare challenge; Best Buy never
 answered; Target and Walmart pages have no price without JavaScript (or
 a robot check); many Shopify storefronts rate-limit HTML pages but serve
 the product JSON; smaller shops with structured data (Adafruit,
-SparkFun...) work.
+SparkFun...) work, as do pages with product microdata (Walmart's, when
+it doesn't show its own robot check).
 
 **Releases.** Only versions newer than the newest seen post (SemVer, PEP
 440 and dotted versions compared numerically; `rc`, `beta`, `.dev`...

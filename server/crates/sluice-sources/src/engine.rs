@@ -649,6 +649,11 @@ impl Engine {
     /// The thin-content verdict on a stored entry whose content as the
     /// channel sent it is `content`.
     fn verdict(&self, channel: &Channel, entry: &Entry, content: &str) -> thin::Verdict {
+        // An event channel's posts are Sluice's own text: never replaced
+        // by the page they link to.
+        if sluice_events::is_event_type(&channel.channel_type) {
+            return thin::Verdict::default();
+        }
         thin::assess(
             thin::style_for(&channel.channel_type, &channel.feed_url),
             &entry.url,
