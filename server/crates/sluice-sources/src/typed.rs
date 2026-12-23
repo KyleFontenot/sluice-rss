@@ -19,6 +19,7 @@ pub fn is_api_kind(kind: ChannelKind) -> bool {
             | ChannelKind::Mastodon
             | ChannelKind::Bluesky
             | ChannelKind::Lemmy
+            | ChannelKind::Keyword
     )
 }
 

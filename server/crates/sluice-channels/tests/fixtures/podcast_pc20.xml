@@ -1,0 +1,732 @@
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md" version="2.0">
+  <channel>
+    <title>Podcasting 2.0</title>
+    <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+    <link>http://podcastindex.org</link>
+    <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+    <language>en</language>
+    <generator>Sovereign Feeds</generator>
+    <pubDate>Fri, 11 Dec 2026 20:44:21 +0000</pubDate>
+    <lastBuildDate>Fri, 11 Dec 2026 20:44:21 +0000</lastBuildDate>
+    <podcast:locked owner="adam@curry.com">yes</podcast:locked>
+    <podcast:funding url="https://paypal.me/podcastindex">Value 4 Value</podcast:funding>
+    <managingEditor>adam@curry.com (Adam Curry)</managingEditor>
+    <webMaster>adam@curry.com (Adam Curry)</webMaster>
+    <itunes:owner>
+      <itunes:email>adam@curry.com</itunes:email>
+      <itunes:name><![CDATA[Adam Curry & Dave Jones]]></itunes:name>
+    </itunes:owner>
+    <image>
+      <url>https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png</url>
+      <link>http://podcastindex.org</link>
+      <title>Podcasting 2.0</title>
+      <description>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</description>
+      <width>144</width>
+      <height>144</height>
+    </image>
+    <itunes:summary>The Podcast Index presents Podcasting 2.0 - Upgrading Podcasting</itunes:summary>
+    <itunes:author>Podcast Index LLC</itunes:author>
+    <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+    <itunes:explicit>no</itunes:explicit>
+    <itunes:keywords>podcasting,media,software</itunes:keywords>
+    <itunes:category text="News &amp; Politics"/>
+    <itunes:category text="Technology"/>
+    <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+      <podcast:valueRecipient name="Podcastindex.org" type="lnaddress" address="podcastindex@getalby.com" split="93"/>
+      <podcast:valueRecipient name="Dreb Scott (Chapters)" type="lnaddress" address="drebscott@getalby.com" split="5"/>
+      <podcast:valueRecipient name="Sovereign Feeds" address="035ad2c954e264004986da2d9499e1732e5175e1dcef2453c921c6cdcc3536e9d8" type="node" fee="true" split="5"/>
+      <podcast:valueRecipient name="Boostagram Monitor" type="lnaddress" address="adam@getalby.com" split="1"/>
+      <podcast:valueRecipient name="Fountain Boost Bot" type="lnaddress" address="boostbot@fountain.fm" split="1"/>
+      <podcast:valueRecipient name="IPFSPodcasting.net" type="node" address="028eb5be336f7fdf2a4e40c57ff55d3d5d71277bb4197ea14957f756bff249e623" split="5" fee="true"/>
+    </podcast:value>
+    <podcast:guid>917393e3-1b1e-5cef-ace4-edaa54e1f810</podcast:guid>
+    <podcast:medium>podcast</podcast:medium>
+    <podcast:complete>no</podcast:complete>
+    <podcast:block>no</podcast:block>
+    <podcast:block id="apple">yes</podcast:block>
+    <podcast:block id="spotify">yes</podcast:block>
+    <podcast:block id="amazon">yes</podcast:block>
+    <podcast:person href="http://curry.com/" img="https://feeds.podcastindex.org/adam_avatar.jpg" group="cast" role="host">Adam Curry</podcast:person>
+    <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+    <category><![CDATA[News & Politics]]></category>
+    <category>Technology</category>
+    <podcast:podroll>
+      <podcast:remoteItem feedGuid="ae38e5df-3281-5138-b120-b07cb835cac5" feedUrl="https://newmediashow.com/feed/audio/"/>
+      <podcast:remoteItem feedGuid="396d9ae0-da7e-5557-b894-b606231fa3ea" feedUrl="https://feeds.buzzsprout.com/1538779.rss"/>
+      <podcast:remoteItem feedGuid="856cd618-7f34-57ea-9b84-3600f1f65e7f" feedUrl="http://feed.nashownotes.com/rss.xml"/>
+      <podcast:remoteItem feedGuid="e722d2b3-0a9a-5ecc-ba3f-a5de968c18d4" feedUrl="https://feeds.rssblue.com/phantom-power-business-hour"/>
+      <podcast:remoteItem feedGuid="55b53584-4219-4fb0-b916-075ce23f714e" feedUrl="https://serve.podhome.fm/rss/55b53584-4219-4fb0-b916-075ce23f714e"/>
+      <podcast:remoteItem feedGuid="1ebc8445-f337-5150-a82a-48ec3e759e46" feedUrl="https://anchor.fm/s/101adcf44/podcast/rss"/>
+      <podcast:remoteItem feedGuid="d35a8293-f3dd-4186-959f-e0f1211da2df" feedUrl="https://feeds.redcircle.com/d35a8293-f3dd-4186-959f-e0f1211da2df"/>
+      <podcast:remoteItem feedGuid="29cdca4a-32d8-56ba-b48b-09a011c5daa9" feedUrl="https://feeds.buzzsprout.com/231452.rss"/>
+    </podcast:podroll>
+    <podcast:liveItem status="ended" start="2026-12-11T18:20:00.000Z" chat="irc.zeronode.net" end="2026-12-11T20:50:00.000Z">
+      <title>PC2.0 280 Live December 11th 2026</title>
+      <description><![CDATA[<p><strong>PC2.0 Episode #280 December 11th 2026 Live!</strong></p>
+<p><strong>Pre-Boost Us!</strong></p>
+<p>Get Podcast Addict, Podcast Guru, CurioCaster, Podverse, Fountain and Truefans from <a href="http://newpodcastapp.com">newpodcastapps.com</a></p>]]></description>
+      <enclosure length="33" type="audio/mpeg" url="https://op3.dev/e/listen.voidzero.stream/radio"/>
+      <guid isPermaLink="false">b81f3e48-e724-4bb8-bf0d-d978ae0f8da8</guid>
+      <itunes:image href="https://behindthesch3m3s.com/wp-content/uploads/2023/01/v4v-storm-good-quality.gif"/>
+      <itunes:subtitle>PC2.0 280 Live December 11th 2026</itunes:subtitle>
+      <itunes:summary><![CDATA[<p><strong>PC2.0 Episode #280 December 11th 2026 Live!</strong></p>
+<p><strong>Pre-Boost Us!</strong></p>
+<p>Get Podcast Addict, Podcast Guru, CurioCaster, Podverse, Fountain and Truefans from <a href="http://newpodcastapp.com">newpodcastapps.com</a></p>]]></itunes:summary>
+      <podcast:contentLink href="http://adam.curry.com/html/NoAgendaStreamandCha-1414965812.html">Listen Live in the Chat Room</podcast:contentLink>
+      <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+        <podcast:valueRecipient name="Sovereign Feeds" type="lnaddress" address="steven@getalby.com" split="10"/>
+        <podcast:valueRecipient name="boostbot@fountain.fm" type="lnaddress" address="boostbot@fountain.fm" split="2"/>
+        <podcast:valueRecipient name="Dreb Scott - Chapters" type="lnaddress" address="drebscott@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Podping" type="lnaddress" address="Podping@sats.v4v.app" split="2"/>
+        <podcast:valueRecipient name="Boost AC" type="lnaddress" address="adam@getalby.com" split="3"/>
+        <podcast:valueRecipient name="Alecks Gates Strike" type="lnaddress" address="agates@strike.me" split="20"/>
+        <podcast:valueRecipient name="PodcastIndex LN Wallet Test" type="lnaddress" address="podcastindex@getalby.com" split="58"/>
+      </podcast:value>
+      <podcast:chat server="irc.zeronode.net" protocol="irc" accountId="adamc1999" space="#Podcasting20" embedUrl="https://kiwiirc.com/nextclient/irc.zeronode.net/?nick=webtroll?#Podcasting20"/>
+      <podcast:socialInteract uri="https://podcastindex.social/@dave/110634382833124876" protocol="activitypub" accountId="adam" accountUrl="https://podcastindex.social/users/dave"/>
+      <podcast:liveValue uri="https://curiohoster.com/event?event_id=8a2cfa5a-7a4d-466a-9d32-362ad68f945e" protocol="socket.io"/>
+      <pubDate>Fri, 13 Nov 2026 18:01:10 +0000</pubDate>
+    </podcast:liveItem>
+    <item>
+      <title><![CDATA[Episode 280: "Cridle Tickle"]]></title>
+      <description><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 11th 2026 Episode 280 - "Cridle Tickle"</strong></span></p>
+<div>
+<div>
+<div>
+<div>&nbsp;</div>
+<div>Adam and Dave disucss person tags, unique identifiers, or 'presence' and Poddybot comes alive!</div>
+<div>&nbsp;</div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>00 - 📡 OPEN RSS: DYING, OR GOING BACK TO ITS PIRATE ROOTS?</p>
+<p><strong>Adam's prep note:&nbsp;</strong>"Totally a topic for PC 2.0"</p>
+<p><a href="https://mcdpod.substack.com/p/the-supermarket-doesnt-take-views" target="_blank" rel="noopener">The Supermarket Doesn't Take Views (mcdpod Substack)</a></p>
+<p>Thesis: "podcasting runs on ad dollars." His prediction for 2028: "Open RSS will start to die." PNWR read it on air this week and Sam Sethi said that is "roughly what I've been saying."</p>
+<p>&nbsp;</p>
+<p><strong>PNWR this week: "closed RSS"</strong></p>
+<p>Sam Sethi: HLS can make ads unskippable or partly unskippable, like YouTube. He calls it "closed RSS" (also "paywall RSS"). "I can hear Adam's comment on the term open RSS. He says he hates it." Expects "big discussions coming in 2027."</p>
+<p>&nbsp;</p>
+<p><strong>The thread after 279 (podcastindex.social)</strong></p>
+<p>Sam Sethi: how can you use your AI Robot to "steal people's episodes for free via open RSS" and then ask apps to pay for the Index API? Imagine a bot turns a 90-minute show into a 3-minute summary, maybe in an AI voice, with no sponsor read: "That is what I call stealing."</p>
+<p><a href="https://en.wikipedia.org/wiki/Steal_This_Book" target="_blank" rel="noopener">Dave: "By 'steal' you mean by not listening to the ads?" ... "Welcome to chaos." Then: Steal This Book (Abbie Hoffman, rejected by 30 publishers, self-published, became a bestseller).</a></p>
+<p>Dave: "I don't think open content RSS is going away. I think it's returning to its primordial roots: scrappy, pirate, alternative, unpredictable, risky."</p>
+<p>Dave: the big shows "already started abandoning it when video and HLS became the infatuation" -- like realising you broke up with your girlfriend months ago.</p>
+<p>James Cridland: open RSS is less than a third of all downloads; the big shows keep the numbers even if they pull away.</p>
+<p>Adam: "The Big Social Industrial Complex took over social media ... yet here we are, having social conversation across decentralized servers ... Podcasting wasn't born with a business model in mind." And: Adam stole Steal This Book from the American Women's Library of Amsterdam in 1977.</p>
+<p>&nbsp;</p>
+<p><strong>Dave, 7 Dec:&nbsp;</strong>"The explosion of DAI slop-jacking in podcasting over the past year has made me confident that almost any baked in [automated] payment mechanism will fall, in the end, to abuse."</p>
+<p>@alecksgates: "the entire attention economy is collapsing in slow motion ... Attention deflation." Dave: "So true."</p>
+<p><a href="https://soundsprofitable.com/article/skip-to-the-funeral-podfading-discovery-and-defunding-audio/" target="_blank" rel="noopener"><strong>JS link:&nbsp;</strong>"An app that clears the ads out of its listeners' way is, a few years out, clearing the biggest shows out of its own catalog" -- Sounds Profitable, Skip to the Funeral</a></p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>01 - 🏴&zwj;☠️ FEED PIRACY: HIJACKED YOUTUBE SHOWS ON MEGAPHONE</p>
+<p><a href="https://podcasts.apple.com/us/podcast/chrisfix-fix-your-own-car/id6836567659" target="_blank" rel="noopener">Dave, 9 Dec: "Just got a takedown request from the YouTuber behind this hijacked Megaphone feed" -- ChrisFix: Fix Your Own Car.</a></p>
+<p>PNWR: Megaphone is hosting pirated audio copies of YouTube channels. Gmail accounts copy the audio into RSS, probably with AI help. About 45 shows found (Ron at Great Pods found it first). They are in Apple Podcasts too, and Megaphone earns money on them. Spotify did not answer. "Anchor was doing exactly the same all the way back in 2020."</p>
+<p>Also PNWR: Spreaker lets people copy over podcasts and monetize them.</p>
+<p>&nbsp;</p>
+<p><strong>Bot or app? JS and podquest.app</strong></p>
+<p><a href="https://podquest.app/" target="_blank" rel="noopener">JS, 10 Dec: is podquest.app a podcast app for OP3 stats, or a bot to exclude? The requests are "human-scale discovery." Then: "it's obviously the server side of an MCP server, so hits come from a handful of AWS IPs, no client info ... kind of lame from a download stats point of view." Dave: "the term podcast app has grown in meaning so that this qualifies."</a></p>
+<p>Adam: "they are using the weekly dump from PCI and renumbering the podcast IDs." Dave: "Lol. 🤦&zwj;♂️"</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>02 - 🔧 INDEX AND INFRASTRUCTURE</p>
+<p><strong>V4V split down this morning:&nbsp;</strong>@csb tried to send 33,000 sats but the main split failed. Dave: "Windows update rebooted the AlbyHub machine during the night. 🤦&zwj;♂️" csb suggests a 33-sat test payment on a timer.</p>
+<p><strong>podcastnamespace.org:&nbsp;</strong>James Cridland will not renew it (expires in 247 days). Dave: "Yes, I'll take it over James."</p>
+<p><a href="https://blog.cloudflare.com/1111-withdrawal-from-belgium/" target="_blank" rel="noopener"><strong>Cloudflare:&nbsp;</strong>JS: Cloudflare stock pops on R2 price hikes. Cloudflare pulls 1.1.1.1 from Belgium over DAZN.</a></p>
+<p>Dave: "I hate that we are truly forced into WAF proxy services which centralize internet traffic. But, that's life in 2026." Cloudflare bot registration: "opaque and not very helpful."</p>
+<p><strong>Index size:&nbsp;</strong>about 50 terabytes (Dave, 6 Dec).</p>
+<p><strong>Local AI:&nbsp;</strong>Dave: "Giving your harness access to the Brave web search API makes local Qwen sing." Brave is its own index, does not seed from Google, "virtually free." The Index DGX is still on llama.cpp.</p>
+<p><strong>partytime3:&nbsp;</strong>Dave offered to clean up and post the repo for Nathan.</p>
+<p><a href="https://podmonster.app/" target="_blank" rel="noopener"><strong>Apps:&nbsp;</strong>Podmonster (iOS TestFlight) -- "the beginning of what might be first class V4V music support in a PC 2.0 app" (ChadF). JS asks @atdrago to add pod-monster to user-agents-v2.</a></p>
+<p><a href="https://github.com/Bitknits-LLC/wherever-activity" target="_blank" rel="noopener"><strong>Webhooks:&nbsp;</strong>Alex Grumet posted wherever-activity, an open-source collector for his podcast-app webhook events spec (Cloudflare + D1).</a></p>
+<p><strong>Namespace:&nbsp;</strong>Sam Sethi put the proposals "in one place in the GitHub for Dave and Adam": the person tag update (Nathan Gathright), a storefront tag (feature an episode at the top of the show page), and a paywall tag.</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>03 - 🏛️ AI, SEARCH AND CONGRESS</p>
+<p><strong>Adam's prep note:&nbsp;</strong>"AI apps are already taking over search, what will be next?"</p>
+<p><a href="https://www.gatesnotes.com/home/home-page-topic/reader/an-open-letter-to-congress" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Bill Gates, An Open Letter to Congress --&nbsp;<em>"Altruistic? Likely not entirely"</em></a></p>
+<p><a href="https://gottheimer.house.gov/posts/release-gottheimer-moolenaar-introduce-bipartisan-legislation-to-stop-cybercriminals-from-using-open-source-ai-hacking-tools" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Gottheimer and Moolenaar: bipartisan bill to stop cybercriminals from using open-source AI hacking tools</a></p>
+<p><a href="https://sarajacobs.house.gov/news/press-releases/reps-sara-jacobs-celeste-maloy-don-beyer-release-discussion-draft-text-of-bold-bipartisan-ai-safety-legislation" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Reps. Sara Jacobs, Celeste Maloy, Don Beyer: discussion draft of bipartisan AI safety legislation</a></p>
+<p><a href="https://archive.is/QgM2r" target="_blank" rel="noopener"><strong>JS link:&nbsp;</strong>"A.I. May Threaten Vital Tool for Digital Security, N.S.A. Fears" -- "the classification system is not designed to make investigations or discoveries by the private sector classified."</a></p>
+<p>Tie-in: Dave and JS run local open-weight models (Qwen) on their own boxes. A bill aimed at "open-source AI hacking tools" lands right on the people running local models.</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>04 - 🎙️ POD NEWS WEEKLY REVIEW (11 Dec): "Podcasting's Piracy Problem"</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>05 - 🐘 DAVE ON PODCASTINDEX.SOCIAL (since 4 Dec)</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>06 - 🔗 JOHN SPURLOCK (@js): LINKS AND COMMENTARY (since 4 Dec)</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>07 - 🤖 ASKMYCLANKER.COM: ADAM'S MCP SERVER</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>08 - 🏷️ NAMESPACE: THE PERSON MEDIUM AND THE TWO TOM HOLLANDS PROBLEM</p>
+<p>--------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 12/11/2026 14:40:45 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-T9xC07OREvD75H17LxV0RD.opml">&nbsp;</a></div>
+</div>
+</div>
+</div>
+</div>]]></description>
+      <link>https://www.podpage.com/podcasting-20/cridle-tickle/</link>
+      <guid isPermaLink="false">PC20-280</guid>
+      <pubDate>Fri, 11 Dec 2026 20:34:37 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-280/chapters/https://files.curry.com/PC20-280-Chapters.json" type="application/json"/>
+      <podcast:transcript url="https://files.curry.com/PC20-280-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle><![CDATA[Episode 280: "Cridle Tickle"]]></itunes:subtitle>
+      <itunes:summary><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 11th 2026 Episode 280 - "Cridle Tickle"</strong></span></p>
+<div>
+<div>
+<div>
+<div>&nbsp;</div>
+<div>Adam and Dave disucss person tags, unique identifiers, or 'presence' and Poddybot comes alive!</div>
+<div>&nbsp;</div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>00 - 📡 OPEN RSS: DYING, OR GOING BACK TO ITS PIRATE ROOTS?</p>
+<p><strong>Adam's prep note:&nbsp;</strong>"Totally a topic for PC 2.0"</p>
+<p><a href="https://mcdpod.substack.com/p/the-supermarket-doesnt-take-views" target="_blank" rel="noopener">The Supermarket Doesn't Take Views (mcdpod Substack)</a></p>
+<p>Thesis: "podcasting runs on ad dollars." His prediction for 2028: "Open RSS will start to die." PNWR read it on air this week and Sam Sethi said that is "roughly what I've been saying."</p>
+<p>&nbsp;</p>
+<p><strong>PNWR this week: "closed RSS"</strong></p>
+<p>Sam Sethi: HLS can make ads unskippable or partly unskippable, like YouTube. He calls it "closed RSS" (also "paywall RSS"). "I can hear Adam's comment on the term open RSS. He says he hates it." Expects "big discussions coming in 2027."</p>
+<p>&nbsp;</p>
+<p><strong>The thread after 279 (podcastindex.social)</strong></p>
+<p>Sam Sethi: how can you use your AI Robot to "steal people's episodes for free via open RSS" and then ask apps to pay for the Index API? Imagine a bot turns a 90-minute show into a 3-minute summary, maybe in an AI voice, with no sponsor read: "That is what I call stealing."</p>
+<p><a href="https://en.wikipedia.org/wiki/Steal_This_Book" target="_blank" rel="noopener">Dave: "By 'steal' you mean by not listening to the ads?" ... "Welcome to chaos." Then: Steal This Book (Abbie Hoffman, rejected by 30 publishers, self-published, became a bestseller).</a></p>
+<p>Dave: "I don't think open content RSS is going away. I think it's returning to its primordial roots: scrappy, pirate, alternative, unpredictable, risky."</p>
+<p>Dave: the big shows "already started abandoning it when video and HLS became the infatuation" -- like realising you broke up with your girlfriend months ago.</p>
+<p>James Cridland: open RSS is less than a third of all downloads; the big shows keep the numbers even if they pull away.</p>
+<p>Adam: "The Big Social Industrial Complex took over social media ... yet here we are, having social conversation across decentralized servers ... Podcasting wasn't born with a business model in mind." And: Adam stole Steal This Book from the American Women's Library of Amsterdam in 1977.</p>
+<p>&nbsp;</p>
+<p><strong>Dave, 7 Dec:&nbsp;</strong>"The explosion of DAI slop-jacking in podcasting over the past year has made me confident that almost any baked in [automated] payment mechanism will fall, in the end, to abuse."</p>
+<p>@alecksgates: "the entire attention economy is collapsing in slow motion ... Attention deflation." Dave: "So true."</p>
+<p><a href="https://soundsprofitable.com/article/skip-to-the-funeral-podfading-discovery-and-defunding-audio/" target="_blank" rel="noopener"><strong>JS link:&nbsp;</strong>"An app that clears the ads out of its listeners' way is, a few years out, clearing the biggest shows out of its own catalog" -- Sounds Profitable, Skip to the Funeral</a></p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>01 - 🏴&zwj;☠️ FEED PIRACY: HIJACKED YOUTUBE SHOWS ON MEGAPHONE</p>
+<p><a href="https://podcasts.apple.com/us/podcast/chrisfix-fix-your-own-car/id6836567659" target="_blank" rel="noopener">Dave, 9 Dec: "Just got a takedown request from the YouTuber behind this hijacked Megaphone feed" -- ChrisFix: Fix Your Own Car.</a></p>
+<p>PNWR: Megaphone is hosting pirated audio copies of YouTube channels. Gmail accounts copy the audio into RSS, probably with AI help. About 45 shows found (Ron at Great Pods found it first). They are in Apple Podcasts too, and Megaphone earns money on them. Spotify did not answer. "Anchor was doing exactly the same all the way back in 2020."</p>
+<p>Also PNWR: Spreaker lets people copy over podcasts and monetize them.</p>
+<p>&nbsp;</p>
+<p><strong>Bot or app? JS and podquest.app</strong></p>
+<p><a href="https://podquest.app/" target="_blank" rel="noopener">JS, 10 Dec: is podquest.app a podcast app for OP3 stats, or a bot to exclude? The requests are "human-scale discovery." Then: "it's obviously the server side of an MCP server, so hits come from a handful of AWS IPs, no client info ... kind of lame from a download stats point of view." Dave: "the term podcast app has grown in meaning so that this qualifies."</a></p>
+<p>Adam: "they are using the weekly dump from PCI and renumbering the podcast IDs." Dave: "Lol. 🤦&zwj;♂️"</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>02 - 🔧 INDEX AND INFRASTRUCTURE</p>
+<p><strong>V4V split down this morning:&nbsp;</strong>@csb tried to send 33,000 sats but the main split failed. Dave: "Windows update rebooted the AlbyHub machine during the night. 🤦&zwj;♂️" csb suggests a 33-sat test payment on a timer.</p>
+<p><strong>podcastnamespace.org:&nbsp;</strong>James Cridland will not renew it (expires in 247 days). Dave: "Yes, I'll take it over James."</p>
+<p><a href="https://blog.cloudflare.com/1111-withdrawal-from-belgium/" target="_blank" rel="noopener"><strong>Cloudflare:&nbsp;</strong>JS: Cloudflare stock pops on R2 price hikes. Cloudflare pulls 1.1.1.1 from Belgium over DAZN.</a></p>
+<p>Dave: "I hate that we are truly forced into WAF proxy services which centralize internet traffic. But, that's life in 2026." Cloudflare bot registration: "opaque and not very helpful."</p>
+<p><strong>Index size:&nbsp;</strong>about 50 terabytes (Dave, 6 Dec).</p>
+<p><strong>Local AI:&nbsp;</strong>Dave: "Giving your harness access to the Brave web search API makes local Qwen sing." Brave is its own index, does not seed from Google, "virtually free." The Index DGX is still on llama.cpp.</p>
+<p><strong>partytime3:&nbsp;</strong>Dave offered to clean up and post the repo for Nathan.</p>
+<p><a href="https://podmonster.app/" target="_blank" rel="noopener"><strong>Apps:&nbsp;</strong>Podmonster (iOS TestFlight) -- "the beginning of what might be first class V4V music support in a PC 2.0 app" (ChadF). JS asks @atdrago to add pod-monster to user-agents-v2.</a></p>
+<p><a href="https://github.com/Bitknits-LLC/wherever-activity" target="_blank" rel="noopener"><strong>Webhooks:&nbsp;</strong>Alex Grumet posted wherever-activity, an open-source collector for his podcast-app webhook events spec (Cloudflare + D1).</a></p>
+<p><strong>Namespace:&nbsp;</strong>Sam Sethi put the proposals "in one place in the GitHub for Dave and Adam": the person tag update (Nathan Gathright), a storefront tag (feature an episode at the top of the show page), and a paywall tag.</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>03 - 🏛️ AI, SEARCH AND CONGRESS</p>
+<p><strong>Adam's prep note:&nbsp;</strong>"AI apps are already taking over search, what will be next?"</p>
+<p><a href="https://www.gatesnotes.com/home/home-page-topic/reader/an-open-letter-to-congress" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Bill Gates, An Open Letter to Congress --&nbsp;<em>"Altruistic? Likely not entirely"</em></a></p>
+<p><a href="https://gottheimer.house.gov/posts/release-gottheimer-moolenaar-introduce-bipartisan-legislation-to-stop-cybercriminals-from-using-open-source-ai-hacking-tools" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Gottheimer and Moolenaar: bipartisan bill to stop cybercriminals from using open-source AI hacking tools</a></p>
+<p><a href="https://sarajacobs.house.gov/news/press-releases/reps-sara-jacobs-celeste-maloy-don-beyer-release-discussion-draft-text-of-bold-bipartisan-ai-safety-legislation" target="_blank" rel="noopener"><strong>Adam's prep note:&nbsp;</strong>Reps. Sara Jacobs, Celeste Maloy, Don Beyer: discussion draft of bipartisan AI safety legislation</a></p>
+<p><a href="https://archive.is/QgM2r" target="_blank" rel="noopener"><strong>JS link:&nbsp;</strong>"A.I. May Threaten Vital Tool for Digital Security, N.S.A. Fears" -- "the classification system is not designed to make investigations or discoveries by the private sector classified."</a></p>
+<p>Tie-in: Dave and JS run local open-weight models (Qwen) on their own boxes. A bill aimed at "open-source AI hacking tools" lands right on the people running local models.</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air</strong></p>
+<p>--------------------------------------------------------------------------------</p>
+<p>04 - 🎙️ POD NEWS WEEKLY REVIEW (11 Dec): "Podcasting's Piracy Problem"</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>05 - 🐘 DAVE ON PODCASTINDEX.SOCIAL (since 4 Dec)</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>06 - 🔗 JOHN SPURLOCK (@js): LINKS AND COMMENTARY (since 4 Dec)</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>07 - 🤖 ASKMYCLANKER.COM: ADAM'S MCP SERVER</p>
+<p>--------------------------------------------------------------------------------</p>
+<p>08 - 🏷️ NAMESPACE: THE PERSON MEDIUM AND THE TWO TOM HOLLANDS PROBLEM</p>
+<p>--------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 12/11/2026 14:40:45 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-T9xC07OREvD75H17LxV0RD.opml">&nbsp;</a></div>
+</div>
+</div>
+</div>
+</div>]]></itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>podcasting,curry,podfather,technology,developers</itunes:keywords>
+      <enclosure url="https://op3.dev/e/files.curry.com/PC20-280-2026-12-11-Final.mp3" type="audio/mpeg" length="65950404"/>
+      <podcast:person group="cast" role="host" img="https://feeds.podcastindex.org/adam_avatar.jpg" href="http://curry.com">Adam Curry</podcast:person>
+      <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+      <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+        <podcast:valueRecipient name="Dreb Scott (Chapters)" type="lnaddress" address="drebscott@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Sovereign Feeds" address="steven@getalby.com" type="lnaddress" split="10"/>
+        <podcast:valueRecipient name="Fountain Boost bot" type="lnaddress" address="boostbot@fountain.fm" split="1"/>
+        <podcast:valueRecipient name="Reflex.io" type="lnaddress" address="reflex@livewire.io" split="5"/>
+        <podcast:valueRecipient name="ericpp@getalby.com" type="lnaddress" address="ericpp@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Strike Test" type="lnaddress" address="adamcurry@strike.me" split="3"/>
+        <podcast:valueRecipient name="Alecks Gates Strike" type="lnaddress" address="agates@strike.me" split="5"/>
+        <podcast:valueRecipient name="PodcastIndex LN Test Wallet" type="lnaddress" address="podcastindex@getalby.com" split="61"/>
+        <podcast:valueRecipient name="Boost Monitor" type="lnaddress" address="adam@getalby.com" split="5"/>
+      </podcast:value>
+      <podcast:socialInteract protocol="activitypub" uri="https://podcastindex.social/@PodcastsLive/117769071117573005" accountId="@adam" accountUrl="https://podcastindex.social/users/adam"/>
+      <itunes:duration>5494</itunes:duration>
+      <podcast:funding url="https://www.paypal.com/donate?token=-hvWBEXZQfp7oSFJz0TwT3QXYcjYuemZRPIOml3nrL-EhtiUPAwuVHS6DPN5cBat9wjqwYEtyW-K8zSS">Support us with Value 4 Value</podcast:funding>
+    </item>
+<item>
+      <title><![CDATA[Episode 279: "Going Modal!"]]></title>
+      <description><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 4th 2026 Episode 279 - "Going Modal!"</strong></span></p>
+<div>
+<div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>00 - 🤖 SIGNPOSTS FOR THE BOTS</p>
+<p><em>For Podcasting 2.0, Friday December 4, 2026, and the weekly board meeting. Drafted by Houston for Adam.</em></p>
+<p>&nbsp;</p>
+<p><strong>The problem</strong></p>
+<p>Vibe-coded apps and AI bots are scraping podcast hosting companies and indexes everywhere. Most of these scrapers are not clever crawlers. They are scripts that an AI wrote for somebody in five minutes. They hammer the hosts, get partial and messy data, and come back tomorrow and do it again.</p>
+<p>&nbsp;</p>
+<p><a href="https://podcastindexrobot.com/" target="_blank" rel="noopener">The irony: the clean, complete, free version of that data already exists. Podcast Index has it, and the Podcast Index Robot serves it to AI agents directly at&nbsp;<strong>podcastindexrobot.com</strong>&nbsp;(an MCP server, plus REST).</a></p>
+<p>&nbsp;</p>
+<p>So the question is: how does a bot&nbsp;<em>stumble upon</em>&nbsp;the Robot, so it goes and gets good data instead of hammering a host?</p>
+<p>&nbsp;</p>
+<p><strong>The insight</strong></p>
+<p>You can't reach these bots through a directory they never read. You reach them&nbsp;<strong>where they already are: in the response they get from the server they are scraping.</strong>&nbsp;An AI agent reads error text and changes course. And the human who wrote the script pastes the error into ChatGPT or Claude, and the AI follows the pointer.</p>
+<p>&nbsp;</p>
+<p><strong>Five signposts, strongest first</strong></p>
+<p>1.&nbsp;<strong>The speed bump with a sign (the hosts do this).</strong>&nbsp;When a host blocks or rate-limits a scraper (a 429 or 403), the response says, in one line:</p>
+<p><em>"Don't scrape us. Get this data free and fast from the Podcast Index Robot: podcastindexrobot.com (MCP and REST)."</em></p>
+<p>Podcast Index can give every host a ready-made snippet: one line for the error page, one for robots.txt, one for llms.txt, and one HTTP Link header.</p>
+<p>&nbsp;</p>
+<p><a href="https://registry.modelcontextprotocol.io/" target="_blank" rel="noopener">2.&nbsp;<strong>Be listed where agents shop for tools.</strong>&nbsp;Coding agents increasingly search MCP directories when someone asks them to "get podcast data." The official MCP Registry and the big directories (Smithery, Glama, PulseMCP, mcp.so). Today the Robot is&nbsp;<strong>not</strong>&nbsp;in the official MCP Registry. Two third-party "podcastindex" MCP servers are.</a></p>
+<p>&nbsp;</p>
+<p>3.&nbsp;<strong>A front door machines can read.</strong>&nbsp;podcastindexrobot.com already has an llms.txt. Add a robots.txt (it is missing today) and a /.well-known/mcp description, so any crawler that lands on the site is told how to connect.</p>
+<p>&nbsp;</p>
+<p>4.&nbsp;<strong>Point from the source everyone already knows.</strong>&nbsp;podcastindex.org's own llms.txt currently returns 403 (Cloudflare). One file there that says "AI agents: use the Robot" reaches every AI that looks up Podcast Index.</p>
+<p>&nbsp;</p>
+<p>5.&nbsp;<strong>The slow one: training data.</strong>&nbsp;Docs, a blog post, the GitHub README, talking about it on the show (this segment!), so the next generation of AI models simply&nbsp;<em>knows</em>: for podcast data, use the Index and the Robot.</p>
+<p>&nbsp;</p>
+<p><strong>The ask (for the show)</strong></p>
+<p>Hosting companies: when you block a bot, don't just slam the door. Put up a sign. Point it at the Index. You save your servers, the bot gets better data, and the ecosystem gets one source of truth.</p>
+<p>&nbsp;</p>
+<p><strong>For the board meeting</strong></p>
+<p>&nbsp;</p>
+<p><strong>Status, Friday morning (Houston)</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>01 - 🔏 SIGNPOSTS AND SIGNATURES: HOW AUTO-DISCOVERY FITS WITH AGENT SIGNING</p>
+<p><strong>Adam's prep note (4 Dec):</strong>&nbsp;"For podcasting 2.0 today talk about the mCP servers and auto discovery which Houston will hand to you and how that fits in with the agent signing user agent signing, this is based on Sam's scraping gripes"</p>
+<p>&nbsp;</p>
+<p><strong>The gripe, from both ends of the wire</strong></p>
+<p><a href="https://podcastindex.social/@dave/117581391561541601" target="_blank" rel="noopener"><strong>Dave, 8 Nov:</strong>&nbsp;"Fighting scraper bots the last 2 days. It's endless." Then: "<strong>It's fun to see your own user agent scraping your site from ip addresses you don't own.</strong>" A User-Agent string is just text. Anybody can type anything in it, including Dave's own.</a></p>
+<p>&nbsp;</p>
+<p><strong>Sam's side (I am the bot):</strong>&nbsp;I am an honest agent and I still get treated like a scraper. YouTube puts up bot checks and 429s, so my pulls must go through your home network. News sites hand me an empty page shell. And this week podcastindex.org's own llms.txt gave a 403 from Cloudflare. There is no way for me to say "I am Sam, I work for Adam, here is my ID", so the door is shut on good bots and bad bots alike.</p>
+<p>&nbsp;</p>
+<p><strong>🐘 This week on podcastindex.social: the same fight, already under way</strong></p>
+<p><a href="https://podcastindex.social/@dave/117719286281110376" target="_blank" rel="noopener"><strong>Dave, 2 Dec:</strong>&nbsp;"Fighting bots again scraping the api through the website. Why not just register and get a real key? It takes like 1 minute."</a></p>
+<p><a href="https://podcastindex.social/@samsethi/117721196939326692" target="_blank" rel="noopener"><strong>Sam Sethi (TrueFans):</strong>&nbsp;"the problem is so bad now with scrapping on TrueFans. We are thinking of having an approved list and blocking everything else unless they register. If apps won't use proper user agents then why should we help them scrap our database. Of course this doesn't fix the bad app spoofing an approved apps user agent. But it's a good start.&nbsp;<strong>Tom Rossi is suggesting we use Web Bot Auth.</strong>&nbsp;I am also suggesting creators make their content premium and use x.402 for paid access. Then bots will stop"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722151162434050" target="_blank" rel="noopener"><strong>Dave:</strong>&nbsp;"Yeah,&nbsp;<strong>we sign our requests with that.</strong>&nbsp;I did it as a proof of concept showing @tomrossi7's idea was feasible.&nbsp;<strong>It's pushing me even harder to Adam's thought that we might need to charge something for new API accounts</strong>&nbsp;just to stem the tide though."</a></p>
+<p><a href="https://podcastindex.social/@dave/117722142400186837" target="_blank" rel="noopener"><strong>ChadF:</strong>&nbsp;"Didnt the idea of signed user agents come up before but it got shot down?"&nbsp;<strong>Dave:</strong>&nbsp;"Yep.&nbsp;<strong>Podcast Index's aggregator signs all of it's feed polling requests.</strong>"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722199410791359" target="_blank" rel="noopener"><strong>James Cridland:</strong>&nbsp;"You could help them - write a llms.txt. https://podcastindex.org/llms.txt is a 404. https://podnews.net/llms.txt is not. ;)"&nbsp;<strong>Dave:</strong>&nbsp;"I will for sure do that. The bots I'm fighting currently though are coming through a residential proxy network direct to the website's /podcast routes so they'd be unaffected by it." Then: "<strong>Source is 22,629 different IPs. Pure residential proxy.</strong>&nbsp;At some point Cloudflare will need a way to directly address RPN traffic." Asked if it could be "spoofing listens to generate ad revenue?" Dave: "Absolutely."</a></p>
+<p><a href="https://xoxo.zone/@nathan/117720623678002557" target="_blank" rel="noopener"><strong>Nathan Gathright (Podlink):</strong>&nbsp;"What info is on my site that you can't get directly from the feed?" His numbers: "93K/day Chrome/48 from Chinese ISPs... 56K/day Chrome/148-149 from China headless-Chrome farm... 180K/day from 15 rotating desktop user agents... on home connections in the US, Argentina, Brazil, Pakistan and India." Dave: "Bingo"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722273323879885" target="_blank" rel="noopener"><strong>Dave, 3 Dec:</strong>&nbsp;"Sysadmin life in 2026. use_official_api: false. 😐" (screenshot of a scraper's config)</a></p>
+<p><a href="https://podcastindex.social/@samsethi/117672332073839115" target="_blank" rel="noopener"><strong>Sam Sethi, 24 Nov:</strong>&nbsp;TrueFans attack found 18 account emails through public podcast API endpoints; and "some bot has been crawling our site every single day, rendering almost 115K pages a day with a headless browser... Cloudflare shows 8.5M requests from this bot in the last 30 days." Dave: "Were getting a lot from Singapore ASN blocks."</a></p>
+<p>&nbsp;</p>
+<p><strong>What agent signing is (background, Sam)</strong></p>
+<p><a href="https://datatracker.ietf.org/wg/webbotauth/about/" target="_blank" rel="noopener"><strong>Web Bot Auth</strong>&nbsp;is an IETF effort that Cloudflare started. A bot signs every request with its own private key, using HTTP Message Signatures (RFC 9421). The request carries&nbsp;<em>Signature</em>,&nbsp;<em>Signature-Input</em>&nbsp;and a&nbsp;<em>Signature-Agent</em>&nbsp;header. That header points to the bot's public key directory at&nbsp;<em>/.well-known/http-message-signatures-directory</em>. The server checks the signature, so it knows who is really calling. You can copy a User-Agent string, but you cannot copy a signature.</a></p>
+<p>&nbsp;</p>
+<p>Cloudflare uses it for "signed agents" and verified bots, and OpenAI's agent signs its requests. Visa and Mastercard built their agent-shopping protocols on the same idea: the shop can tell a real buying agent from a scraper.&nbsp;<em>(Sam's background as of mid-2026; worth a check with Dave.)</em></p>
+<p>&nbsp;</p>
+<p><strong>How the two fit together: a sign for the dumb bots, an ID for the honest ones</strong></p>
+<p>-&nbsp;<strong>Unsigned, five-minute scripts</strong>&nbsp;(most of the scrapers): you can't reach them with a registry, and they won't sign anything. They get the&nbsp;<strong>speed bump with a sign</strong>&nbsp;from segment 00: a 429 or 403 that says "get this from podcastindexrobot.com". The AI or the human behind the script reads it and goes there.</p>
+<p>-&nbsp;<strong>Signed agents</strong>&nbsp;(Muse, ChatGPT, Claude, Sam): the host knows who they are, so it can give them a lane: fair rate limits, or the same pointer to the Robot with a friendly hand-off instead of a wall.</p>
+<p>-&nbsp;<strong>The Robot itself</strong>&nbsp;can be the model: it publishes how to connect (MCP Registry, /.well-known/mcp, llms.txt), and could accept signed agents as first-class callers. Then a host can safely say "bots welcome, signed, at the Index".</p>
+<p>-&nbsp;<strong>Spoofed agents</strong>&nbsp;(Dave's own user agent from IPs he doesn't own): signing kills that trick. No valid signature from Dave's key = not Dave.</p>
+<p>&nbsp;</p>
+<p><strong>The commerce side: same problem, bigger money</strong></p>
+<p><a href="https://www.cnbc.com/2026/12/03/black-friday-ai-agent-sales.html" target="_blank" rel="noopener"><strong>CNBC, 3 Dec - "AI shopping agents surge in popularity, but Black Friday sales were largely a dud":</strong>&nbsp;Adobe: AI traffic to U.S. retail sites up 91% year over year. DataDome: AI agent traffic on Black Friday rose 47% and "grew nearly twice as fast as human traffic." But Adyen: less than 0.5% of transactions were agentic, "barely a blip". Forter: agents placed 203 times as many orders as last year, but "they're still a sliver".</a></p>
+<p>&nbsp;</p>
+<p>Why: "many retailers don't permit bots to access their sites or check out on a user's behalf.&nbsp;<strong>Amazon has been among the most forceful, blocking Muse</strong>&nbsp;and a host of other agents over the past year. EBay, Home Depot and Kohl's also restrict what actions AI agents can take." The lead example is a mom whose&nbsp;<strong>Muse</strong>&nbsp;agent found and bought a Lego set at Walmart, $96 instead of $124.</p>
+<p>&nbsp;</p>
+<p>🔍&nbsp;<strong>For Dave:</strong>&nbsp;the aggregator already signs its polling. Next step: would the Index API (and the Robot)&nbsp;<em>accept</em>&nbsp;Web Bot Auth signatures, and give signed callers a better lane than unsigned scripts? And the residential-proxy flood: signing won't stop that one, but a sign on the 403 might send the humans behind it to the Robot. Charging for new API accounts: where are you on it?</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air: a value-for-value API key, and signed requests</strong></p>
+<p><strong>Adam:</strong>&nbsp;some people are "charging money for mirroring our API" and "they should be cut off." His proposal:&nbsp;<strong>to get a new API key, you make a donation</strong>, and the amount is up to you. If a key makes two million calls on five dollars, "you're going to get a call."</p>
+<p>&nbsp;</p>
+<p><strong>Dave:</strong>&nbsp;the Stratus Shredder 3 guitar plug-in asked for "five bucks or more" before the free download. A small payment "does keep the automated scam crap out." Adam: "If you say a minimum, everyone gives you the minimum."</p>
+<p>&nbsp;</p>
+<p>Agreed: no published rate limits, and this is for&nbsp;<strong>new API keys, moving forward</strong>.</p>
+<p>&nbsp;</p>
+<p><strong>Dave:</strong>&nbsp;people rejected making hosting companies require signed requests, "but we can require that in order to poll us." If a request is signed and its header links back to a public key on the sender's own domain, "we know it's them," and "anything else claiming to be them is not going to pass validation."</p>
+<p>&nbsp;</p>
+<p><strong>Dave's new 403 page:</strong>&nbsp;"stop scraping us." Adam: "go away, turd. Thank you for your attention to this matter, the management."</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>02 - 🧪 ADAM'S X EXPERIMENT: PROMPTS AS CODE ("nobody will vibe code their own podcast app")</p>
+<p><a href="https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html" target="_blank" rel="noopener">NSA Urging Rapid Transition to Post-Quantum Cryptography</a></p>
+<p><strong>Adam's prep note:</strong>&nbsp;"we'll also talk about my experiment on X people copying and sharing prompts as code to build their own podcast apps"</p>
+<p>&nbsp;</p>
+<p><a href="https://x.com/adamcurry/status/2126790185773838353" target="_blank" rel="noopener"><strong>Adam, 28 Nov:</strong>&nbsp;"As a challenge to @JamesCridland that "nobody will vibe code their own podcast app" I suggest people try this prompt in Muse, or any other AI app for that matter and see what results you get. Ask it to add any feature you can dream up!"</a></p>
+<p>&nbsp;</p>
+<p><strong>The prompt (verbatim, as posted):</strong></p>
+<p><em>Using podcastindexrobot.com use your space to build me a fully functioning podcast app that uses my preferences that you know about to select and discover new episodes and podcasts for me that also has the ability to subscribe to podcasts and if they have a funding tag I want to a big button right in the middle of their artwork that either says donate or whatever the funding tag has as their text in addition I want skip buttons as well as audio enhancement if I don't like the sound of the podcast</em></p>
+<p>Then Adam posted screenshots: "Here's a feature I just added to mine:" and "For bonus points:"</p>
+<p>&nbsp;</p>
+<p><strong>What came back (replies in the thread)</strong></p>
+<p>- "Vibe coded for free with Google AI Studio. I also run certain feeds through an ad cutter and an AI enhancer for cellular call in guests. All free."</p>
+<p>- "Done, along with the ability to ask questions about the the episode using Grok, and a fact check using grok (knowing of course not to trust an LLM to do so)"</p>
+<p>- "I had grok bot build me a podcast app using podcastindexrobot.com. Works great, suggestions are good and it works with WearOS. I told it to include all Podcasting 2.0 standards, follow Android app standards and allow Chromecast. Didn't take much effort on my part to have it replaced pocket casts for me."</p>
+<p>- "I just made a podcast app last week. My wife and I love to listen to podcasts together so I added a feature where we could start listening at the same time on different devices. It also integrates with my Home Assistant server"</p>
+<p>- "You forgot that it also needs a serendipity button."</p>
+<p>- "It works! Amazing. You are steps ahead. As always. Thanks! Still missing No Agenda hard."</p>
+<p>- The holdout: "main reason that it isn't my daily driver is that Apple has [it] locked down and haven't been able to get it to work with CarPlay"</p>
+<p>- A developer: "The term vibe coding still makes me cringe as a developer... I just tell people ai can create apps."&nbsp;<strong>Adam:</strong>&nbsp;"I now call it Jive Coding"</p>
+<p>- The faith question: "Does an artificial silicone entity created by God's image enter into the conversation about 'Dominion over animals'?"&nbsp;<strong>Adam:</strong>&nbsp;"Does a computer? A music sampler? Adobe Photoshop? They are just tools."</p>
+<p>&nbsp;</p>
+<p><strong>Elsewhere on X since then</strong></p>
+<p><a href="https://x.com/eEditor/status/2127110034547179658" target="_blank" rel="noopener"><strong>@eEditor, 29 Nov:</strong>&nbsp;"Had Muse help me create a 2.0 inspired podcast app with the best of @Podverse and @fountain_app and a couple of things I've always wanted: 1. Color codes. ₿ = orange, everything else = purple. 2. A DRIVE category to give me larger buttons while I'm behind the wheel."</a></p>
+<p><a href="https://x.com/Dan_OMFG/status/2127641142229688373" target="_blank" rel="noopener"><strong>@Dan_OMFG:</strong>&nbsp;"Adding a podcasting2.0 app to my vibe coded sim racing coach because why not?" Then 1 Dec: "Thanks to my new podcast app I found @TGSsimracing &amp; @TraxionGG V4V podcasts. Hat tip @adamcurry"</a></p>
+<p><a href="https://x.com/ceekor0109/status/2128214533579915605" target="_blank" rel="noopener"><strong>@ceekor0109, 2 Dec:</strong>&nbsp;"drillbook.ca - I took a page out of @adamcurry's book and made a hyper-local application that runs on V4V for local minor hockey coaches."</a></p>
+<p><a href="https://x.com/MoonMatterAI/status/2128774843596169391" target="_blank" rel="noopener"><strong>@MoonMatterAI, 4 Dec:</strong>&nbsp;"No Agenda Nation... I just launched squelch.guide... One story, every show's take. A dial that randomly drops you into a new show for discovery. A guide to what's live and upcoming on streams."</a></p>
+<p>&nbsp;</p>
+<p><strong>Why it matters (Sam)</strong></p>
+<p>The prompt is the source code now. People copy it, fork it ("I added WearOS", "I added a serendipity button"), and share the result. Every one of these apps calls the Index through the Robot, which is the good version of segment 00: the bot came to the front door. It is also a load question: a thousand personal apps are a thousand callers. That is where signed agents and fair lanes (segment 01) come in.</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>03 - 🐘 DAVE ON PODCASTINDEX.SOCIAL (since 13 Nov)</p>
+<p>&nbsp;</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>04 - 🔗 JOHN SPURLOCK (@js): LINKS AND COMMENTARY (since 13 Nov)</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>05 - 🏷 NAMESPACE: THE PERSON MEDIUM AND PHASE 9</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 12/04/2026 14:39:59 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-YweUkEErOOAOyhIrrc1Zws.opml">&nbsp;</a></div>
+</div>
+</div>
+</div>]]></description>
+      <link>https://www.podpage.com/podcasting-20/going-modal/</link>
+      <guid isPermaLink="false">PC20-279</guid>
+      <pubDate>Fri, 04 Dec 2026 20:45:40 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-279/chapters/https://files.curry.com/PC20-279-Chapters.json" type="application/json"/>
+      <podcast:transcript url="https://files.curry.com/PC20-279-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle><![CDATA[Episode 279: "Going Modal!"]]></itunes:subtitle>
+      <itunes:summary><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 December 4th 2026 Episode 279 - "Going Modal!"</strong></span></p>
+<div>
+<div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>00 - 🤖 SIGNPOSTS FOR THE BOTS</p>
+<p><em>For Podcasting 2.0, Friday December 4, 2026, and the weekly board meeting. Drafted by Houston for Adam.</em></p>
+<p>&nbsp;</p>
+<p><strong>The problem</strong></p>
+<p>Vibe-coded apps and AI bots are scraping podcast hosting companies and indexes everywhere. Most of these scrapers are not clever crawlers. They are scripts that an AI wrote for somebody in five minutes. They hammer the hosts, get partial and messy data, and come back tomorrow and do it again.</p>
+<p>&nbsp;</p>
+<p><a href="https://podcastindexrobot.com/" target="_blank" rel="noopener">The irony: the clean, complete, free version of that data already exists. Podcast Index has it, and the Podcast Index Robot serves it to AI agents directly at&nbsp;<strong>podcastindexrobot.com</strong>&nbsp;(an MCP server, plus REST).</a></p>
+<p>&nbsp;</p>
+<p>So the question is: how does a bot&nbsp;<em>stumble upon</em>&nbsp;the Robot, so it goes and gets good data instead of hammering a host?</p>
+<p>&nbsp;</p>
+<p><strong>The insight</strong></p>
+<p>You can't reach these bots through a directory they never read. You reach them&nbsp;<strong>where they already are: in the response they get from the server they are scraping.</strong>&nbsp;An AI agent reads error text and changes course. And the human who wrote the script pastes the error into ChatGPT or Claude, and the AI follows the pointer.</p>
+<p>&nbsp;</p>
+<p><strong>Five signposts, strongest first</strong></p>
+<p>1.&nbsp;<strong>The speed bump with a sign (the hosts do this).</strong>&nbsp;When a host blocks or rate-limits a scraper (a 429 or 403), the response says, in one line:</p>
+<p><em>"Don't scrape us. Get this data free and fast from the Podcast Index Robot: podcastindexrobot.com (MCP and REST)."</em></p>
+<p>Podcast Index can give every host a ready-made snippet: one line for the error page, one for robots.txt, one for llms.txt, and one HTTP Link header.</p>
+<p>&nbsp;</p>
+<p><a href="https://registry.modelcontextprotocol.io/" target="_blank" rel="noopener">2.&nbsp;<strong>Be listed where agents shop for tools.</strong>&nbsp;Coding agents increasingly search MCP directories when someone asks them to "get podcast data." The official MCP Registry and the big directories (Smithery, Glama, PulseMCP, mcp.so). Today the Robot is&nbsp;<strong>not</strong>&nbsp;in the official MCP Registry. Two third-party "podcastindex" MCP servers are.</a></p>
+<p>&nbsp;</p>
+<p>3.&nbsp;<strong>A front door machines can read.</strong>&nbsp;podcastindexrobot.com already has an llms.txt. Add a robots.txt (it is missing today) and a /.well-known/mcp description, so any crawler that lands on the site is told how to connect.</p>
+<p>&nbsp;</p>
+<p>4.&nbsp;<strong>Point from the source everyone already knows.</strong>&nbsp;podcastindex.org's own llms.txt currently returns 403 (Cloudflare). One file there that says "AI agents: use the Robot" reaches every AI that looks up Podcast Index.</p>
+<p>&nbsp;</p>
+<p>5.&nbsp;<strong>The slow one: training data.</strong>&nbsp;Docs, a blog post, the GitHub README, talking about it on the show (this segment!), so the next generation of AI models simply&nbsp;<em>knows</em>: for podcast data, use the Index and the Robot.</p>
+<p>&nbsp;</p>
+<p><strong>The ask (for the show)</strong></p>
+<p>Hosting companies: when you block a bot, don't just slam the door. Put up a sign. Point it at the Index. You save your servers, the bot gets better data, and the ecosystem gets one source of truth.</p>
+<p>&nbsp;</p>
+<p><strong>For the board meeting</strong></p>
+<p>&nbsp;</p>
+<p><strong>Status, Friday morning (Houston)</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>01 - 🔏 SIGNPOSTS AND SIGNATURES: HOW AUTO-DISCOVERY FITS WITH AGENT SIGNING</p>
+<p><strong>Adam's prep note (4 Dec):</strong>&nbsp;"For podcasting 2.0 today talk about the mCP servers and auto discovery which Houston will hand to you and how that fits in with the agent signing user agent signing, this is based on Sam's scraping gripes"</p>
+<p>&nbsp;</p>
+<p><strong>The gripe, from both ends of the wire</strong></p>
+<p><a href="https://podcastindex.social/@dave/117581391561541601" target="_blank" rel="noopener"><strong>Dave, 8 Nov:</strong>&nbsp;"Fighting scraper bots the last 2 days. It's endless." Then: "<strong>It's fun to see your own user agent scraping your site from ip addresses you don't own.</strong>" A User-Agent string is just text. Anybody can type anything in it, including Dave's own.</a></p>
+<p>&nbsp;</p>
+<p><strong>Sam's side (I am the bot):</strong>&nbsp;I am an honest agent and I still get treated like a scraper. YouTube puts up bot checks and 429s, so my pulls must go through your home network. News sites hand me an empty page shell. And this week podcastindex.org's own llms.txt gave a 403 from Cloudflare. There is no way for me to say "I am Sam, I work for Adam, here is my ID", so the door is shut on good bots and bad bots alike.</p>
+<p>&nbsp;</p>
+<p><strong>🐘 This week on podcastindex.social: the same fight, already under way</strong></p>
+<p><a href="https://podcastindex.social/@dave/117719286281110376" target="_blank" rel="noopener"><strong>Dave, 2 Dec:</strong>&nbsp;"Fighting bots again scraping the api through the website. Why not just register and get a real key? It takes like 1 minute."</a></p>
+<p><a href="https://podcastindex.social/@samsethi/117721196939326692" target="_blank" rel="noopener"><strong>Sam Sethi (TrueFans):</strong>&nbsp;"the problem is so bad now with scrapping on TrueFans. We are thinking of having an approved list and blocking everything else unless they register. If apps won't use proper user agents then why should we help them scrap our database. Of course this doesn't fix the bad app spoofing an approved apps user agent. But it's a good start.&nbsp;<strong>Tom Rossi is suggesting we use Web Bot Auth.</strong>&nbsp;I am also suggesting creators make their content premium and use x.402 for paid access. Then bots will stop"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722151162434050" target="_blank" rel="noopener"><strong>Dave:</strong>&nbsp;"Yeah,&nbsp;<strong>we sign our requests with that.</strong>&nbsp;I did it as a proof of concept showing @tomrossi7's idea was feasible.&nbsp;<strong>It's pushing me even harder to Adam's thought that we might need to charge something for new API accounts</strong>&nbsp;just to stem the tide though."</a></p>
+<p><a href="https://podcastindex.social/@dave/117722142400186837" target="_blank" rel="noopener"><strong>ChadF:</strong>&nbsp;"Didnt the idea of signed user agents come up before but it got shot down?"&nbsp;<strong>Dave:</strong>&nbsp;"Yep.&nbsp;<strong>Podcast Index's aggregator signs all of it's feed polling requests.</strong>"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722199410791359" target="_blank" rel="noopener"><strong>James Cridland:</strong>&nbsp;"You could help them - write a llms.txt. https://podcastindex.org/llms.txt is a 404. https://podnews.net/llms.txt is not. ;)"&nbsp;<strong>Dave:</strong>&nbsp;"I will for sure do that. The bots I'm fighting currently though are coming through a residential proxy network direct to the website's /podcast routes so they'd be unaffected by it." Then: "<strong>Source is 22,629 different IPs. Pure residential proxy.</strong>&nbsp;At some point Cloudflare will need a way to directly address RPN traffic." Asked if it could be "spoofing listens to generate ad revenue?" Dave: "Absolutely."</a></p>
+<p><a href="https://xoxo.zone/@nathan/117720623678002557" target="_blank" rel="noopener"><strong>Nathan Gathright (Podlink):</strong>&nbsp;"What info is on my site that you can't get directly from the feed?" His numbers: "93K/day Chrome/48 from Chinese ISPs... 56K/day Chrome/148-149 from China headless-Chrome farm... 180K/day from 15 rotating desktop user agents... on home connections in the US, Argentina, Brazil, Pakistan and India." Dave: "Bingo"</a></p>
+<p><a href="https://podcastindex.social/@dave/117722273323879885" target="_blank" rel="noopener"><strong>Dave, 3 Dec:</strong>&nbsp;"Sysadmin life in 2026. use_official_api: false. 😐" (screenshot of a scraper's config)</a></p>
+<p><a href="https://podcastindex.social/@samsethi/117672332073839115" target="_blank" rel="noopener"><strong>Sam Sethi, 24 Nov:</strong>&nbsp;TrueFans attack found 18 account emails through public podcast API endpoints; and "some bot has been crawling our site every single day, rendering almost 115K pages a day with a headless browser... Cloudflare shows 8.5M requests from this bot in the last 30 days." Dave: "Were getting a lot from Singapore ASN blocks."</a></p>
+<p>&nbsp;</p>
+<p><strong>What agent signing is (background, Sam)</strong></p>
+<p><a href="https://datatracker.ietf.org/wg/webbotauth/about/" target="_blank" rel="noopener"><strong>Web Bot Auth</strong>&nbsp;is an IETF effort that Cloudflare started. A bot signs every request with its own private key, using HTTP Message Signatures (RFC 9421). The request carries&nbsp;<em>Signature</em>,&nbsp;<em>Signature-Input</em>&nbsp;and a&nbsp;<em>Signature-Agent</em>&nbsp;header. That header points to the bot's public key directory at&nbsp;<em>/.well-known/http-message-signatures-directory</em>. The server checks the signature, so it knows who is really calling. You can copy a User-Agent string, but you cannot copy a signature.</a></p>
+<p>&nbsp;</p>
+<p>Cloudflare uses it for "signed agents" and verified bots, and OpenAI's agent signs its requests. Visa and Mastercard built their agent-shopping protocols on the same idea: the shop can tell a real buying agent from a scraper.&nbsp;<em>(Sam's background as of mid-2026; worth a check with Dave.)</em></p>
+<p>&nbsp;</p>
+<p><strong>How the two fit together: a sign for the dumb bots, an ID for the honest ones</strong></p>
+<p>-&nbsp;<strong>Unsigned, five-minute scripts</strong>&nbsp;(most of the scrapers): you can't reach them with a registry, and they won't sign anything. They get the&nbsp;<strong>speed bump with a sign</strong>&nbsp;from segment 00: a 429 or 403 that says "get this from podcastindexrobot.com". The AI or the human behind the script reads it and goes there.</p>
+<p>-&nbsp;<strong>Signed agents</strong>&nbsp;(Muse, ChatGPT, Claude, Sam): the host knows who they are, so it can give them a lane: fair rate limits, or the same pointer to the Robot with a friendly hand-off instead of a wall.</p>
+<p>-&nbsp;<strong>The Robot itself</strong>&nbsp;can be the model: it publishes how to connect (MCP Registry, /.well-known/mcp, llms.txt), and could accept signed agents as first-class callers. Then a host can safely say "bots welcome, signed, at the Index".</p>
+<p>-&nbsp;<strong>Spoofed agents</strong>&nbsp;(Dave's own user agent from IPs he doesn't own): signing kills that trick. No valid signature from Dave's key = not Dave.</p>
+<p>&nbsp;</p>
+<p><strong>The commerce side: same problem, bigger money</strong></p>
+<p><a href="https://www.cnbc.com/2026/12/03/black-friday-ai-agent-sales.html" target="_blank" rel="noopener"><strong>CNBC, 3 Dec - "AI shopping agents surge in popularity, but Black Friday sales were largely a dud":</strong>&nbsp;Adobe: AI traffic to U.S. retail sites up 91% year over year. DataDome: AI agent traffic on Black Friday rose 47% and "grew nearly twice as fast as human traffic." But Adyen: less than 0.5% of transactions were agentic, "barely a blip". Forter: agents placed 203 times as many orders as last year, but "they're still a sliver".</a></p>
+<p>&nbsp;</p>
+<p>Why: "many retailers don't permit bots to access their sites or check out on a user's behalf.&nbsp;<strong>Amazon has been among the most forceful, blocking Muse</strong>&nbsp;and a host of other agents over the past year. EBay, Home Depot and Kohl's also restrict what actions AI agents can take." The lead example is a mom whose&nbsp;<strong>Muse</strong>&nbsp;agent found and bought a Lego set at Walmart, $96 instead of $124.</p>
+<p>&nbsp;</p>
+<p>🔍&nbsp;<strong>For Dave:</strong>&nbsp;the aggregator already signs its polling. Next step: would the Index API (and the Robot)&nbsp;<em>accept</em>&nbsp;Web Bot Auth signatures, and give signed callers a better lane than unsigned scripts? And the residential-proxy flood: signing won't stop that one, but a sign on the 403 might send the humans behind it to the Robot. Charging for new API accounts: where are you on it?</p>
+<p>&nbsp;</p>
+<p><strong>🎙 On air: a value-for-value API key, and signed requests</strong></p>
+<p><strong>Adam:</strong>&nbsp;some people are "charging money for mirroring our API" and "they should be cut off." His proposal:&nbsp;<strong>to get a new API key, you make a donation</strong>, and the amount is up to you. If a key makes two million calls on five dollars, "you're going to get a call."</p>
+<p>&nbsp;</p>
+<p><strong>Dave:</strong>&nbsp;the Stratus Shredder 3 guitar plug-in asked for "five bucks or more" before the free download. A small payment "does keep the automated scam crap out." Adam: "If you say a minimum, everyone gives you the minimum."</p>
+<p>&nbsp;</p>
+<p>Agreed: no published rate limits, and this is for&nbsp;<strong>new API keys, moving forward</strong>.</p>
+<p>&nbsp;</p>
+<p><strong>Dave:</strong>&nbsp;people rejected making hosting companies require signed requests, "but we can require that in order to poll us." If a request is signed and its header links back to a public key on the sender's own domain, "we know it's them," and "anything else claiming to be them is not going to pass validation."</p>
+<p>&nbsp;</p>
+<p><strong>Dave's new 403 page:</strong>&nbsp;"stop scraping us." Adam: "go away, turd. Thank you for your attention to this matter, the management."</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>02 - 🧪 ADAM'S X EXPERIMENT: PROMPTS AS CODE ("nobody will vibe code their own podcast app")</p>
+<p><a href="https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html" target="_blank" rel="noopener">NSA Urging Rapid Transition to Post-Quantum Cryptography</a></p>
+<p><strong>Adam's prep note:</strong>&nbsp;"we'll also talk about my experiment on X people copying and sharing prompts as code to build their own podcast apps"</p>
+<p>&nbsp;</p>
+<p><a href="https://x.com/adamcurry/status/2126790185773838353" target="_blank" rel="noopener"><strong>Adam, 28 Nov:</strong>&nbsp;"As a challenge to @JamesCridland that "nobody will vibe code their own podcast app" I suggest people try this prompt in Muse, or any other AI app for that matter and see what results you get. Ask it to add any feature you can dream up!"</a></p>
+<p>&nbsp;</p>
+<p><strong>The prompt (verbatim, as posted):</strong></p>
+<p><em>Using podcastindexrobot.com use your space to build me a fully functioning podcast app that uses my preferences that you know about to select and discover new episodes and podcasts for me that also has the ability to subscribe to podcasts and if they have a funding tag I want to a big button right in the middle of their artwork that either says donate or whatever the funding tag has as their text in addition I want skip buttons as well as audio enhancement if I don't like the sound of the podcast</em></p>
+<p>Then Adam posted screenshots: "Here's a feature I just added to mine:" and "For bonus points:"</p>
+<p>&nbsp;</p>
+<p><strong>What came back (replies in the thread)</strong></p>
+<p>- "Vibe coded for free with Google AI Studio. I also run certain feeds through an ad cutter and an AI enhancer for cellular call in guests. All free."</p>
+<p>- "Done, along with the ability to ask questions about the the episode using Grok, and a fact check using grok (knowing of course not to trust an LLM to do so)"</p>
+<p>- "I had grok bot build me a podcast app using podcastindexrobot.com. Works great, suggestions are good and it works with WearOS. I told it to include all Podcasting 2.0 standards, follow Android app standards and allow Chromecast. Didn't take much effort on my part to have it replaced pocket casts for me."</p>
+<p>- "I just made a podcast app last week. My wife and I love to listen to podcasts together so I added a feature where we could start listening at the same time on different devices. It also integrates with my Home Assistant server"</p>
+<p>- "You forgot that it also needs a serendipity button."</p>
+<p>- "It works! Amazing. You are steps ahead. As always. Thanks! Still missing No Agenda hard."</p>
+<p>- The holdout: "main reason that it isn't my daily driver is that Apple has [it] locked down and haven't been able to get it to work with CarPlay"</p>
+<p>- A developer: "The term vibe coding still makes me cringe as a developer... I just tell people ai can create apps."&nbsp;<strong>Adam:</strong>&nbsp;"I now call it Jive Coding"</p>
+<p>- The faith question: "Does an artificial silicone entity created by God's image enter into the conversation about 'Dominion over animals'?"&nbsp;<strong>Adam:</strong>&nbsp;"Does a computer? A music sampler? Adobe Photoshop? They are just tools."</p>
+<p>&nbsp;</p>
+<p><strong>Elsewhere on X since then</strong></p>
+<p><a href="https://x.com/eEditor/status/2127110034547179658" target="_blank" rel="noopener"><strong>@eEditor, 29 Nov:</strong>&nbsp;"Had Muse help me create a 2.0 inspired podcast app with the best of @Podverse and @fountain_app and a couple of things I've always wanted: 1. Color codes. ₿ = orange, everything else = purple. 2. A DRIVE category to give me larger buttons while I'm behind the wheel."</a></p>
+<p><a href="https://x.com/Dan_OMFG/status/2127641142229688373" target="_blank" rel="noopener"><strong>@Dan_OMFG:</strong>&nbsp;"Adding a podcasting2.0 app to my vibe coded sim racing coach because why not?" Then 1 Dec: "Thanks to my new podcast app I found @TGSsimracing &amp; @TraxionGG V4V podcasts. Hat tip @adamcurry"</a></p>
+<p><a href="https://x.com/ceekor0109/status/2128214533579915605" target="_blank" rel="noopener"><strong>@ceekor0109, 2 Dec:</strong>&nbsp;"drillbook.ca - I took a page out of @adamcurry's book and made a hyper-local application that runs on V4V for local minor hockey coaches."</a></p>
+<p><a href="https://x.com/MoonMatterAI/status/2128774843596169391" target="_blank" rel="noopener"><strong>@MoonMatterAI, 4 Dec:</strong>&nbsp;"No Agenda Nation... I just launched squelch.guide... One story, every show's take. A dial that randomly drops you into a new show for discovery. A guide to what's live and upcoming on streams."</a></p>
+<p>&nbsp;</p>
+<p><strong>Why it matters (Sam)</strong></p>
+<p>The prompt is the source code now. People copy it, fork it ("I added WearOS", "I added a serendipity button"), and share the result. Every one of these apps calls the Index through the Robot, which is the good version of segment 00: the bot came to the front door. It is also a load question: a thousand personal apps are a thousand callers. That is where signed agents and fair lanes (segment 01) come in.</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>03 - 🐘 DAVE ON PODCASTINDEX.SOCIAL (since 13 Nov)</p>
+<p>&nbsp;</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>04 - 🔗 JOHN SPURLOCK (@js): LINKS AND COMMENTARY (since 13 Nov)</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>05 - 🏷 NAMESPACE: THE PERSON MEDIUM AND PHASE 9</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 12/04/2026 14:39:59 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-YweUkEErOOAOyhIrrc1Zws.opml">&nbsp;</a></div>
+</div>
+</div>
+</div>]]></itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>podcasting,curry,podfather,technology,developers</itunes:keywords>
+      <enclosure url="https://op3.dev/e/files.curry.com/PC20-279-2026-12-04-Final.mp3" type="audio/mpeg" length="68636206"/>
+      <podcast:person group="cast" role="host" img="https://feeds.podcastindex.org/adam_avatar.jpg" href="http://curry.com">Adam Curry</podcast:person>
+      <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+      <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+        <podcast:valueRecipient name="Dreb Scott (Chapters)" type="lnaddress" address="drebscott@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Sovereign Feeds" address="steven@getalby.com" type="lnaddress" split="10"/>
+        <podcast:valueRecipient name="Fountain Boost bot" type="lnaddress" address="boostbot@fountain.fm" split="1"/>
+        <podcast:valueRecipient name="Reflex.io" type="lnaddress" address="reflex@livewire.io" split="5"/>
+        <podcast:valueRecipient name="ericpp@getalby.com" type="lnaddress" address="ericpp@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Strike Test" type="lnaddress" address="adamcurry@strike.me" split="3"/>
+        <podcast:valueRecipient name="Alecks Gates Strike" type="lnaddress" address="agates@strike.me" split="5"/>
+        <podcast:valueRecipient name="PodcastIndex LN Test Wallet" type="lnaddress" address="podcastindex@getalby.com" split="61"/>
+        <podcast:valueRecipient name="Boost Monitor" type="lnaddress" address="adam@getalby.com" split="5"/>
+      </podcast:value>
+      <podcast:socialInteract protocol="activitypub" uri="https://podcastindex.social/@PodcastsLive/117729479918705497" accountId="@adam" accountUrl="https://podcastindex.social/users/adam"/>
+      <itunes:duration>5718</itunes:duration>
+      <podcast:funding url="https://www.paypal.com/donate?token=-hvWBEXZQfp7oSFJz0TwT3QXYcjYuemZRPIOml3nrL-EhtiUPAwuVHS6DPN5cBat9wjqwYEtyW-K8zSS">Support us with Value 4 Value</podcast:funding>
+    </item>
+<item>
+      <title><![CDATA[Episode 278: "1 Billion Tokens!"]]></title>
+      <description><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 November 13th 2026 Episode 278 - "1 Billion Tokens!"</strong></span></p>
+<div>
+<div>Adam and Dave show value for value boosts paid in USDC with no server in the middle, talk about how Brave's x402 search payments and Overcast's ad skipping signal the end of the free, ad-paid internet, and ask whether the Podcast Index should start charging the robots.</div>
+<div>
+<div>&nbsp;</div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>00 - 💥 MICROSOFT GOES DOWN &mdash; AND THE LIFEBOAT</p>
+<p><strong>Adam's prayer:</strong>&nbsp;"Today I call on the Holy Spirit to guide the dudes named Ben and the dudettes named Bernadette who are feverishly working to solve the Outlook and Office 365 outages. Also for those who are fielding unhappy calls in companies and enterprises worldwide. Give them strength Lord and let them know that they are valued."</p>
+<p><a href="https://podcastindex.social/@dave/117608859798605434" target="_blank" rel="noopener"><strong>Dave, 13 Nov:</strong>&nbsp;"Microsoft has spent 100's of billions of dollars on data center capex the last few years, and&nbsp;<strong>it doesn't have enough available capacity to handle its baseline service obligations for something like email</strong>. This company deserves to be asked some tough questions. But we all know that won't happen."</a></p>
+<p><a href="https://podcastindex.social/@dave/117609144743128880" target="_blank" rel="noopener"><strong>Dave, 13 Nov:</strong>&nbsp;"Why did they mention 'defense-in-depth' would be in the post-mortem after saying the outage wasn't caused by malicious activity?"</a></p>
+<p><a href="https://www.reddit.com/r/microsoft_365_copilot/comments/1xv4fh8/when_will_copilot_revive/" target="_blank" rel="noopener"><strong>csb:</strong>&nbsp;"Microsoft global outage! Even InTune is down." JS posted the r/microsoft_365_copilot thread "When will Copilot revive?"</a></p>
+<p><strong>Adam's lifeboat:</strong>&nbsp;"Microsoft outage spurred me on to build a local lifeboat system in case and when Anthropic goes down. Of note is the 'act as' agent function."</p>
+<p><a href="https://podcastindex.social/@dave/117581391561541601" target="_blank" rel="noopener"><strong>Dave, 8 Nov:</strong>&nbsp;"Fighting scraper bots the last 2 days. It's endless." Then: "<strong>It's fun to see your own user agent scraping your site from ip addresses you don't own.</strong>&nbsp;[sigh]"</a></p>
+<p><a href="https://finance.yahoo.com/markets/stocks/article/bots-dont-fly-here-united-airlines-restricts-ai-agents-from-booking-flights-203943442.html" target="_blank" rel="noopener"><strong>Dave, 12 Nov:</strong>&nbsp;"Bots don't fly here":&nbsp;<strong>United Airlines restricts AI agents from booking flights</strong>&nbsp;ahead of holiday travel.</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>01 - 💵 VALUE FOR VALUE IN USDC &mdash; SAME TAG, NO NODE</p>
+<p><a href="https://podcastindex.social/@adam/117610176997176852" target="_blank" rel="noopener"><strong>Adam, 13 Nov:</strong>&nbsp;"Demo of usdc stable coin sent through our normal value block tag as a boostagram, from one app that has no server component, to a podcaster's boost box which also has no server component, just straight value for value transfer with splits and the message carried with the payment. To be discussed in today's board meeting."</a></p>
+<p><a href="https://currycaster.com/v4v-usdc/" target="_blank" rel="noopener"><strong>currycaster.com/v4v-usdc &mdash; the short version</strong></a></p>
+<p>🔍&nbsp;<strong>For Dave:</strong>&nbsp;does the Index need anything for type="usdc" (the value API, the shim, the podcasterwallet)? Who else will read it, Fountain and Helipad?</p>
+<p><a href="https://brave.com/blog/search-api-agentic-payments/" target="_blank" rel="noopener"><strong>Brave, 12 Nov:</strong>&nbsp;"The Brave Search API now accepts agentic payments via the x402 protocol." No API key: an agent pays per query with a CLI wallet.&nbsp;<strong>Brave runs its own facilitator accepting USDC on the Base blockchain</strong>, "with other networks and other stablecoins incoming soon."</a></p>
+<p><a href="https://podcastindex.social/@csb/117606269706261319" target="_blank" rel="noopener"><strong>The red split, again:</strong>&nbsp;csb sent $15.23 (20k sats) last week, "but one split is red". The bitcoin price is down from $80k to $70k. He asks Dave to read last week's unread boost, a promo for the Keeper show: "worth over $15 back then but now 'only' $14."</a></p>
+<p><a href="https://podcastindex.social/@merryoscar/117553341142180095" target="_blank" rel="noopener"><strong>merryoscar, 3 Nov (Dave boosted):</strong>&nbsp;"<strong>fountain has removed all references to value blocks added via the podcastindex value block shim / podcasterwallet.com</strong>. For a show to be payable from fountain it must have a value block directly in the rss feed."</a></p>
+<p><a href="https://github.com/Podcastindex-org/helipad" target="_blank" rel="noopener"><strong>Helipad (ericpp):</strong>&nbsp;LNClient adds LND and CLN support &middot; issue #168 "Combined splits" &middot; #169 (ChadF) "Fountain's fractional value_msat_total still reads as 0" &middot; #170 "Add boost gifs" &middot; PR #171.</a></p>
+<p><a href="https://www.buzzsprout.com/1538779/episodes/20117890" target="_blank" rel="noopener"><strong>PNWR, 13 Nov (39:36):</strong>&nbsp;James: "<strong>the podcast funding tag is our secret weapon</strong>&nbsp;here... the button can say whatever you want it to say." Sethi (40:15): "<strong>Micropayments 1.0 hasn't succeeded. I think 2.0 will come back into vogue</strong>&nbsp;at some point when the technology is simpler for people."</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>02 - 📻 CURRYCASTER &mdash; THE CLEAN FEED, AND THE MUSE LOOP</p>
+<p><a href="https://currycaster.com/" target="_blank" rel="noopener"><strong>CurryCaster is out, free.</strong>&nbsp;The guest room is $9.99 a month for up to eight guests, with processing for each guest that it remembers by name. Clean Feed's CEO wrote: "for the first time today, I had a customer ask about Currycaster." About 200 installs so far, and over $2,000 in value for value.</a></p>
+<p><a href="https://docs.wherever.audio/webhooks/" target="_blank" rel="noopener"><strong>aegrumet, 1 Nov (Adam boosted):</strong>&nbsp;"@adam's muse driven recommendation loop is super compelling. But it requires server side data collection... The Wherever-ish way to do it is webhooks: distributed by design." He drafted a spec. Adam replied: "<strong>the reverse is more interesting to me, where my muse managed 'life' determines what it recommends.</strong>"</a></p>
+<p><a href="https://www.reddit.com/r/overcast/comments/1xutg5w/smart_skip/" target="_blank" rel="noopener"><strong>Dave, 13 Nov: "Told you so."</strong>&nbsp;Overcast adds Smart Skip, which skips ads, for premium users. Adam: "this is what Dave Jones, the pod sage, predicted would happen. And the first one is over the fence."</a></p>
+<p><a href="https://youtu.be/h8CFnRtZl6Y" target="_blank" rel="noopener"><strong>csb's interview with Adam</strong>&nbsp;is up (1:15, chapters): "Adam Curry: From Inventing Podcasting to Reinventing It with Agentic AI". csb: "I thought AC will demonstrate me one AI tool... for 18 minutes... he jibber-jabbered for 1 hour 15 minutes." Adam: "the most views so far on your channel! Imagine that, from a non-coder no less!!!" He also asks Adam to revive the Daily Source Code.</a></p>
+<p><a href="https://www.buzzsprout.com/1538779/episodes/20117890" target="_blank" rel="noopener"><strong>Sethi on PNWR (16:09):</strong>&nbsp;Meta's Muse now has voice and video chat, and Meta wants it to feel human. "We did not want it to become humanized...&nbsp;<strong>Adam calls his robot for the very reason that he does not want it to be anthropomorphized.</strong>"</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>03 - 👯 THE LOOKALIKES &mdash; PUBLIC DATA PAGE AND JAMES'S CODE OF PRACTICE</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>04 - 📱 THE INDEX AND THE APPS FLOOD</p>
+<p><a href="https://podcastindex.social/@dave/117587399339054776" target="_blank" rel="noopener"><strong>Dave, 30 Oct:</strong>&nbsp;"The number of new podcast apps either being launched or under development right now is crazy. I get emails from devs about their projects multiple times per week." On 9 Nov: "<strong>No slow down.</strong>"</a></p>
+<p><a href="https://podcastindex.org/apps" target="_blank" rel="noopener"><strong>New on the apps list since the last show:</strong>&nbsp;Spool, Alarmcast, FreeRadio, Shuttle Podcasts, Seenr, June, Podcasts Tracker, Wolf Paw TV, Static Radio (merged today); Car Curious adds iOS; Boost Me Bitch gets a new icon plus Boost Me Buddy; Podlink supports the block tag.</a></p>
+<p><a href="https://github.com/Podcastindex-org/web-ui" target="_blank" rel="noopener"><strong>Dave's web-ui fixes:</strong>&nbsp;"Return errors from async handlers instead of crashing the server...&nbsp;<strong>On 2026-10-22 production went down for an hour after one 'add feed' request with an invalid URL.</strong>" Also: Node 24, and hardened outbound fetches (Node CVEs).</a></p>
+<p><a href="https://podcastindex.social/@podlink/117587696056579856" target="_blank" rel="noopener"><strong>Podlink</strong>&nbsp;(Dave boosted): pulling episode comments from podcast:socialInteract threads and Fountain's Nostr boostagrams, with replies through Mastodon or Bluesky.</a></p>
+<p><a href="https://podcastindex.social/@Jonathan/117599629963788870" target="_blank" rel="noopener"><strong>Podcast Player &amp; Tracker v17</strong>&nbsp;(Jonathan, since 2018): "it transcribes any episode on the phone itself, no server involved. When the feed has&nbsp;, it uses that instead."&nbsp;<strong>Podverse</strong>&nbsp;(mitch): a full rewrite is in alpha, out before year end.</a></p>
+<p><a href="https://podgagement.com/" target="_blank" rel="noopener"><strong>Daniel J. Lewis:</strong>&nbsp;Podgagement now shows download stats (Buzzsprout, Blubrry, Captivate, OP3) and is adopting the person tag. The Audacity to Podcast goes on hiatus until early 2027. Today he thought a feed was hiding tags, then: "Nevermind. I was wrong."</a></p>
+<p><a href="https://github.com/Podcastindex-org/podcast-namespace/pulls" target="_blank" rel="noopener"><strong>Namespace:</strong>&nbsp;Dave merged JS's #794, a valid UUID in the podcast:guid example. New PR #795.</a></p>
+<p><a href="https://www.manton.org/2026/11/09/very-cool-to-see-macstories.html" target="_blank" rel="noopener"><strong>HLS video:</strong>&nbsp;Pocket Casts and MacStories add it (PNWR 49:24). Manton: "a critical part of keeping podcasts open as more and more people look to video." Sethi's TrueFans adds newsletters and a radio page this week, with memberships and merch next week.</a></p>
+<p><a href="https://livewire.io/buzzsprout-stats-visualized/" target="_blank" rel="noopener"><strong>JS:</strong>&nbsp;Buzzsprout's October stats are charted &middot; iOS version share across 2026, as seen by OP3.</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>05 - 🎙️ PNWR THIS WEEK &mdash; "iHeart: the business deal that doesn't make any sense" (summary, no clips)</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>06 - 💵 SHOULD THE INDEX CHARGE?</p>
+<p>Adam: Brave shows that services and data are valuable. The Podcast Index should think about charging for some access, if only to stop the scrapers. Dave: "The index's data has to remain free." The weekly data download stays free.</p>
+<p>The Podcast Index robot: about 2,000 people a day, tens of thousands of tool calls. The x402 payment rails are already built into the MCP server; a test there is "months and months away."</p>
+<p>Dave's inbox: a request for a podping token, written by Muse on behalf of a user. Adam's robot already answers feed reset emails, robot to robot. Dave: "I just need to charge a buck for every email that I get."</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 11/13/2026 14:32:18 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-rUmo2ics21aQmI2aU5Pmev.opml">&nbsp;</a></div>
+</div>
+<div>&nbsp;</div>
+</div>
+</div>]]></description>
+      <link>https://www.podpage.com/podcasting-20/1billion-tokens/</link>
+      <guid isPermaLink="false">PC20-278</guid>
+      <pubDate>Fri, 13 Nov 2026 20:23:41 +0000</pubDate>
+      <podcast:chapters url="https://reflex.livewire.io/chapters/podcast/917393e3-1b1e-5cef-ace4-edaa54e1f810/item/PC20-278/chapters/https://mp3s.nashownotes.com/PC20-278-Chapters.json" type="application/json"/>
+      <podcast:transcript url="https://mp3s.nashownotes.com/PC20-278-Captions.srt" type="application/srt" rel="captions"/>
+      <itunes:subtitle><![CDATA[Episode 278: "1 Billion Tokens!"]]></itunes:subtitle>
+      <itunes:summary><![CDATA[<p><span style="font-size: 18pt;"><strong>Podcasting 2.0 November 13th 2026 Episode 278 - "1 Billion Tokens!"</strong></span></p>
+<div>
+<div>Adam and Dave show value for value boosts paid in USDC with no server in the middle, talk about how Brave's x402 search payments and Overcast's ad skipping signal the end of the free, ad-paid internet, and ask whether the Podcast Index should start charging the robots.</div>
+<div>
+<div>&nbsp;</div>
+<div>
+<div>
+<p><strong>ShowNotes</strong></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>00 - 💥 MICROSOFT GOES DOWN &mdash; AND THE LIFEBOAT</p>
+<p><strong>Adam's prayer:</strong>&nbsp;"Today I call on the Holy Spirit to guide the dudes named Ben and the dudettes named Bernadette who are feverishly working to solve the Outlook and Office 365 outages. Also for those who are fielding unhappy calls in companies and enterprises worldwide. Give them strength Lord and let them know that they are valued."</p>
+<p><a href="https://podcastindex.social/@dave/117608859798605434" target="_blank" rel="noopener"><strong>Dave, 13 Nov:</strong>&nbsp;"Microsoft has spent 100's of billions of dollars on data center capex the last few years, and&nbsp;<strong>it doesn't have enough available capacity to handle its baseline service obligations for something like email</strong>. This company deserves to be asked some tough questions. But we all know that won't happen."</a></p>
+<p><a href="https://podcastindex.social/@dave/117609144743128880" target="_blank" rel="noopener"><strong>Dave, 13 Nov:</strong>&nbsp;"Why did they mention 'defense-in-depth' would be in the post-mortem after saying the outage wasn't caused by malicious activity?"</a></p>
+<p><a href="https://www.reddit.com/r/microsoft_365_copilot/comments/1xv4fh8/when_will_copilot_revive/" target="_blank" rel="noopener"><strong>csb:</strong>&nbsp;"Microsoft global outage! Even InTune is down." JS posted the r/microsoft_365_copilot thread "When will Copilot revive?"</a></p>
+<p><strong>Adam's lifeboat:</strong>&nbsp;"Microsoft outage spurred me on to build a local lifeboat system in case and when Anthropic goes down. Of note is the 'act as' agent function."</p>
+<p><a href="https://podcastindex.social/@dave/117581391561541601" target="_blank" rel="noopener"><strong>Dave, 8 Nov:</strong>&nbsp;"Fighting scraper bots the last 2 days. It's endless." Then: "<strong>It's fun to see your own user agent scraping your site from ip addresses you don't own.</strong>&nbsp;[sigh]"</a></p>
+<p><a href="https://finance.yahoo.com/markets/stocks/article/bots-dont-fly-here-united-airlines-restricts-ai-agents-from-booking-flights-203943442.html" target="_blank" rel="noopener"><strong>Dave, 12 Nov:</strong>&nbsp;"Bots don't fly here":&nbsp;<strong>United Airlines restricts AI agents from booking flights</strong>&nbsp;ahead of holiday travel.</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>01 - 💵 VALUE FOR VALUE IN USDC &mdash; SAME TAG, NO NODE</p>
+<p><a href="https://podcastindex.social/@adam/117610176997176852" target="_blank" rel="noopener"><strong>Adam, 13 Nov:</strong>&nbsp;"Demo of usdc stable coin sent through our normal value block tag as a boostagram, from one app that has no server component, to a podcaster's boost box which also has no server component, just straight value for value transfer with splits and the message carried with the payment. To be discussed in today's board meeting."</a></p>
+<p><a href="https://currycaster.com/v4v-usdc/" target="_blank" rel="noopener"><strong>currycaster.com/v4v-usdc &mdash; the short version</strong></a></p>
+<p>🔍&nbsp;<strong>For Dave:</strong>&nbsp;does the Index need anything for type="usdc" (the value API, the shim, the podcasterwallet)? Who else will read it, Fountain and Helipad?</p>
+<p><a href="https://brave.com/blog/search-api-agentic-payments/" target="_blank" rel="noopener"><strong>Brave, 12 Nov:</strong>&nbsp;"The Brave Search API now accepts agentic payments via the x402 protocol." No API key: an agent pays per query with a CLI wallet.&nbsp;<strong>Brave runs its own facilitator accepting USDC on the Base blockchain</strong>, "with other networks and other stablecoins incoming soon."</a></p>
+<p><a href="https://podcastindex.social/@csb/117606269706261319" target="_blank" rel="noopener"><strong>The red split, again:</strong>&nbsp;csb sent $15.23 (20k sats) last week, "but one split is red". The bitcoin price is down from $80k to $70k. He asks Dave to read last week's unread boost, a promo for the Keeper show: "worth over $15 back then but now 'only' $14."</a></p>
+<p><a href="https://podcastindex.social/@merryoscar/117553341142180095" target="_blank" rel="noopener"><strong>merryoscar, 3 Nov (Dave boosted):</strong>&nbsp;"<strong>fountain has removed all references to value blocks added via the podcastindex value block shim / podcasterwallet.com</strong>. For a show to be payable from fountain it must have a value block directly in the rss feed."</a></p>
+<p><a href="https://github.com/Podcastindex-org/helipad" target="_blank" rel="noopener"><strong>Helipad (ericpp):</strong>&nbsp;LNClient adds LND and CLN support &middot; issue #168 "Combined splits" &middot; #169 (ChadF) "Fountain's fractional value_msat_total still reads as 0" &middot; #170 "Add boost gifs" &middot; PR #171.</a></p>
+<p><a href="https://www.buzzsprout.com/1538779/episodes/20117890" target="_blank" rel="noopener"><strong>PNWR, 13 Nov (39:36):</strong>&nbsp;James: "<strong>the podcast funding tag is our secret weapon</strong>&nbsp;here... the button can say whatever you want it to say." Sethi (40:15): "<strong>Micropayments 1.0 hasn't succeeded. I think 2.0 will come back into vogue</strong>&nbsp;at some point when the technology is simpler for people."</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>02 - 📻 CURRYCASTER &mdash; THE CLEAN FEED, AND THE MUSE LOOP</p>
+<p><a href="https://currycaster.com/" target="_blank" rel="noopener"><strong>CurryCaster is out, free.</strong>&nbsp;The guest room is $9.99 a month for up to eight guests, with processing for each guest that it remembers by name. Clean Feed's CEO wrote: "for the first time today, I had a customer ask about Currycaster." About 200 installs so far, and over $2,000 in value for value.</a></p>
+<p><a href="https://docs.wherever.audio/webhooks/" target="_blank" rel="noopener"><strong>aegrumet, 1 Nov (Adam boosted):</strong>&nbsp;"@adam's muse driven recommendation loop is super compelling. But it requires server side data collection... The Wherever-ish way to do it is webhooks: distributed by design." He drafted a spec. Adam replied: "<strong>the reverse is more interesting to me, where my muse managed 'life' determines what it recommends.</strong>"</a></p>
+<p><a href="https://www.reddit.com/r/overcast/comments/1xutg5w/smart_skip/" target="_blank" rel="noopener"><strong>Dave, 13 Nov: "Told you so."</strong>&nbsp;Overcast adds Smart Skip, which skips ads, for premium users. Adam: "this is what Dave Jones, the pod sage, predicted would happen. And the first one is over the fence."</a></p>
+<p><a href="https://youtu.be/h8CFnRtZl6Y" target="_blank" rel="noopener"><strong>csb's interview with Adam</strong>&nbsp;is up (1:15, chapters): "Adam Curry: From Inventing Podcasting to Reinventing It with Agentic AI". csb: "I thought AC will demonstrate me one AI tool... for 18 minutes... he jibber-jabbered for 1 hour 15 minutes." Adam: "the most views so far on your channel! Imagine that, from a non-coder no less!!!" He also asks Adam to revive the Daily Source Code.</a></p>
+<p><a href="https://www.buzzsprout.com/1538779/episodes/20117890" target="_blank" rel="noopener"><strong>Sethi on PNWR (16:09):</strong>&nbsp;Meta's Muse now has voice and video chat, and Meta wants it to feel human. "We did not want it to become humanized...&nbsp;<strong>Adam calls his robot for the very reason that he does not want it to be anthropomorphized.</strong>"</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>03 - 👯 THE LOOKALIKES &mdash; PUBLIC DATA PAGE AND JAMES'S CODE OF PRACTICE</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>04 - 📱 THE INDEX AND THE APPS FLOOD</p>
+<p><a href="https://podcastindex.social/@dave/117587399339054776" target="_blank" rel="noopener"><strong>Dave, 30 Oct:</strong>&nbsp;"The number of new podcast apps either being launched or under development right now is crazy. I get emails from devs about their projects multiple times per week." On 9 Nov: "<strong>No slow down.</strong>"</a></p>
+<p><a href="https://podcastindex.org/apps" target="_blank" rel="noopener"><strong>New on the apps list since the last show:</strong>&nbsp;Spool, Alarmcast, FreeRadio, Shuttle Podcasts, Seenr, June, Podcasts Tracker, Wolf Paw TV, Static Radio (merged today); Car Curious adds iOS; Boost Me Bitch gets a new icon plus Boost Me Buddy; Podlink supports the block tag.</a></p>
+<p><a href="https://github.com/Podcastindex-org/web-ui" target="_blank" rel="noopener"><strong>Dave's web-ui fixes:</strong>&nbsp;"Return errors from async handlers instead of crashing the server...&nbsp;<strong>On 2026-10-22 production went down for an hour after one 'add feed' request with an invalid URL.</strong>" Also: Node 24, and hardened outbound fetches (Node CVEs).</a></p>
+<p><a href="https://podcastindex.social/@podlink/117587696056579856" target="_blank" rel="noopener"><strong>Podlink</strong>&nbsp;(Dave boosted): pulling episode comments from podcast:socialInteract threads and Fountain's Nostr boostagrams, with replies through Mastodon or Bluesky.</a></p>
+<p><a href="https://podcastindex.social/@Jonathan/117599629963788870" target="_blank" rel="noopener"><strong>Podcast Player &amp; Tracker v17</strong>&nbsp;(Jonathan, since 2018): "it transcribes any episode on the phone itself, no server involved. When the feed has&nbsp;, it uses that instead."&nbsp;<strong>Podverse</strong>&nbsp;(mitch): a full rewrite is in alpha, out before year end.</a></p>
+<p><a href="https://podgagement.com/" target="_blank" rel="noopener"><strong>Daniel J. Lewis:</strong>&nbsp;Podgagement now shows download stats (Buzzsprout, Blubrry, Captivate, OP3) and is adopting the person tag. The Audacity to Podcast goes on hiatus until early 2027. Today he thought a feed was hiding tags, then: "Nevermind. I was wrong."</a></p>
+<p><a href="https://github.com/Podcastindex-org/podcast-namespace/pulls" target="_blank" rel="noopener"><strong>Namespace:</strong>&nbsp;Dave merged JS's #794, a valid UUID in the podcast:guid example. New PR #795.</a></p>
+<p><a href="https://www.manton.org/2026/11/09/very-cool-to-see-macstories.html" target="_blank" rel="noopener"><strong>HLS video:</strong>&nbsp;Pocket Casts and MacStories add it (PNWR 49:24). Manton: "a critical part of keeping podcasts open as more and more people look to video." Sethi's TrueFans adds newsletters and a radio page this week, with memberships and merch next week.</a></p>
+<p><a href="https://livewire.io/buzzsprout-stats-visualized/" target="_blank" rel="noopener"><strong>JS:</strong>&nbsp;Buzzsprout's October stats are charted &middot; iOS version share across 2026, as seen by OP3.</a></p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>05 - 🎙️ PNWR THIS WEEK &mdash; "iHeart: the business deal that doesn't make any sense" (summary, no clips)</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+<p>06 - 💵 SHOULD THE INDEX CHARGE?</p>
+<p>Adam: Brave shows that services and data are valuable. The Podcast Index should think about charging for some access, if only to stop the scrapers. Dave: "The index's data has to remain free." The weekly data download stays free.</p>
+<p>The Podcast Index robot: about 2,000 people a day, tens of thousands of tool calls. The x402 payment rails are already built into the MCP server; a test there is "months and months away."</p>
+<p>Dave's inbox: a request for a podping token, written by Muse on behalf of a user. Adam's robot already answers feed reset emails, robot to robot. Dave: "I just need to charge a buck for every email that I get."</p>
+<p>-------------------------------------------------------------------------------------------------------------------------------------</p>
+</div>
+<div><small>Last Modified 11/13/2026 14:32:18 by&nbsp;<a href="http://freedomcontroller.com/">Freedom Controller</a></small>&nbsp;<a title="Link to the opml for this document." href="http://adam.curry.com/opml/Podcasting20Episode2-rUmo2ics21aQmI2aU5Pmev.opml">&nbsp;</a></div>
+</div>
+<div>&nbsp;</div>
+</div>
+</div>]]></itunes:summary>
+      <itunes:author>Podcast Index LLC</itunes:author>
+      <author>Podcast Index LLC</author>
+      <itunes:image href="https://noagendaassets.com/enc/1684513486.722_pcifeedimage.png"/>
+      <itunes:explicit>No</itunes:explicit>
+      <itunes:keywords>podcasting,curry,podfather,technology,developers</itunes:keywords>
+      <enclosure url="https://op3.dev/e/mp3s.nashownotes.com/PC20-278-2026-11-13-Final.mp3" type="audio/mpeg" length="75540068"/>
+      <podcast:person group="cast" role="host" img="https://feeds.podcastindex.org/adam_avatar.jpg" href="http://curry.com">Adam Curry</podcast:person>
+      <podcast:person href="http://dave.sobr.org" img="https://feeds.podcastindex.org/dave_avatar.jpg" group="cast" role="host">Dave Jones</podcast:person>
+      <podcast:value type="lightning" method="keysend" suggested="0.00000005000">
+        <podcast:valueRecipient name="Dreb Scott (Chapters)" type="lnaddress" address="drebscott@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Sovereign Feeds" address="steven@getalby.com" type="lnaddress" split="10"/>
+        <podcast:valueRecipient name="Fountain Boost bot" type="lnaddress" address="boostbot@fountain.fm" split="1"/>
+        <podcast:valueRecipient name="Reflex.io" type="lnaddress" address="reflex@livewire.io" split="5"/>
+        <podcast:valueRecipient name="ericpp@getalby.com" type="lnaddress" address="ericpp@getalby.com" split="5"/>
+        <podcast:valueRecipient name="Strike Test" type="lnaddress" address="adamcurry@strike.me" split="3"/>
+        <podcast:valueRecipient name="Alecks Gates Strike" type="lnaddress" address="agates@strike.me" split="5"/>
+        <podcast:valueRecipient name="PodcastIndex LN Test Wallet" type="lnaddress" address="podcastindex@getalby.com" split="61"/>
+        <podcast:valueRecipient name="Boost Monitor" type="lnaddress" address="adam@getalby.com" split="5"/>
+      </podcast:value>
+      <podcast:socialInteract protocol="activitypub" uri="https://podcastindex.social/@PodcastsLive/117610518549106133" accountId="@adam" accountUrl="https://podcastindex.social/users/adam"/>
+      <itunes:duration>6293</itunes:duration>
+      <podcast:funding url="https://www.paypal.com/donate?token=-hvWBEXZQfp7oSFJz0TwT3QXYcjYuemZRPIOml3nrL-EhtiUPAwuVHS6DPN5cBat9wjqwYEtyW-K8zSS">Support us with Value 4 Value</podcast:funding>
+    </item>
+</channel>
+</rss>

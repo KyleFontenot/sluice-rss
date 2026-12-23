@@ -143,7 +143,7 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `DELETE /feeds/{id}/channels/{channel_id}` | | 204; the channel stays. 404 if it isn't in the Feed |
 | `GET /feeds/{id}/stream` | `cursor?`, `limit?` (1–200, default 50) | `{entries, skipped, cursor, done}`: the Feed's composed timeline, one page (see [Composed Feed stream](#composed-feed-stream)) |
 | `POST /feeds/{id}/preview` | `{use_proportions?, order?, allow_quantity_overflow?, weights?}` | the last 7 days composed with these hypothetical settings (see [Feed preview](#feed-preview)) |
-| `GET /integrations` / `PUT /integrations` | `{reddit_client_id}` (string, or `null` to remove) to set | `{reddit_client_id_set}`; dormant while Reddit is set aside (see [Reddit](#reddit)) |
+| `GET /integrations` / `PUT /integrations` | `{reddit_client_id?, nasa_api_key?}` (string, or `null` to remove) to set | `{reddit_client_id_set, nasa_api_key_set}`; the values are never sent back. Reddit's is dormant while Reddit is set aside (see [Reddit](#reddit)); NASA's is used by `apod` channels (see [Content channels](#content-channels)) |
 | `GET /newsletters`, `POST /newsletters/secret`, `GET`/`DELETE /newsletters/notices/{id}` | | newsletters received by email (see [Newsletters by email](#newsletters-by-email)) |
 | `POST /cards`, `/cards/...` | | dashboard card channels: weather, markets, sky, calendar, scores (see [Dashboard cards](#dashboard-cards)) |
 | `POST /events`, `/events/...`, `/hooks/...` | | event channels: page watcher, price tracker, webhook, releases, earthquakes (see [Event channels](#event-channels)) |
@@ -152,6 +152,10 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /discover` | `{url}` | `{feeds: [{url, title, type}]}` (feed documents found at the address) |
 | `GET /entries` | `status` (comma list of unread, read, removed), `starred`, `saved`, `channel_id`, `feed_id` (the Feed's channels), `q` (full-text), `before_id`, `after_id`, `order` (published, created, changed, id, saved), `direction` (desc, asc), `limit` (≤1000), `offset` | `{total, entries}`, newest first by default |
 | `GET /entries/{id}` | | entry |
+| `PUT /entries/{id}/playback` | `{position, duration?, finished?}` (seconds) | where you are in the entry's audio or video: `{entry_id, position, duration, finished, updated_at}`; `finished` defaults to true within 5 s of `duration`. 404 if the entry isn't yours |
+| `DELETE /entries/{id}/playback` | | 204; forgets the place |
+| `GET /playback` | `limit?` (default 20, ≤200), `include_finished?` | `{playback: [...]}`, most recently played first: "continue listening" |
+| `GET /entries/{id}/chapters` | | `{chapters: [{start, title, url?, image?}], source}` for a podcast episode with Podcasting 2.0 chapters (`extra.chapters_url`), fetched by the server and cached an hour; `{chapters: []}` otherwise. 502/504 when the chapters file can't be had |
 | `POST /entries/state` | `{ids, status?, starred?, saved?}` | `{changed}`; for replaying offline changes, ≤5000 ids |
 | `POST /saved` | `{url}` | 201 entry: saves any web page for later (see below) |
 | `POST /entries/mark-read` | `{channel_id? or feed_id?, before?}` | `{changed}`; `feed_id` covers the Feed's channels; `before` limits to entries first seen by then |
@@ -282,6 +286,33 @@ the lookup finds them. Turning it off moves the Shorts the channel already
 has there; turning it back on (`PATCH /channels/{id}` with
 `{"config": {"include_shorts": true}}`, or `null`) brings them all back
 as unread. A Short rescued by hand stays rescued.
+#### Structured extras (`extra`) and playback
+
+Entries of the content channel types carry `extra`, a JSON object whose
+`type` says what it holds (absent on other entries):
+
+| `extra.type` | From | Fields |
+|---|---|---|
+| `keyword` | `keyword` | `query`, `sources` (which searches found it: `news`, `bing`, `hackernews`, `arxiv`, `stackexchange`, `lemmy`, `mastodon`, `bluesky`; several when they agree) |
+| `wikipedia_onthisday` | `wikipedia` daily | `date`, `lang`, `events: [{year, text, pages: [{title, url, thumbnail?, description?}]}]` (newest year first) |
+| `wikipedia_featured` | `wikipedia` daily | `date`, `lang`, `title`, `description`, `extract`, `image?` |
+| `wikipedia_picture` | `wikipedia` daily | `date`, `title`, `image` (a thumbnail for display), `full`, `width`, `height`, `caption`, `artist`, `credit`, `license`, `license_url` |
+| `wikipedia_news` | `wikipedia` daily | `date`, `lang`, `stories: [{html, text, links: [{title, url, description?, thumbnail?}]}]` |
+| `wikipedia_dyk` | `wikipedia` daily | `date`, `lang`, `facts: [{html, text}]` |
+| `wikipedia_revision` | `wikipedia` article | `article`, `article_url`, `lang`, `revid`, `parentid`, `user`, `delta` (bytes), `comment`, `section`, `diff_url`, `added: [text]`, `removed: [text]` (a few changed passages, as plain text) |
+| `apod` | `apod` | `date`, `media_type` (`image`, `video`, `other`), `image` (for display), `hd_image`, `video_url`, `video_id` (YouTube: play it like a [YouTube video](#youtube-videos)), `credit`, `alt`, `source` (`api` or `feed`) |
+| `podcast` | `podcast` | `duration` (s), `episode`, `season`, `image`, `audio_url`, `audio_type`, `audio_size`, `chapters_url`, `transcript_url` |
+| `review` | `letterboxd` | `service`, `work`, `year`, `rating` (0.5–5, `null` when unrated), `liked`, `rewatch`, `watched` (date), `poster`, `has_review`, `tmdb_id`; `list: true` for a list rather than a film |
+
+`extra` changes (a keyword post found by one more source, a newer diff
+summary) are sync changes. Podcast episodes also fill `duration_seconds`.
+
+Entries the user has started playing carry `playback`
+(`{position, duration, finished, updated_at}`), as `PUT
+/entries/{id}/playback` set it. Playback positions are per user and are
+not sync changes (they change every few seconds): read them with the entry
+or from `GET /playback`.
+
 `prominence` (0 to 3) says how prominently to show an entry: 0 normal, 1
 notable, 2 top story (fading), 3 top story. Only World News sets it today
 (see [World News](#world-news)); clients should lead with entries of
@@ -319,8 +350,14 @@ always act on the config.
 | `github` | `{owner, repo, track: {type: "releases"} or {type: "tags"} or {type: "commits", branch?}}` | |
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
 | `mastodon` | `{instance, target: {type: "account", username, id?} or {type: "hashtag", tag}, min_score?}` | engagement is favourites + 2 × boosts |
-| `bluesky` | `{target: {type: "account", actor, handle?} or {type: "hashtag", tag}, min_score?}` | engagement is likes + 2 × (reposts + quotes) |
+| `bluesky` | `{target: {type: "account", actor, handle?} or {type: "hashtag", tag} or {type: "feed", uri, name?} or {type: "list", uri, name?}, min_score?}` | engagement is likes + 2 × (reposts + quotes). `feed` is a custom feed (`at://…/app.bsky.feed.generator/…`) and `list` a list's posts (`at://…/app.bsky.graph.list/…`), read through the public AppView without an account; `bsky.app/profile/{who}/feed/{rkey}` and `/lists/{rkey}` links are recognised |
 | `worldnews` | `{regions, sources?, custom_sources?, min_outlets_for_top, min_outlets, summarize, home_region}` | many outlets' feeds grouped into stories, one entry per story (see [World News](#world-news)) |
+| `keyword` | `{query, sources?, exclude?, hn_min_points?, arxiv_categories?, stackexchange_site?, stackexchange_tags?, lemmy_instance?, mastodon_instance?, news_locale?}` | one search watched across several sources, merged (see [Content channels](#content-channels)) |
+| `wikipedia` | `{lang, target: {type: "daily", sections} or {type: "article", title, min_bytes?}}` | Wikipedia's front page of the day, or an article's substantive edits |
+| `apod` | `{}` | NASA's Astronomy Picture of the Day |
+| `podcast` | `{url, apple_id?, spotify_id?}` | a podcast's RSS feed with episode durations, chapters and playback |
+| `letterboxd` | `{username}` | a Letterboxd member's diary and reviews |
+| `goodreads` | `{user_id, shelf?}` | recognised only: Goodreads has no feeds any more, so it can't be added (see [Content channels](#content-channels)) |
 | `newsletter` | `{sender, list_id, from}` | received by email, never fetched; created by the first email from a sender (see [Newsletters by email](#newsletters-by-email)); `url` and `config` can't be changed |
 
 Posts of every type go through the same pipeline as feed entries: their
@@ -377,6 +414,77 @@ Why v3: every major instance (lemmy.world, lemmy.ml, sh.itjust.works,
 programming.dev, lemmy.zip, lemmy.ca, feddit.org...) runs Lemmy 0.19,
 which only has `/api/v3` (`/api/v4` answers 404 there as of December
 2026); Lemmy 1.0 adds `/api/v4` and keeps v3 for existing clients.
+
+### Content channels
+
+Channel types that bring a kind of content rather than one site's feed.
+Each is recognised by the Add box (`/channels/lookup`), previews like any
+other, and its entries carry structured `extra` data (see
+[Structured extras](#structured-extras-extra-and-playback)).
+
+**Keyword watches (`keyword`).** One query watched across the sources you
+pick (default: Google News and Hacker News):
+
+| Source | Read from | Notes |
+|---|---|---|
+| `news` | Google News search RSS (`news.google.com/rss/search?q=…+when:7d`) | for personal, non-commercial use under Google's terms; `news_locale` (e.g. `en-GB`) picks the edition |
+| `bing` | Bing News RSS (`bing.com/news/search?format=rss`) | links go to the article, not Bing's redirect |
+| `hackernews` | HN Algolia, stories of the last 7 days | `hn_min_points` |
+| `arxiv` | arXiv API, newest first | `arxiv_categories` (e.g. `cs.DB`); arXiv rate-limits, so a busy moment skips it |
+| `stackexchange` | Stack Exchange API | `stackexchange_site` (default `stackoverflow`), `stackexchange_tags` |
+| `lemmy` | Lemmy search (`lemmy_instance`, default lemmy.world) | |
+| `mastodon` | the hashtag timeline of the query (`mastodon_instance`, default mastodon.social) | Mastodon only searches post text for signed-in users |
+| `bluesky` | Bluesky post search (`api.bsky.app`) | social posts get the start of their text as a title |
+
+Results are merged: the same story (same address, ignoring `www`,
+tracking parameters and fragments, or the same headline) is one entry with
+every source that found it in `extra.sources`. Posts whose title or text
+contain an `exclude` word (whole words, case-insensitive) are left out.
+Each poll keeps the newest 60, with every source getting a fair share. A
+source that fails is skipped for that poll (the channel errs only if
+every source fails). Inputs: `watch: solar power`, `keyword: "rust lang"`.
+
+**Wikipedia (`wikipedia`).** With `{type: "daily", sections}` (any of
+`onthisday`, `featured`, `picture`, `news`, `dyk`; default the first
+four) one entry per section per day from Wikipedia's featured-content feed
+in `lang` (`en`, `de`, `fr`, …; not every language has every section).
+With `{type: "article", title, min_bytes?}` one entry per substantive edit
+of the article: minor edits, edits by bots (`bot` group) and reverts
+(`mw-reverted`, `mw-undo`, `mw-rollback`, `mw-manual-revert` tags) are
+skipped, as are edits changing fewer than `min_bytes` (default 200) bytes;
+each entry summarises the diff (`extra.added` / `extra.removed`). Inputs:
+`wikipedia`, `on this day`, `wikipedia:de`, a `…wikipedia.org/wiki/Title`
+link (an article) or the Main Page (daily).
+
+**NASA APOD (`apod`).** The last week of Astronomy Pictures of the Day
+from `api.nasa.gov/planetary/apod`, with the user's key (`PUT
+/integrations {nasa_api_key}`) or NASA's shared `DEMO_KEY` (30 requests an
+hour per address). When the API doesn't answer within 12 s, Sluice reads
+NASA's keyless APOD RSS feed (`science.nasa.gov/feed/apod-basic/`) instead,
+which has the same pictures, credits and explanations. Videos on YouTube
+carry `extra.video_id` (and the entry's `video_id`). Inputs: `apod`,
+`apod.nasa.gov` or `science.nasa.gov/apod` links.
+
+**Podcasts (`podcast`).** A podcast's RSS feed. `POST /channels/lookup`
+recognises Apple Podcasts links (`podcasts.apple.com/…/id123`, resolved
+through the iTunes lookup API), Spotify show links
+(`open.spotify.com/show/…`: Spotify has no feeds, so Sluice finds the show
+of the same name in Apple's directory; when there is none the lookup says
+so) and a search for a show's name lists podcasts from the iTunes search
+API. Entries keep their audio enclosure, `duration_seconds`, artwork,
+`episode`/`season`, and `chapters_url` for `GET /entries/{id}/chapters`.
+A plain feed URL can be added as `rss` too; the player works for any entry
+with an audio enclosure.
+
+**Letterboxd (`letterboxd`).** `letterboxd.com/{username}/rss/`: diary
+entries and reviews (title "Film (Year)", the poster as the image, stars
+and ♥ at the top of the text) and lists. Inputs: any
+`letterboxd.com/{username}/…` page, or `letterboxd:username`.
+
+**Goodreads.** Goodreads removed its RSS feeds: `review/list_rss/{id}`
+and `user/updates_rss/{id}` answer 404 for every account (checked
+December 2026), and its API closed in 2020. Goodreads links are recognised
+so the Add box can say so (`notice`), but no channel is offered.
 
 ### Adding channels
 

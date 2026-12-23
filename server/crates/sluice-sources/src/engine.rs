@@ -1115,15 +1115,33 @@ impl Engine {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The user's api.nasa.gov key, for APOD channels.
+    async fn nasa_key(&self, user_id: i64, spec: &ChannelSpec) -> Option<String> {
+        if spec.kind() != ChannelKind::Apod {
+            return None;
+        }
+        self.store
+            .integration(user_id, sluice_store::NASA_API_KEY)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(user_id, error = %e, "could not read the NASA key; using DEMO_KEY");
+                None
+            })
+    }
+
     /// Fetches a typed channel with the user's credentials (see
     /// [`Engine::reddit_auth`]).
     async fn fetch_typed(
         &self,
         auth: Option<&RedditAuth>,
+        nasa_api_key: Option<&str>,
         spec: &ChannelSpec,
         state: &FetchState,
     ) -> Result<FetchOutcome, ChannelError> {
-        let options = FetchOptions { reddit: auth };
+        let options = FetchOptions {
+            reddit: auth,
+            nasa_api_key,
+        };
         sluice_channels::fetch_with(spec, &self.http, state, &options).await
     }
 
@@ -1201,7 +1219,10 @@ impl Engine {
             Ok(auth) => auth,
             Err(e) => return (self.database_failed(channel, &e).await, None),
         };
-        let fetched = self.fetch_typed(auth.as_deref(), &spec, &state).await;
+        let nasa = self.nasa_key(channel.user_id, &spec).await;
+        let fetched = self
+            .fetch_typed(auth.as_deref(), nasa.as_deref(), &spec, &state)
+            .await;
         let result = match fetched {
             Ok(outcome) if outcome.not_modified => self
                 .store
@@ -1298,6 +1319,50 @@ impl Engine {
                 .ingest_worldnews_with(channel, posts, !first_fetch)
                 .await;
         }
+        let outcome = self.ingest_posts(channel, kind, posts, first_fetch).await?;
+        self.store_extras(channel, kind, posts).await?;
+        Ok(outcome)
+    }
+
+    /// Stores what posts carry beside their entry: kind-specific extras,
+    /// and podcast durations (in `duration_seconds`, like videos').
+    async fn store_extras(
+        &self,
+        channel: &Channel,
+        kind: ChannelKind,
+        posts: &[FetchedPost],
+    ) -> Result<(), StoreError> {
+        let extras: Vec<(&str, String)> = posts
+            .iter()
+            .filter_map(|p| {
+                Some((
+                    p.guid.as_str(),
+                    serde_json::to_string(p.extra.as_ref()?).ok()?,
+                ))
+            })
+            .collect();
+        self.store.set_entry_extras(channel.id, &extras).await?;
+        if kind == ChannelKind::Podcast {
+            let durations: Vec<(&str, i64)> = posts
+                .iter()
+                .filter_map(|p| {
+                    let d = p.extra.as_ref()?.get("duration")?.as_i64()?;
+                    (d > 0).then_some((p.guid.as_str(), d))
+                })
+                .collect();
+            self.store.set_durations(channel.id, &durations).await?;
+        }
+        Ok(())
+    }
+
+    /// [`Engine::ingest_typed`] for kinds whose posts are entries.
+    async fn ingest_posts(
+        &self,
+        channel: &Channel,
+        kind: ChannelKind,
+        posts: &[FetchedPost],
+        first_fetch: bool,
+    ) -> Result<UpsertOutcome, StoreError> {
         let api = typed::is_api_kind(kind);
         let mut seen = HashSet::new();
         let entries: Vec<NewEntry> = posts
@@ -1393,8 +1458,14 @@ impl Engine {
                 tracing::warn!(user_id, error = %e, "could not read Reddit credentials; previewing without");
                 None
             });
+        let nasa = self.nasa_key(user_id, &resolved).await;
         let preview = match self
-            .fetch_typed(auth.as_deref(), &resolved, &FetchState::default())
+            .fetch_typed(
+                auth.as_deref(),
+                nasa.as_deref(),
+                &resolved,
+                &FetchState::default(),
+            )
             .await
         {
             Ok(outcome) => Preview {

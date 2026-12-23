@@ -4,6 +4,8 @@ use crate::{Result, Store};
 
 /// A Reddit "installed app" client id (reddit.com/prefs/apps), for app-only OAuth.
 pub const REDDIT_CLIENT_ID: &str = "reddit_client_id";
+/// An api.nasa.gov key for APOD channels (without one, `DEMO_KEY`).
+pub const NASA_API_KEY: &str = "nasa_api_key";
 /// A random id Sluice sends with Reddit token requests; stable per user.
 pub const REDDIT_DEVICE_ID: &str = "reddit_device_id";
 

@@ -9,10 +9,13 @@
 //! value is ever trusted.
 
 use crate::types::{
-    BlueskyTarget, ChannelConfig, ChannelSpec, LemmyTarget, MastodonTarget, RedditTarget,
-    YoutubeTarget,
+    BlueskyTarget, ChannelConfig, ChannelSpec, LemmyTarget, MastodonTarget, PodcastConfig,
+    RedditTarget, WikipediaTarget, YoutubeTarget,
 };
-use crate::{bluesky, github, hackernews, lemmy, mastodon, reddit, youtube};
+use crate::{
+    apod, bluesky, github, hackernews, keyword, lemmy, mastodon, reddit, reviews, wikipedia,
+    youtube,
+};
 
 /// The address `config` is fetched from, when it is known without the
 /// network (`None` for a YouTube handle or custom path, which resolve to a
@@ -31,10 +34,27 @@ pub fn fetch_url(config: &ChannelConfig) -> Option<String> {
         ChannelConfig::Bluesky(c) => Some(match &c.target {
             BlueskyTarget::Account { actor, .. } => bluesky::author_feed_url(actor),
             BlueskyTarget::Hashtag { tag } => bluesky::search_url(tag, bluesky::HASHTAG_LIMIT),
+            // A handle in the address resolves to a DID first.
+            BlueskyTarget::Feed { uri, .. } if uri.starts_with("at://did:") => {
+                bluesky::feed_url(uri)
+            }
+            BlueskyTarget::List { uri, .. } if uri.starts_with("at://did:") => {
+                bluesky::list_feed_url(uri)
+            }
+            BlueskyTarget::Feed { .. } | BlueskyTarget::List { .. } => return None,
         }),
         ChannelConfig::Lemmy(c) => lemmy::urls(c).into_iter().next(),
         // Many feeds: none is "the" address.
         ChannelConfig::Worldnews(_) => None,
+        ChannelConfig::Keyword(c) => c
+            .sources
+            .first()
+            .map(|s| keyword::source_url(c, *s, chrono::Utc::now().timestamp())),
+        ChannelConfig::Wikipedia(c) => wikipedia::fetch_url(c),
+        ChannelConfig::Apod(_) => Some(apod::FEED.to_owned()),
+        ChannelConfig::Podcast(c) => Some(c.url.clone()).filter(|u| !u.is_empty()),
+        ChannelConfig::Letterboxd(c) => Some(reviews::letterboxd_feed(&c.username)),
+        ChannelConfig::Goodreads(_) => None,
     }
 }
 
@@ -54,11 +74,21 @@ pub fn auto_title(config: &ChannelConfig) -> Option<String> {
         },
         ChannelConfig::Bluesky(c) => match &c.target {
             BlueskyTarget::Hashtag { tag } => Some(bluesky::hashtag_title(tag)),
-            BlueskyTarget::Account { .. } => None,
+            BlueskyTarget::Account { .. }
+            | BlueskyTarget::Feed { .. }
+            | BlueskyTarget::List { .. } => None,
         },
         ChannelConfig::Lemmy(c) => lemmy::title(c),
         ChannelConfig::Worldnews(_) => Some("World News".into()),
-        ChannelConfig::Rss(_) | ChannelConfig::Website(_) | ChannelConfig::Youtube(_) => None,
+        ChannelConfig::Keyword(c) => Some(keyword::title(c)),
+        ChannelConfig::Wikipedia(c) => Some(wikipedia::title(c)),
+        ChannelConfig::Apod(_) => Some("Astronomy Picture of the Day".into()),
+        ChannelConfig::Rss(_)
+        | ChannelConfig::Website(_)
+        | ChannelConfig::Youtube(_)
+        | ChannelConfig::Podcast(_)
+        | ChannelConfig::Letterboxd(_)
+        | ChannelConfig::Goodreads(_) => None,
     }
 }
 
@@ -157,7 +187,42 @@ pub fn lookup_keys(config: &ChannelConfig) -> Vec<String> {
             g.owner = g.owner.to_lowercase();
             g.repo = g.repo.to_lowercase();
         }
-        ChannelConfig::Hackernews(_) | ChannelConfig::Worldnews(_) => {}
+        ChannelConfig::Hackernews(_) | ChannelConfig::Worldnews(_) | ChannelConfig::Apod(_) => {}
+        ChannelConfig::Keyword(k) => {
+            k.query = k.query.trim().to_lowercase();
+            k.sources.sort_by_key(|s| s.as_str());
+            k.sources.dedup();
+        }
+        ChannelConfig::Wikipedia(w) => {
+            w.lang = w.lang.trim().to_lowercase();
+            if let WikipediaTarget::Article { title, .. } = &mut w.target {
+                *title = title.trim().replace(' ', "_");
+            }
+            if let WikipediaTarget::Daily { sections } = &mut w.target {
+                sections.sort_by_key(|s| s.as_str());
+                sections.dedup();
+            }
+        }
+        ChannelConfig::Podcast(p) => {
+            // The same show by its feed, or by the Apple id it came from.
+            if let Some(id) = p.apple_id.take() {
+                extra.push(ChannelConfig::Podcast(PodcastConfig {
+                    url: String::new(),
+                    apple_id: Some(id),
+                    spotify_id: None,
+                }));
+            }
+            if let Some(id) = p.spotify_id.take() {
+                extra.push(ChannelConfig::Podcast(PodcastConfig {
+                    url: String::new(),
+                    apple_id: None,
+                    spotify_id: Some(id),
+                }));
+            }
+            p.url = normalize_url(&p.url);
+        }
+        ChannelConfig::Letterboxd(l) => l.username = l.username.to_lowercase(),
+        ChannelConfig::Goodreads(_) => {}
         ChannelConfig::Mastodon(m) => {
             m.instance = m.instance.to_lowercase();
             match &mut m.target {
@@ -181,6 +246,7 @@ pub fn lookup_keys(config: &ChannelConfig) -> Vec<String> {
                 }
             }
             BlueskyTarget::Hashtag { tag } => *tag = tag.to_lowercase(),
+            BlueskyTarget::Feed { name, .. } | BlueskyTarget::List { name, .. } => *name = None,
         },
         ChannelConfig::Lemmy(l) => {
             // `name@home` read through another instance is the same

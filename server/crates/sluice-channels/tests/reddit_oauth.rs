@@ -108,6 +108,7 @@ async fn token_is_fetched_cached_and_renewed() {
     let http = sluice_channels::default_client();
     let options = FetchOptions {
         reddit: Some(&auth),
+        ..FetchOptions::default()
     };
 
     let out = fetch_with(&spec(None), &http, &FetchState::default(), &options)
@@ -161,6 +162,7 @@ async fn refused_client_id_is_a_blocked_error() {
         &FetchState::default(),
         &FetchOptions {
             reddit: Some(&auth),
+            ..FetchOptions::default()
         },
     )
     .await

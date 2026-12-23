@@ -48,6 +48,9 @@ pub fn recognize(input: &str) -> Vec<Candidate> {
     if let Some(c) = worldnews_phrase(input) {
         return vec![c];
     }
+    if let Some(c) = content_phrase(input) {
+        return c;
+    }
 
     // Split off trailing modifiers ("r/x top 500").
     let mut tokens: Vec<&str> = input.split_whitespace().collect();
@@ -89,6 +92,97 @@ fn worldnews_phrase(input: &str) -> Option<Candidate> {
         label: "World News: top stories from many outlets".into(),
         confidence: Confidence::High,
     })
+}
+
+/// Content channels named by a phrase or prefix: `apod`, `wikipedia`,
+/// `on this day`, `wikipedia:de`, `letterboxd:name`, `watch: query` /
+/// `keyword: query` (a keyword watch on news and Hacker News).
+fn content_phrase(input: &str) -> Option<Vec<Candidate>> {
+    let lower = input.trim().to_lowercase();
+    let norm: String = lower.chars().filter(|c| c.is_alphanumeric()).collect();
+    let high = |config: ChannelConfig, label: String| {
+        let title = label_title(&config);
+        let mut spec = ChannelSpec::new(config);
+        spec.title = title;
+        Candidate {
+            spec,
+            label,
+            confidence: Confidence::High,
+        }
+    };
+    if matches!(
+        norm.as_str(),
+        "apod" | "nasaapod" | "astronomypictureoftheday" | "astronomypicture"
+    ) {
+        return Some(vec![high(
+            ChannelConfig::Apod(ApodConfig::default()),
+            "NASA’s Astronomy Picture of the Day".into(),
+        )]);
+    }
+    let daily = |lang: &str, sections: Vec<WikiSection>| {
+        high(
+            ChannelConfig::Wikipedia(WikipediaConfig {
+                lang: lang.to_owned(),
+                target: WikipediaTarget::Daily { sections },
+            }),
+            format!("Wikipedia ({lang}) daily: on this day, featured article, picture of the day"),
+        )
+    };
+    let all = || {
+        vec![
+            WikiSection::Onthisday,
+            WikiSection::Featured,
+            WikiSection::Picture,
+            WikiSection::News,
+        ]
+    };
+    match norm.as_str() {
+        "wikipedia" | "wikipediatoday" | "wikipediadaily" => return Some(vec![daily("en", all())]),
+        "onthisday" | "thisday" | "todayinhistory" => {
+            let mut c = daily("en", vec![WikiSection::Onthisday]);
+            c.label = "On this day, from Wikipedia".into();
+            return Some(vec![c]);
+        }
+        _ => {}
+    }
+    for prefix in ["wikipedia:", "wiki:"] {
+        if let Some(lang) = lower.strip_prefix(prefix) {
+            let lang = lang.trim();
+            if (2..=12).contains(&lang.len())
+                && lang.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+            {
+                return Some(vec![daily(lang, all())]);
+            }
+        }
+    }
+    if let Some(user) = lower.strip_prefix("letterboxd:") {
+        let user = user.trim().trim_start_matches('@');
+        if crate::reviews::is_letterboxd_name(user) {
+            return Some(vec![high(
+                ChannelConfig::Letterboxd(LetterboxdConfig {
+                    username: user.to_owned(),
+                }),
+                format!("Letterboxd diary of {user}"),
+            )]);
+        }
+    }
+    for prefix in ["watch:", "keyword:", "watch ", "keyword "] {
+        if lower.starts_with(prefix) {
+            let query = input.trim()[prefix.len()..]
+                .trim()
+                .trim_start_matches(':')
+                .trim();
+            if query.is_empty() || query.len() > 200 {
+                return None;
+            }
+            let config = KeywordConfig::new(query);
+            return Some(vec![high(
+                ChannelConfig::Keyword(config),
+                format!("Watch for “{query}” in the news and on Hacker News"),
+            )]);
+        }
+    }
+    None
 }
 
 /// True when the input looks like a name rather than an address: the
@@ -294,7 +388,14 @@ fn label_title(config: &ChannelConfig) -> Option<String> {
         ChannelConfig::Bluesky(c) => match &c.target {
             BlueskyTarget::Account { actor, .. } => format!("@{actor}"),
             BlueskyTarget::Hashtag { tag } => format!("#{tag} on Bluesky"),
+            BlueskyTarget::Feed { name, .. } | BlueskyTarget::List { name, .. } => {
+                return name.clone();
+            }
         },
+        ChannelConfig::Keyword(c) => crate::keyword::title(c),
+        ChannelConfig::Wikipedia(c) => crate::wikipedia::title(c),
+        ChannelConfig::Apod(_) => "Astronomy Picture of the Day".into(),
+        ChannelConfig::Letterboxd(c) => format!("{} on Letterboxd", c.username),
         ChannelConfig::Youtube(c) => match &c.target {
             YoutubeTarget::Handle { handle } => format!("@{handle}"),
             _ => return None,
@@ -675,6 +776,26 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
         "github.com" => github_url(url, mods),
         "news.ycombinator.com" => hackernews_phrase(url.as_str()).into_iter().collect(),
         "bsky.app" => bluesky_url(url, &segs, mods),
+        "letterboxd.com" => letterboxd_url(&segs),
+        "podcasts.apple.com" | "itunes.apple.com" => apple_podcast_url(&segs),
+        "open.spotify.com" => match segs.as_slice() {
+            ["show", id, ..] | [_, "show", id, ..] if is_spotify_id(id) => vec![Candidate {
+                spec: ChannelSpec::new(ChannelConfig::Podcast(PodcastConfig {
+                    url: String::new(),
+                    apple_id: None,
+                    spotify_id: Some((*id).to_owned()),
+                })),
+                label: "Podcast from Spotify (found through its public listing)".into(),
+                confidence: Confidence::High,
+            }],
+            _ => Vec::new(),
+        },
+        "apod.nasa.gov" => content_phrase("apod").unwrap_or_default(),
+        "science.nasa.gov" if segs.first() == Some(&"apod") => {
+            content_phrase("apod").unwrap_or_default()
+        }
+        "goodreads.com" => goodreads_url(&segs),
+        h if h.ends_with(".wikipedia.org") => wikipedia_url(h, &segs),
         _ => platform_feed(url, &bare, &segs)
             .map(|(feed, label)| {
                 vec![cand(
@@ -1123,6 +1244,40 @@ fn github(
 
 fn bluesky_url(url: &Url, segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
     match segs {
+        ["profile", actor, kind @ ("feed" | "lists"), rkey, ..]
+            if !rkey.is_empty()
+                && rkey
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') =>
+        {
+            let actor = actor.trim_start_matches('@');
+            let (target, label) = if *kind == "feed" {
+                (
+                    BlueskyTarget::Feed {
+                        uri: format!("at://{actor}/app.bsky.feed.generator/{rkey}"),
+                        name: None,
+                    },
+                    format!("Bluesky feed “{rkey}” by @{actor}"),
+                )
+            } else {
+                (
+                    BlueskyTarget::List {
+                        uri: format!("at://{actor}/app.bsky.graph.list/{rkey}"),
+                        name: None,
+                    },
+                    format!("Bluesky list by @{actor}"),
+                )
+            };
+            vec![cand(
+                ChannelConfig::Bluesky(BlueskyConfig {
+                    target,
+                    min_score: None,
+                }),
+                mods,
+                label,
+                Confidence::High,
+            )]
+        }
         ["profile", actor, ..] => vec![bluesky_account(actor, mods, Confidence::High)],
         ["hashtag", tag, ..] if is_tag(tag) => vec![cand(
             ChannelConfig::Bluesky(BlueskyConfig {
@@ -1144,6 +1299,161 @@ fn bluesky_url(url: &Url, segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
             .unwrap_or_default(),
         _ => Vec::new(),
     }
+}
+
+/// `letterboxd.com/{user}` and anything under it but films and lists of
+/// the whole site.
+fn letterboxd_url(segs: &[&str]) -> Vec<Candidate> {
+    const SITE: &[&str] = &[
+        "film",
+        "films",
+        "list",
+        "lists",
+        "members",
+        "journal",
+        "search",
+        "settings",
+        "activity",
+        "pro",
+        "about",
+        "welcome",
+        "sign-in",
+        "create-account",
+        "tag",
+        "director",
+        "actor",
+        "studio",
+        "showdown",
+        "year-in-review",
+        "apps",
+        "legal",
+        "contact",
+    ];
+    match segs.first() {
+        Some(user) if !SITE.contains(user) && crate::reviews::is_letterboxd_name(user) => {
+            content_phrase(&format!("letterboxd:{user}")).unwrap_or_default()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// `podcasts.apple.com/{cc}/podcast/{slug}/id{n}`.
+fn apple_podcast_url(segs: &[&str]) -> Vec<Candidate> {
+    let Some(id) = segs
+        .iter()
+        .find_map(|s| s.strip_prefix("id"))
+        .filter(|id| !id.is_empty() && id.len() <= 15 && id.bytes().all(|b| b.is_ascii_digit()))
+    else {
+        return Vec::new();
+    };
+    let title = segs
+        .iter()
+        .position(|s| *s == "podcast")
+        .and_then(|i| segs.get(i + 1))
+        .filter(|s| !s.starts_with("id"))
+        .map(|slug| slug.replace('-', " "));
+    let mut spec = ChannelSpec::new(ChannelConfig::Podcast(PodcastConfig {
+        url: String::new(),
+        apple_id: Some(id.to_owned()),
+        spotify_id: None,
+    }));
+    spec.title = title.clone();
+    vec![Candidate {
+        spec,
+        label: match title {
+            Some(t) => format!("Podcast: {t}"),
+            None => format!("Apple Podcasts show {id}"),
+        },
+        confidence: Confidence::High,
+    }]
+}
+
+fn is_spotify_id(s: &str) -> bool {
+    (16..=30).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// `goodreads.com/user/show/{id}-name`, `/review/list/{id}`: recognised
+/// so the add box can say Goodreads closed its feeds.
+fn goodreads_url(segs: &[&str]) -> Vec<Candidate> {
+    let id = match segs {
+        ["user", "show", id, ..] | ["review", "list", id, ..] | ["review", "list_rss", id, ..] => {
+            id
+        }
+        _ => return Vec::new(),
+    };
+    let id: String = id.chars().take_while(char::is_ascii_digit).collect();
+    if id.is_empty() {
+        return Vec::new();
+    }
+    vec![Candidate {
+        spec: ChannelSpec::new(ChannelConfig::Goodreads(GoodreadsConfig {
+            user_id: id.clone(),
+            shelf: None,
+        })),
+        label: format!("Goodreads shelves of user {id}"),
+        confidence: Confidence::High,
+    }]
+}
+
+/// `{lang}.wikipedia.org/wiki/{Title}`: watch the article (the main page:
+/// the daily features).
+fn wikipedia_url(host: &str, segs: &[&str]) -> Vec<Candidate> {
+    let lang = host
+        .trim_end_matches(".wikipedia.org")
+        .trim_end_matches(".m");
+    if lang.is_empty() || !lang.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+        return Vec::new();
+    }
+    let title = match segs {
+        ["wiki", title, ..] => percent_decode(title),
+        _ => return content_phrase(&format!("wikipedia:{lang}")).unwrap_or_default(),
+    };
+    if title.contains(':') && !title.starts_with("Main_Page") {
+        // Special:, Talk:, File: pages aren't articles.
+        let ns = title.split(':').next().unwrap_or("");
+        if matches!(
+            ns,
+            "Special"
+                | "Talk"
+                | "User"
+                | "User_talk"
+                | "Wikipedia"
+                | "File"
+                | "Help"
+                | "Category"
+                | "Portal"
+                | "Template"
+        ) {
+            return Vec::new();
+        }
+    }
+    if title == "Main_Page" {
+        return content_phrase(&format!("wikipedia:{lang}")).unwrap_or_default();
+    }
+    let config = WikipediaConfig {
+        lang: lang.to_owned(),
+        target: WikipediaTarget::Article {
+            title: title.clone(),
+            min_bytes: None,
+        },
+    };
+    let mut spec = ChannelSpec::new(ChannelConfig::Wikipedia(config.clone()));
+    spec.title = Some(crate::wikipedia::title(&config));
+    vec![Candidate {
+        spec,
+        label: format!(
+            "Watch the Wikipedia article {} for substantive edits",
+            title.replace('_', " ")
+        ),
+        confidence: Confidence::High,
+    }]
+}
+
+fn percent_decode(s: &str) -> String {
+    url::form_urlencoded::parse(format!("x={}", s.replace('+', "%2B")).as_bytes())
+        .next()
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_else(|| s.to_owned())
 }
 
 fn bluesky_account(actor: &str, mods: &Modifiers, confidence: Confidence) -> Candidate {

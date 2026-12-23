@@ -67,6 +67,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::cards::router())
         .merge(crate::events::router())
         .merge(crate::worldnews::router())
+        .merge(crate::content::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }
@@ -306,6 +307,13 @@ pub(crate) struct EntryJson {
     /// World news: the story behind the entry (every outlet's article).
     #[serde(skip_serializing_if = "Option::is_none")]
     story: Option<crate::worldnews::StoryJson>,
+    /// Kind-specific structured data (a podcast episode, a review, APOD,
+    /// Wikipedia's day): a JSON object with a `type`; see docs/API.md.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extra: Option<serde_json::Value>,
+    /// Where the user is in the entry's audio or video, when they started it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    playback: Option<sluice_store::Playback>,
 }
 
 #[derive(Serialize)]
@@ -321,6 +329,11 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
     let mut sources = state.store.duplicate_sources(&ids).await?;
     let mut cards = state.store.cards_of(&ids).await?;
     let mut stories = crate::worldnews::stories_json(state, entries).await?;
+    let mut extras = state.store.extras_of(&ids).await?;
+    let mut playback = match entries.first() {
+        Some(e) => state.store.playback_of(e.user_id, &ids).await?,
+        None => Default::default(),
+    };
     Ok(entries
         .iter()
         .map(|e| {
@@ -335,6 +348,10 @@ pub(crate) async fn entries_json(state: &AppState, entries: &[Entry]) -> ApiResu
                 })
             });
             json.story = stories.remove(&e.id);
+            json.extra = extras
+                .remove(&e.id)
+                .and_then(|d| serde_json::from_str(&d).ok());
+            json.playback = playback.remove(&e.id);
             if let Some(mut channels) = sources.remove(&e.id) {
                 channels.retain(|c| *c != e.channel_id);
                 channels.sort_unstable();
@@ -395,6 +412,8 @@ fn entry_json(e: &Entry) -> EntryJson {
         in_digest: e.in_digest,
         prominence: e.prominence,
         story: None,
+        extra: None,
+        playback: None,
     }
 }
 

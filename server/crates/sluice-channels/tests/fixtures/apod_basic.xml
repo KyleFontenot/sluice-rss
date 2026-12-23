@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:apod="https://science.nasa.gov/apod/">
+<channel>
+	<title>APOD Basic</title>
+	<description>APOD Basic markup feed.</description>
+	<link>https://science.nasa.gov/</link>
+	<atom:link href="https://science.nasa.gov/feed/apod-basic/" rel="self" type="application/rss+xml" />
+	<language>en-us</language>
+	<item>
+		<title>Stars Dance and Sing with Gaia</title>
+		<link>https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/</link>
+		<guid isPermaLink="true">https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/</guid>
+		<pubDate>Tue, 22 Dec 2026 05:05:00 +0000</pubDate>
+		<apod:url>https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/</apod:url>
+		<apod:hdurl>https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/gaia-frame.png</apod:hdurl>
+		<apod:discussion>https://asterisk.apod.com/discuss_apod.php?date=261222</apod:discussion>
+		<apod:credit><![CDATA[<a href="https://www.esa.int/terms-and-conditions/terms-and-conditions-for-images-and-videos">ESA/Gaia/DPAC</a>; Animation and sonification by Valentin Reichel, background visual created by A. Moitinho.]]></apod:credit>
+		<apod:copyright><![CDATA[<a href="https://www.esa.int/terms-and-conditions/terms-and-conditions-for-images-and-videos">ESA/Gaia/DPAC</a>; Animation and sonification by Valentin Reichel, background visual created by A. Moitinho.]]></apod:copyright>
+		<apod:alt>The plane of the Milky Way cuts across the image, with clouds of dust obscuring the bright center. Dots speckle the foreground, representing stars. The size of each dot corresponds to the star&#039;s brightness. The line behind the dot corresponds to the star&#039;s motion. Many stars appear to twirl across the sky, creating squiggles.</apod:alt>
+		<apod:primary_image_alt>The plane of the Milky Way cuts across the image, with clouds of dust obscuring the bright center. Dots speckle the foreground, representing stars. The size of each dot corresponds to the star&#039;s brightness. The line behind the dot corresponds to the star&#039;s motion. Many stars appear to twirl across the sky, creating squiggles.</apod:primary_image_alt>
+		<apod:explanation><![CDATA[<strong>Explanation:</strong> How do stars move across the sky? <a href="https://www.esa.int/missions/about-us/directorates/science/gaia">ESA’s Gaia mission</a> tracked the sky positions of billions of celestial objects over its 11-year mission. <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-sees-and-hears-stars-dancing-across-the-sky">Today’s video</a> shows the motion of 8000 randomly selected stars from 2014 to 2020. Two things determine their dance across the sky: 1) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/proper-motion">proper motion</a> is a star’s movement across the sky due to its true path through the <a href="https://science.nasa.gov/image-article/apod-2018-april-27-gaias-milky-way/">Milky Way</a>, and 2) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/parallax">parallax</a> is the apparent “twirl” caused by Gaia and <a href="https://science.nasa.gov/image-article/apod-2026-april-8-earthset/">Earth</a> circling the <a href="https://science.nasa.gov/image-article/apod-2025-january-4-welcome-to-perihelion/">Sun</a>. Imagine riding a carousel and looking at a donut sign. That sign would appear to move left and right against the distant trees as you spin. That’s <a href="https://lco.global/spacebook/distance/parallax-and-distance-measurement/">parallax</a>! The actual motion of these stars is tiny — like watching a smartphone from 1,000 km (621 miles) away — and has been amplified over 100,000 times for this video. For the 100 brightest stars, parallax is captured by slow audio pulses, and proper motion by chord loudness.<br><br><strong>Tomorrow's picture:</strong> a big bubble]]></apod:explanation>
+		<description><![CDATA[<strong>Explanation:</strong> How do stars move across the sky? <a href="https://www.esa.int/missions/about-us/directorates/science/gaia">ESA’s Gaia mission</a> tracked the sky positions of billions of celestial objects over its 11-year mission. <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-sees-and-hears-stars-dancing-across-the-sky">Today’s video</a> shows the motion of 8000 randomly selected stars from 2014 to 2020. Two things determine their dance across the sky: 1) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/proper-motion">proper motion</a> is a star’s movement across the sky due to its true path through the <a href="https://science.nasa.gov/image-article/apod-2018-april-27-gaias-milky-way/">Milky Way</a>, and 2) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/parallax">parallax</a> is the apparent “twirl” caused by Gaia and <a href="https://science.nasa.gov/image-article/apod-2026-april-8-earthset/">Earth</a> circling the <a href="https://science.nasa.gov/image-article/apod-2025-january-4-welcome-to-perihelion/">Sun</a>. Imagine riding a carousel and looking at a donut sign. That sign would appear to move left and right against the distant trees as you spin. That’s <a href="https://lco.global/spacebook/distance/parallax-and-distance-measurement/">parallax</a>! The actual motion of these stars is tiny — like watching a smartphone from 1,000 km (621 miles) away — and has been amplified over 100,000 times for this video. For the 100 brightest stars, parallax is captured by slow audio pulses, and proper motion by chord loudness.<br><br><strong>Tomorrow's picture:</strong> a big bubble]]></description>
+		<content:encoded><![CDATA[<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title> APOD: 2026 December 22 - Stars Dance and Sing with Gaia</title>
+<link rel="canonical" href="https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/">
+<!-- gsfc meta tags -->
+<meta name="orgcode" content="661">
+<meta name="rno" content="Dana Bolles">
+<meta name="content-owner" content="Robert Nemiroff">
+<meta name="webmaster" content="Stephen.F.Fantasia.1">
+<meta name="description" content="Explanation: How do stars move across the sky? ESA’s Gaia mission tracked the sky positions of billions of celestial objects over its 11-year mission. Today’s video shows the motion of 8000 randomly selected stars from 2014 to 2020. Two things determine their dance across the sky: 1) proper motion is a star’s movement across the sky due to its true path through the Milky Way, and 2) parallax is the apparent “twirl” caused by Gaia and Earth circling the Sun. Imagine riding a carousel and looking at a donut sign. That sign would appear to move left and right against the distant trees as you spin. That’s parallax! The actual motion of these stars is tiny — like watching a smartphone from 1,000 km (621 miles) away — and has been amplified over 100,000 times for this video. For the 100 brightest stars, parallax is captured by slow audio pulses, and proper motion by chord loudness.Tomorrow&#039;s picture: a big bubble">
+<!-- -->
+<meta name="keywords" content="stars dance and sing with gaia">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Stars Dance and Sing with Gaia">
+<meta property="og:url" content="https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/">
+<meta property="og:site_name" content="NASA Science">
+<meta property="og:image" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/gaia-frame.png?w=1920&#038;h=960&#038;fit=clip">
+<meta property="og:image:secure_url" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/gaia-frame.png?w=1920&#038;h=960&#038;fit=clip">
+<meta property="og:image:alt" content="The plane of the Milky Way cuts across the image, with clouds of dust obscuring the bright center. Dots speckle the foreground, representing stars. The size of each dot corresponds to the star&#039;s brightness. The line behind the dot corresponds to the star&#039;s motion. Many stars appear to twirl across the sky, creating squiggles.">
+<meta property="article:published_time" content="2026-12-22T00:05:00-05:00">
+<meta property="article:modified_time" content="2026-12-22T09:17:38-05:00">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Stars Dance and Sing with Gaia">
+<meta name="twitter:site" content="@NASA">
+<meta name="twitter:creator" content="@NASA">
+<meta name="twitter:image" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/gaia-frame.png?w=1920&#038;h=960&#038;fit=clip">
+</head>
+<body BGCOLOR="#F4F4FF" text="#000000" link="#0000FF" vlink="#7F0F9F"
+alink="#FF0000">
+
+<center>
+<h1> Astronomy Picture of the Day </h1>
+<p>
+
+<a href="https://science.nasa.gov/apod/archive/">Discover the cosmos!</a>
+Each day a different image or photograph of our fascinating universe is
+featured, along with a brief explanation written by a professional astronomer.
+<p>
+
+2026 December 22<br>
+
+<iframe width="960" height="540" src="//www.youtube.com/embed/_3pqiS2mtrI?rel=0" frameborder="0" allowfullscreen></iframe>
+</center>
+
+<center>
+<b> Stars Dance and Sing with Gaia </b> <br>
+
+<b>Image Credit &
+<a href="https://science.nasa.gov/apod/about-apod/">Copyright</a>:</b>
+
+<a href="https://www.esa.int/terms-and-conditions/terms-and-conditions-for-images-and-videos">ESA/Gaia/DPAC</a>; Animation and sonification by Valentin Reichel, background visual created by A. Moitinho.
+</center>
+
+<p>
+
+<b> Explanation: </b>
+
+<strong>Explanation:</strong> How do stars move across the sky? <a href="https://www.esa.int/missions/about-us/directorates/science/gaia">ESA’s Gaia mission</a> tracked the sky positions of billions of celestial objects over its 11-year mission. <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-sees-and-hears-stars-dancing-across-the-sky">Today’s video</a> shows the motion of 8000 randomly selected stars from 2014 to 2020. Two things determine their dance across the sky: 1) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/proper-motion">proper motion</a> is a star’s movement across the sky due to its true path through the <a href="https://science.nasa.gov/image-article/apod-2018-april-27-gaias-milky-way/">Milky Way</a>, and 2) <a href="https://www.esa.int/articles/about-us/directorates/science/gaia/parallax">parallax</a> is the apparent “twirl” caused by Gaia and <a href="https://science.nasa.gov/image-article/apod-2026-april-8-earthset/">Earth</a> circling the <a href="https://science.nasa.gov/image-article/apod-2025-january-4-welcome-to-perihelion/">Sun</a>. Imagine riding a carousel and looking at a donut sign. That sign would appear to move left and right against the distant trees as you spin. That’s <a href="https://lco.global/spacebook/distance/parallax-and-distance-measurement/">parallax</a>! The actual motion of these stars is tiny — like watching a smartphone from 1,000 km (621 miles) away — and has been amplified over 100,000 times for this video. For the 100 brightest stars, parallax is captured by slow audio pulses, and proper motion by chord loudness.<br><br><strong>Tomorrow's picture:</strong> a big bubble
+<p> <center>
+
+
+<p> <hr>
+<a href="https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/">&lt;</a>
+| <a href="https://science.nasa.gov/apod/archive/">Archive</a>
+| <a href="https://science.nasa.gov/apod/archive/">Index</a>
+| <a href="https://science.nasa.gov/apod/archive/">Search</a>
+| <a href="https://science.nasa.gov/apod/calendar/">Calendar</a>
+| <a href="/feed/apod-basic/">RSS</a>
+| <a href="https://science.nasa.gov/apod/education-links/">Education</a>
+| <a href="https://science.nasa.gov/apod/about-apod/">About APOD</a>
+| <a href="https://asterisk.apod.com/discuss_apod.php?date=261222">Discuss</a>
+| &gt;
+
+<hr><p>
+<b> Authors & editors: </b>
+Keighley Rockcliffe, Robert Nemiroff, Jerry Bonnell, Cecilia Chirenti<br>
+<b>NASA Official: </b> Dana Bolles<a href="https://science.nasa.gov/apod/about-apod/">Specific rights apply</a>.<br>
+<a href="http://www.nasa.gov/about/highlights/HP_Privacy.html">NASA Web
+Privacy Policy and Important Notices</a><br>
+<b>A service of:</b>
+<a href="http://astrophysics.gsfc.nasa.gov/">ASD</a> at
+<a href="http://www.nasa.gov/">NASA</a> /
+<a href="http://www.nasa.gov/centers/goddard/">GSFC</a>
+<br><b>&</b> <a href="http://www.mtu.edu/">Michigan Tech. U.</a><br>
+</center>
+</body>
+</html>]]></content:encoded>
+	</item>
+<item>
+		<title>NGC 1365: The Great Barred Spiral Galaxy</title>
+		<link>https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/</link>
+		<guid isPermaLink="true">https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/</guid>
+		<pubDate>Mon, 21 Dec 2026 05:05:00 +0000</pubDate>
+		<apod:url>https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/</apod:url>
+		<apod:hdurl>https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg</apod:hdurl>
+		<apod:discussion>https://asterisk.apod.com/discuss_apod.php?date=261221</apod:discussion>
+		<apod:credit><![CDATA[<a href="https://app.astrobin.com/u/mhb1989">Michele Hernandez Bayliss</a>]]></apod:credit>
+		<apod:copyright><![CDATA[<a href="https://app.astrobin.com/u/mhb1989">Michele Hernandez Bayliss</a>]]></apod:copyright>
+		<apod:alt>A colorful spiral galaxy with a central bar stands out in the middle of a dark field of stars.</apod:alt>
+		<apod:primary_image_alt>A colorful spiral galaxy with a central bar stands out in the middle of a dark field of stars.</apod:primary_image_alt>
+		<apod:explanation><![CDATA[<strong>Explanation:</strong> Have you heard of<a href="https://ned.ipac.caltech.edu/level5/Sept04/Hubble/Hubble1_3.html"> island universes</a>? They are called galaxies now. The <a href="https://app.astrobin.com/i/3hsxb9">featured image</a> shows foreground stars in the Milky Way, and galaxy  <a href="https://en.wikipedia.org/wiki/NGC_1365">NGC 1365</a>, called the Great Barred Spiral Galaxy, like an <a href="https://science.nasa.gov/image-article/apod-2024-february-1-ngc-1365-majestic-island-universe/">island</a> surrounded by emptier space where <a href="https://www.goodreads.com/quotes/10051531-where-the-stars-are-scattered-thinly-quoted-barr-and-the">the stars are scattered thinly</a>. However, it is not completely isolated, as it is part of the <a href="https://science.nasa.gov/image-article/apod-2023-november-2-the-fornax-cluster-of-galaxies/">Fornax Cluster of Galaxies</a>. The <a href="https://science.nasa.gov/image-article/apod-2026-may-17-ngc-1300-barred-spiral-galaxy/">central bar</a> is easily visible (compare it with the <a href="https://science.nasa.gov/image-article/apod-2026-january-14-m51-the-whirlpool-galaxy/">Whirlpool Galaxy</a>), but this could be a <a href="https://sruk.org.uk/double-barred-galaxies-surprising-common-and-maybe-essential-to-understand-the-evolution-of-our-universe/">double-barred galaxy</a>. The bar drives gas into an accretion disk that feeds and <a href="https://science.nasa.gov/image-article/apod-2025-may-4-spin-up-of-a-supermassive-black-hole/">spins up</a> its central supermassive black hole. <a href="https://astrobites.org/2013/03/07/the-spinning-black-hole-at-the-center-of-ngc-1365/">X-ray observations</a> tell us that this black hole is <a href="https://iopscience.iop.org/article/10.1088/0004-637X/788/1/76">spinning</a> close to the speed of light. More recently, <a href="https://science.nasa.gov/image-article/apod-2026-january-21-barred-spiral-galaxy-ngc-1365-from-webb/">infrared observations</a> pierced through the dust to show details of<a href="https://science.nasa.gov/image-article/apod-2026-april-5-ngc-3310-a-starburst-spiral-galaxy/"> intense star formation</a> at a rate <a href="https://iopscience.iop.org/article/10.3847/2041-8213/acaaae">10 times</a> higher than in our <a href="https://www.astronomy.com/science/ask-astro-how-many-stars-are-born-each-year-in-the-milky-way/">Milky Way</a>.  This galaxy is roughly 60 million <a href="https://science.nasa.gov/exoplanets/what-is-a-light-year/">light-years</a> away from us, a faraway <a href="https://images.unsplash.com/photo-1782153038018-dd59ff0ddd61">island</a> in the cosmic ocean. <br><br><strong>Tomorrow's image:</strong> what's next?]]></apod:explanation>
+		<description><![CDATA[<strong>Explanation:</strong> Have you heard of<a href="https://ned.ipac.caltech.edu/level5/Sept04/Hubble/Hubble1_3.html"> island universes</a>? They are called galaxies now. The <a href="https://app.astrobin.com/i/3hsxb9">featured image</a> shows foreground stars in the Milky Way, and galaxy  <a href="https://en.wikipedia.org/wiki/NGC_1365">NGC 1365</a>, called the Great Barred Spiral Galaxy, like an <a href="https://science.nasa.gov/image-article/apod-2024-february-1-ngc-1365-majestic-island-universe/">island</a> surrounded by emptier space where <a href="https://www.goodreads.com/quotes/10051531-where-the-stars-are-scattered-thinly-quoted-barr-and-the">the stars are scattered thinly</a>. However, it is not completely isolated, as it is part of the <a href="https://science.nasa.gov/image-article/apod-2023-november-2-the-fornax-cluster-of-galaxies/">Fornax Cluster of Galaxies</a>. The <a href="https://science.nasa.gov/image-article/apod-2026-may-17-ngc-1300-barred-spiral-galaxy/">central bar</a> is easily visible (compare it with the <a href="https://science.nasa.gov/image-article/apod-2026-january-14-m51-the-whirlpool-galaxy/">Whirlpool Galaxy</a>), but this could be a <a href="https://sruk.org.uk/double-barred-galaxies-surprising-common-and-maybe-essential-to-understand-the-evolution-of-our-universe/">double-barred galaxy</a>. The bar drives gas into an accretion disk that feeds and <a href="https://science.nasa.gov/image-article/apod-2025-may-4-spin-up-of-a-supermassive-black-hole/">spins up</a> its central supermassive black hole. <a href="https://astrobites.org/2013/03/07/the-spinning-black-hole-at-the-center-of-ngc-1365/">X-ray observations</a> tell us that this black hole is <a href="https://iopscience.iop.org/article/10.1088/0004-637X/788/1/76">spinning</a> close to the speed of light. More recently, <a href="https://science.nasa.gov/image-article/apod-2026-january-21-barred-spiral-galaxy-ngc-1365-from-webb/">infrared observations</a> pierced through the dust to show details of<a href="https://science.nasa.gov/image-article/apod-2026-april-5-ngc-3310-a-starburst-spiral-galaxy/"> intense star formation</a> at a rate <a href="https://iopscience.iop.org/article/10.3847/2041-8213/acaaae">10 times</a> higher than in our <a href="https://www.astronomy.com/science/ask-astro-how-many-stars-are-born-each-year-in-the-milky-way/">Milky Way</a>.  This galaxy is roughly 60 million <a href="https://science.nasa.gov/exoplanets/what-is-a-light-year/">light-years</a> away from us, a faraway <a href="https://images.unsplash.com/photo-1782153038018-dd59ff0ddd61">island</a> in the cosmic ocean. <br><br><strong>Tomorrow's image:</strong> what's next?]]></description>
+		<content:encoded><![CDATA[<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title> APOD: 2026 December 21 - NGC 1365: The Great Barred Spiral Galaxy</title>
+<link rel="canonical" href="https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/">
+<!-- gsfc meta tags -->
+<meta name="orgcode" content="661">
+<meta name="rno" content="Dana Bolles">
+<meta name="content-owner" content="Cecilia Chirenti">
+<meta name="webmaster" content="Stephen.F.Fantasia.1">
+<meta name="description" content="Explanation: Have you heard of island universes? They are called galaxies now. The featured image shows foreground stars in the Milky Way, and galaxy  NGC 1365, called the Great Barred Spiral Galaxy, like an island surrounded by emptier space where the stars are scattered thinly. However, it is not completely isolated, as it is part of the Fornax Cluster of Galaxies. The central bar is easily visible (compare it with the Whirlpool Galaxy), but this could be a double-barred galaxy. The bar drives gas into an accretion disk that feeds and spins up its central supermassive black hole. X-ray observations tell us that this black hole is spinning close to the speed of light. More recently, infrared observations pierced through the dust to show details of intense star formation at a rate 10 times higher than in our Milky Way.  This galaxy is roughly 60 million light-years away from us, a faraway island in the cosmic ocean. Tomorrow&#039;s image: what&#039;s next?">
+<!-- -->
+<meta name="keywords" content="ngc 1365: the great barred spiral galaxy">
+<meta property="og:type" content="article">
+<meta property="og:title" content="NGC 1365: The Great Barred Spiral Galaxy">
+<meta property="og:url" content="https://science.nasa.gov/image-article/apod-2026-december-21-ngc-1365-the-great-barred-spiral-galaxy/">
+<meta property="og:site_name" content="NASA Science">
+<meta property="og:image" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg?w=5300&#038;h=4000&#038;fit=clip">
+<meta property="og:image:secure_url" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg?w=5300&#038;h=4000&#038;fit=clip">
+<meta property="og:image:alt" content="A colorful spiral galaxy with a central bar stands out in the middle of a dark field of stars.">
+<meta property="article:published_time" content="2026-12-21T00:05:00-05:00">
+<meta property="article:modified_time" content="2026-12-19T11:15:20-05:00">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NGC 1365: The Great Barred Spiral Galaxy">
+<meta name="twitter:site" content="@NASA">
+<meta name="twitter:creator" content="@NASA">
+<meta name="twitter:image" content="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg?w=5300&#038;h=4000&#038;fit=clip">
+</head>
+<body BGCOLOR="#F4F4FF" text="#000000" link="#0000FF" vlink="#7F0F9F"
+alink="#FF0000">
+
+<center>
+<h1> Astronomy Picture of the Day </h1>
+<p>
+
+<a href="https://science.nasa.gov/apod/archive/">Discover the cosmos!</a>
+Each day a different image or photograph of our fascinating universe is
+featured, along with a brief explanation written by a professional astronomer.
+<p>
+
+2026 December 21<br>
+
+<a href="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg">
+<IMG SRC="https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg" alt="A colorful spiral galaxy with a central bar stands out in the middle of a dark field of stars."></a>
+</center>
+
+<center>
+<b> NGC 1365: The Great Barred Spiral Galaxy </b> <br>
+
+<b>Image Credit &
+<a href="https://science.nasa.gov/apod/about-apod/">Copyright</a>:</b>
+
+<a href="https://app.astrobin.com/u/mhb1989">Michele Hernandez Bayliss</a>
+</center>
+
+<p>
+
+<b> Explanation: </b>
+
+<strong>Explanation:</strong> Have you heard of<a href="https://ned.ipac.caltech.edu/level5/Sept04/Hubble/Hubble1_3.html"> island universes</a>? They are called galaxies now. The <a href="https://app.astrobin.com/i/3hsxb9">featured image</a> shows foreground stars in the Milky Way, and galaxy  <a href="https://en.wikipedia.org/wiki/NGC_1365">NGC 1365</a>, called the Great Barred Spiral Galaxy, like an <a href="https://science.nasa.gov/image-article/apod-2024-february-1-ngc-1365-majestic-island-universe/">island</a> surrounded by emptier space where <a href="https://www.goodreads.com/quotes/10051531-where-the-stars-are-scattered-thinly-quoted-barr-and-the">the stars are scattered thinly</a>. However, it is not completely isolated, as it is part of the <a href="https://science.nasa.gov/image-article/apod-2023-november-2-the-fornax-cluster-of-galaxies/">Fornax Cluster of Galaxies</a>. The <a href="https://science.nasa.gov/image-article/apod-2026-may-17-ngc-1300-barred-spiral-galaxy/">central bar</a> is easily visible (compare it with the <a href="https://science.nasa.gov/image-article/apod-2026-january-14-m51-the-whirlpool-galaxy/">Whirlpool Galaxy</a>), but this could be a <a href="https://sruk.org.uk/double-barred-galaxies-surprising-common-and-maybe-essential-to-understand-the-evolution-of-our-universe/">double-barred galaxy</a>. The bar drives gas into an accretion disk that feeds and <a href="https://science.nasa.gov/image-article/apod-2025-may-4-spin-up-of-a-supermassive-black-hole/">spins up</a> its central supermassive black hole. <a href="https://astrobites.org/2013/03/07/the-spinning-black-hole-at-the-center-of-ngc-1365/">X-ray observations</a> tell us that this black hole is <a href="https://iopscience.iop.org/article/10.1088/0004-637X/788/1/76">spinning</a> close to the speed of light. More recently, <a href="https://science.nasa.gov/image-article/apod-2026-january-21-barred-spiral-galaxy-ngc-1365-from-webb/">infrared observations</a> pierced through the dust to show details of<a href="https://science.nasa.gov/image-article/apod-2026-april-5-ngc-3310-a-starburst-spiral-galaxy/"> intense star formation</a> at a rate <a href="https://iopscience.iop.org/article/10.3847/2041-8213/acaaae">10 times</a> higher than in our <a href="https://www.astronomy.com/science/ask-astro-how-many-stars-are-born-each-year-in-the-milky-way/">Milky Way</a>.  This galaxy is roughly 60 million <a href="https://science.nasa.gov/exoplanets/what-is-a-light-year/">light-years</a> away from us, a faraway <a href="https://images.unsplash.com/photo-1782153038018-dd59ff0ddd61">island</a> in the cosmic ocean. <br><br><strong>Tomorrow's image:</strong> what's next?
+<p> <center>
+
+<b> Tomorrow's picture: </b><a href="https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/">APOD: 2026 December 22 &#8211; Stars Dance and Sing with Gaia</a>
+
+<p> <hr>
+<a href="https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/">&lt;</a>
+| <a href="https://science.nasa.gov/apod/archive/">Archive</a>
+| <a href="https://science.nasa.gov/apod/archive/">Index</a>
+| <a href="https://science.nasa.gov/apod/archive/">Search</a>
+| <a href="https://science.nasa.gov/apod/calendar/">Calendar</a>
+| <a href="/feed/apod-basic/">RSS</a>
+| <a href="https://science.nasa.gov/apod/education-links/">Education</a>
+| <a href="https://science.nasa.gov/apod/about-apod/">About APOD</a>
+| <a href="https://asterisk.apod.com/discuss_apod.php?date=261221">Discuss</a>
+| <a href="https://science.nasa.gov/image-article/apod-2026-december-22-stars-dance-and-sing-with-gaia/">&gt;</a>
+
+<hr><p>
+<b> Authors & editors: </b>
+Cecilia Chirenti, Robert Nemiroff, Jerry Bonnell, Keighley Rockcliffe<br>
+<b>NASA Official: </b> Dana Bolles<a href="https://science.nasa.gov/apod/about-apod/">Specific rights apply</a>.<br>
+<a href="http://www.nasa.gov/about/highlights/HP_Privacy.html">NASA Web
+Privacy Policy and Important Notices</a><br>
+<b>A service of:</b>
+<a href="http://astrophysics.gsfc.nasa.gov/">ASD</a> at
+<a href="http://www.nasa.gov/">NASA</a> /
+<a href="http://www.nasa.gov/centers/goddard/">GSFC</a>
+<br><b>&</b> <a href="http://www.mtu.edu/">Michigan Tech. U.</a><br>
+</center>
+</body>
+</html>]]></content:encoded>
+	</item>
+<item>
+		<title>Solstice: A Year of California Sunsets</title>
+		<link>https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/</link>
+		<guid isPermaLink="true">https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/</guid>
+		<pubDate>Sun, 20 Dec 2026 05:05:00 +0000</pubDate>
+		<apod:url>https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/</apod:url>
+		<apod:hdurl>https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/SunsetsCal_Wilhelm_2211.jpg</apod:hdurl>
+		<apod:discussion>https://asterisk.apod.com/discuss_apod.php?date=261220</apod:discussion>
+		<apod:credit><![CDATA[<a href="https://www.instagram.com/siderevs_nuncivs">Aaron Wilhelm</a>]]></apod:credit>
+		<apod:copyright><![CDATA[<a href="https://www.instagram.com/siderevs_nuncivs">Aaron Wilhelm</a>]]></apod:copyright>
+		<apod:alt>See Explanation.  Clicking on the picture will download the highest resolution version available.</apod:alt>
+		<apod:explanation><![CDATA[<strong>Explanation:</strong> Does the Sun always set in the same direction? No. As the months change, the <a href="https://science.nasa.gov/earth/earth-observatory/an-epic-view-of-the-seasons/">direction toward</a> the setting Sun changes, too. The <a href="https://app.astrobin.com/u/AaronW?i=zhwadu">featured image</a> shows the direction of sunset every month from December 2024 to December 2025 as seen from <a href="https://youtu.be/9-aXavwn5BQ">Santa Monica</a>, <a href="https://en.wikipedia.org/wiki/California">California</a>, <a href="https://en.wikipedia.org/wiki/United_States">USA</a>. The camera is always facing west, with north toward the right and south toward the left. Although the <a href="https://solar-center.stanford.edu/AO/sunrise.html">Sun always sets in the west</a> in general, it sets furthest to the south of west on the <a href="https://en.wikipedia.org/wiki/December_solstice">December solstice</a>, and furthest north of west on the <a href="https://en.wikipedia.org/wiki/June_solstice">June solstice</a>. Tomorrow is the <a href="https://science.nasa.gov/image-article/apod-2019-december-22-solstice-illuminated-a-year-of-sky/">December solstice</a>, the day of least sunlight in the <a href="https://en.wikipedia.org/wiki/Northern_Hemisphere">Northern Hemisphere</a> and of most sunlight in the <a href="https://science.nasa.gov/image-article/apod-2002-december-22-summer-at-the-south-pole/">Southern Hemisphere</a>. <a href="https://static.boredpanda.com/blog/wp-content/uploads/2017/06/cats-worshiping-sun-2-59310b640b69f__605.jpg">Solar heating</a> and stored energy in the Earth's surface and atmosphere are <a href="https://www.almanac.com/why-february-so-cold">near their lowest</a> during winter, making the winter months usually the coldest of the year. On the brighter side, in the north, <a href="https://www.visualcapitalist.com/changing-daylight-patterns/">daylight hours will now increase</a> every day until June.<br><br><strong>Tomorrow's picture:</strong> galaxy barred]]></apod:explanation>
+		<description><![CDATA[<strong>Explanation:</strong> Does the Sun always set in the same direction? No. As the months change, the <a href="https://science.nasa.gov/earth/earth-observatory/an-epic-view-of-the-seasons/">direction toward</a> the setting Sun changes, too. The <a href="https://app.astrobin.com/u/AaronW?i=zhwadu">featured image</a> shows the direction of sunset every month from December 2024 to December 2025 as seen from <a href="https://youtu.be/9-aXavwn5BQ">Santa Monica</a>, <a href="https://en.wikipedia.org/wiki/California">California</a>, <a href="https://en.wikipedia.org/wiki/United_States">USA</a>. The camera is always facing west, with north toward the right and south toward the left. Although the <a href="https://solar-center.stanford.edu/AO/sunrise.html">Sun always sets in the west</a> in general, it sets furthest to the south of west on the <a href="https://en.wikipedia.org/wiki/December_solstice">December solstice</a>, and furthest north of west on the <a href="https://en.wikipedia.org/wiki/June_solstice">June solstice</a>. Tomorrow is the <a href="https://science.nasa.gov/image-article/apod-2019-december-22-solstice-illuminated-a-year-of-sky/">December solstice</a>, the day of least sunlight in the <a href="https://en.wikipedia.org/wiki/Northern_Hemisphere">Northern Hemisphere</a> and of most sunlight in the <a href="https://science.nasa.gov/image-article/apod-2002-december-22-summer-at-the-south-pole/">Southern Hemisphere</a>. <a href="https://static.boredpanda.com/blog/wp-content/uploads/2017/06/cats-worshiping-sun-2-59310b640b69f__605.jpg">Solar heating</a> and stored energy in the Earth's surface and atmosphere are <a href="https://www.almanac.com/why-february-so-cold">near their lowest</a> during winter, making the winter months usually the coldest of the year. On the brighter side, in the north, <a href="https://www.visualcapitalist.com/changing-daylight-patterns/">daylight hours will now increase</a> every day until June.<br><br><strong>Tomorrow's picture:</strong> galaxy barred]]></description>
+		
+	</item>
+<item>
+		<title>Pinhole Panorama Solargraph</title>
+		<link>https://science.nasa.gov/image-article/apod-2026-december-19-pinhole-panorama-solargraph/</link>
+		<guid isPermaLink="true">https://science.nasa.gov/image-article/apod-2026-december-19-pinhole-panorama-solargraph/</guid>
+		<pubDate>Sat, 19 Dec 2026 05:05:00 +0000</pubDate>
+		<apod:url>https://science.nasa.gov/image-article/apod-2026-december-19-pinhole-panorama-solargraph/</apod:url>
+		<apod:hdurl>https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/FisheyeSolargraphyPanorama360Milovanova.jpg</apod:hdurl>
+		<apod:discussion>https://asterisk.apod.com/discuss_apod.php?date=261219</apod:discussion>
+		<apod:credit><![CDATA[<a href="https://www.instagram.com/o.pentragon/">Anna Milovanova</a>]]></apod:credit>
+		<apod:copyright><![CDATA[<a href="https://www.instagram.com/o.pentragon/">Anna Milovanova</a>]]></apod:copyright>
+		<apod:alt>Fisheye projection of allsky solargraph.</apod:alt>
+		<apod:primary_image_alt>Fisheye projection of allsky solargraph.</apod:primary_image_alt>
+		<apod:secondary_image_alt>Fisheye projection of allsky solargraph (annotated).</apod:secondary_image_alt>
+		<apod:explanation><![CDATA[<strong>Explanation:</strong> <a href="https://science.nasa.gov/image-article/apod-2019-december-21-solstice-to-solstice-solargraph-timelapse/">The annual drift</a> of the Sun's <a href="https://en.wikipedia.org/wiki/Sun_path">daily arc</a> through planet Earth's sky is captured in this remarkable fisheye solargraph. The result of an ambitious all-sky panorama project, it compresses 354 days of the Sun's journey above the horizon at Saint Petersburg, Russia into a single frame. A metal can divided into four sections, each section consisting of a pinhole <a href="https://science.nasa.gov/image-article/apod-2024-april-13-palm-tree-partial-eclipse/">projecting an image</a> on photographic paper, was used to make the 354 day long continuous exposure, running from 2025 February 2 through 2026 January 22. Of course, the Sun's track closest to the zenith, centered in the digitized frame, corresponds to the northern summer solstice.  The track closest to the horizon is <a href="https://science.nasa.gov/image-article/apod/apod-2025-december-21-solstice-on-a-spinning-earth/">at the solstice</a> that marks the beginning of northern winter. In 2025 and again In 2026 the northern winter solstice will <a href="https://earthsky.org/astronomy-essentials/everything-you-need-to-know-december-solstice/">fall on December 21.</a><br><br><strong>Tomorrow's picture: </strong>a year of sunsets]]></apod:explanation>
+		<description><![CDATA[<strong>Explanation:</strong> <a href="https://science.nasa.gov/image-article/apod-2019-december-21-solstice-to-solstice-solargraph-timelapse/">The annual drift</a> of the Sun's <a href="https://en.wikipedia.org/wiki/Sun_path">daily arc</a> through planet Earth's sky is captured in this remarkable fisheye solargraph. The result of an ambitious all-sky panorama project, it compresses 354 days of the Sun's journey above the horizon at Saint Petersburg, Russia into a single frame. A metal can divided into four sections, each section consisting of a pinhole <a href="https://science.nasa.gov/image-article/apod-2024-april-13-palm-tree-partial-eclipse/">projecting an image</a> on photographic paper, was used to make the 354 day long continuous exposure, running from 2025 February 2 through 2026 January 22. Of course, the Sun's track closest to the zenith, centered in the digitized frame, corresponds to the northern summer solstice.  The track closest to the horizon is <a href="https://science.nasa.gov/image-article/apod/apod-2025-december-21-solstice-on-a-spinning-earth/">at the solstice</a> that marks the beginning of northern winter. In 2025 and again In 2026 the northern winter solstice will <a href="https://earthsky.org/astronomy-essentials/everything-you-need-to-know-december-solstice/">fall on December 21.</a><br><br><strong>Tomorrow's picture: </strong>a year of sunsets]]></description>
+		
+	</item>
+</channel>
+</rss>

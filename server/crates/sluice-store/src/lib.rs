@@ -8,6 +8,7 @@ mod channels;
 mod digests;
 mod entries;
 mod events;
+mod extras;
 mod feeds;
 mod icons;
 mod integrations;
@@ -36,8 +37,9 @@ pub use digests::{
     MigratedTo, NewGeneratedEntry, RETRY_MINUTES, RankedPost, briefing_url, next_local_hour,
 };
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
+pub use extras::Playback;
 pub use feeds::{DEFAULT_FEED, FeedInput, FeedWithCounts, MembershipUpdate};
-pub use integrations::{REDDIT_CLIENT_ID, REDDIT_DEVICE_ID};
+pub use integrations::{NASA_API_KEY, REDDIT_CLIENT_ID, REDDIT_DEVICE_ID};
 pub use model::*;
 pub use newsletters::{InboundSettings, NOTICES_KEPT, NewNotice, Notice};
 pub use retention::{PruneReport, RetentionScope};

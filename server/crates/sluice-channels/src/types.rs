@@ -32,10 +32,26 @@ pub enum ChannelKind {
     /// World news: many outlets' feeds, clustered into stories (see
     /// [`crate::worldnews`]).
     Worldnews,
+    /// A keyword watched across sources the user picks (news search, Hacker
+    /// News, arXiv, Stack Exchange, Lemmy, Mastodon, Bluesky); see
+    /// [`crate::keyword`].
+    Keyword,
+    /// Wikipedia's daily features (on this day, featured article, picture
+    /// of the day, in the news), or one article's substantive revisions.
+    Wikipedia,
+    /// NASA's Astronomy Picture of the Day.
+    Apod,
+    /// A podcast: its RSS feed, with episode durations and chapters.
+    Podcast,
+    /// A Letterboxd member's diary and reviews.
+    Letterboxd,
+    /// A Goodreads shelf. No longer available (Goodreads removed its RSS
+    /// feeds): recognised, never resolved; see [`ChannelKind::unsupported`].
+    Goodreads,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 10] = [
+    pub const ALL: [ChannelKind; 16] = [
         Self::Rss,
         Self::Website,
         Self::Reddit,
@@ -46,6 +62,12 @@ impl ChannelKind {
         Self::Bluesky,
         Self::Lemmy,
         Self::Worldnews,
+        Self::Keyword,
+        Self::Wikipedia,
+        Self::Apod,
+        Self::Podcast,
+        Self::Letterboxd,
+        Self::Goodreads,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -60,6 +82,12 @@ impl ChannelKind {
             Self::Bluesky => "bluesky",
             Self::Lemmy => "lemmy",
             Self::Worldnews => "worldnews",
+            Self::Keyword => "keyword",
+            Self::Wikipedia => "wikipedia",
+            Self::Apod => "apod",
+            Self::Podcast => "podcast",
+            Self::Letterboxd => "letterboxd",
+            Self::Goodreads => "goodreads",
         }
     }
 
@@ -68,6 +96,7 @@ impl ChannelKind {
     pub fn unsupported(self) -> Option<&'static str> {
         match self {
             Self::Reddit => Some(crate::reddit::UNSUPPORTED_MESSAGE),
+            Self::Goodreads => Some(crate::reviews::GOODREADS_UNSUPPORTED),
             _ => None,
         }
     }
@@ -106,6 +135,12 @@ pub enum ChannelConfig {
     Bluesky(BlueskyConfig),
     Lemmy(LemmyConfig),
     Worldnews(WorldnewsConfig),
+    Keyword(KeywordConfig),
+    Wikipedia(WikipediaConfig),
+    Apod(ApodConfig),
+    Podcast(PodcastConfig),
+    Letterboxd(LetterboxdConfig),
+    Goodreads(GoodreadsConfig),
 }
 
 impl ChannelConfig {
@@ -121,6 +156,12 @@ impl ChannelConfig {
             Self::Bluesky(_) => ChannelKind::Bluesky,
             Self::Lemmy(_) => ChannelKind::Lemmy,
             Self::Worldnews(_) => ChannelKind::Worldnews,
+            Self::Keyword(_) => ChannelKind::Keyword,
+            Self::Wikipedia(_) => ChannelKind::Wikipedia,
+            Self::Apod(_) => ChannelKind::Apod,
+            Self::Podcast(_) => ChannelKind::Podcast,
+            Self::Letterboxd(_) => ChannelKind::Letterboxd,
+            Self::Goodreads(_) => ChannelKind::Goodreads,
         }
     }
 
@@ -333,6 +374,21 @@ pub enum BlueskyTarget {
     /// Posts tagged `#tag` (uses the unauthenticated search endpoint; see the
     /// `bluesky` module docs for caveats).
     Hashtag { tag: String },
+    /// A custom feed (feed generator): `at://{did}/app.bsky.feed.generator/{rkey}`.
+    /// `bsky.app/profile/{handle}/feed/{rkey}` is recognised with the handle
+    /// in place of the DID; `resolve` replaces it.
+    Feed {
+        uri: String,
+        /// The feed's name, kept for display after resolution.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    /// A list's posts: `at://{did}/app.bsky.graph.list/{rkey}`.
+    List {
+        uri: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -412,6 +468,12 @@ impl LemmySort {
     }
 }
 pub use crate::worldnews::WorldnewsConfig;
+
+pub use crate::apod::ApodConfig;
+pub use crate::keyword::{KeywordConfig, KeywordSource};
+pub use crate::podcast::PodcastConfig;
+pub use crate::reviews::{GoodreadsConfig, LetterboxdConfig};
+pub use crate::wikipedia::{WikiSection, WikipediaConfig, WikipediaTarget};
 
 /// A channel: what's stored for it, plus what `resolve` learned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -541,6 +603,12 @@ pub struct FetchedPost {
     /// `outlet_id/region` (see [`crate::worldnews`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+    /// Kind-specific structured data clients render (a podcast episode's
+    /// duration and chapters, a review's rating, APOD's media, Wikipedia's
+    /// events...). A JSON object with a `type` naming its shape; see the
+    /// kind's module and docs/API.md ("Entry extras").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra: Option<serde_json::Value>,
 }
 
 impl FetchedPost {
@@ -561,6 +629,7 @@ impl FetchedPost {
             author_avatar: None,
             author_handle: None,
             origin: None,
+            extra: None,
         }
     }
 

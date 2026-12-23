@@ -11,6 +11,13 @@
 //!   auth, so hashtag channels may stop working without notice — `resolve`
 //!   checks it and says so.
 //!
+//! - custom feed: `app.bsky.feed.getFeedGenerator` (name, avatar,
+//!   description) then `app.bsky.feed.getFeed?feed=at://…/app.bsky.feed.generator/…`;
+//! - list: `app.bsky.graph.getList` then `app.bsky.feed.getListFeed?list=…`.
+//!   Both answer anonymously on `public.api.bsky.app` (checked 2026-12); a
+//!   feed generator that wants the viewer's identity may answer with an
+//!   empty or generic feed.
+//!
 //! Posts have no titles: clients show the author (name, handle, avatar) and
 //! the text.
 
@@ -162,6 +169,106 @@ pub(crate) fn search_url(tag: &str, limit: u32) -> String {
     )
 }
 
+/// Full-text search for `query` (keyword watches).
+pub(crate) fn search_query_url(query: &str, limit: u32) -> String {
+    format!(
+        "{SEARCH_API}/app.bsky.feed.searchPosts?q={}&sort=latest&limit={limit}",
+        enc(query)
+    )
+}
+
+pub(crate) fn feed_url(uri: &str) -> String {
+    format!(
+        "{PUBLIC_API}/app.bsky.feed.getFeed?feed={}&limit=50",
+        enc(uri)
+    )
+}
+
+pub(crate) fn list_feed_url(uri: &str) -> String {
+    format!(
+        "{PUBLIC_API}/app.bsky.feed.getListFeed?list={}&limit=50",
+        enc(uri)
+    )
+}
+
+/// `at://{actor}/{collection}/{rkey}` split into its parts.
+fn split_at_uri(uri: &str) -> Option<(&str, &str, &str)> {
+    let rest = uri.strip_prefix("at://")?;
+    let mut parts = rest.splitn(3, '/');
+    Some((parts.next()?, parts.next()?, parts.next()?))
+}
+
+/// The `bsky.app` page of a feed or list `at://` URI.
+pub(crate) fn web_url(uri: &str) -> Option<String> {
+    let (actor, collection, rkey) = split_at_uri(uri)?;
+    let kind = match collection {
+        "app.bsky.feed.generator" => "feed",
+        "app.bsky.graph.list" => "lists",
+        _ => return None,
+    };
+    Some(format!("https://bsky.app/profile/{actor}/{kind}/{rkey}"))
+}
+
+/// `uri` with its actor resolved to a DID (a handle from a `bsky.app`
+/// address is looked up).
+async fn with_did(http: &reqwest::Client, uri: &str) -> Result<String, ChannelError> {
+    let (actor, collection, rkey) = split_at_uri(uri)
+        .ok_or_else(|| ChannelError::InvalidConfig(format!("not an at:// address: {uri}")))?;
+    if actor.starts_with("did:") {
+        return Ok(uri.to_owned());
+    }
+    #[derive(Deserialize)]
+    struct Resolved {
+        did: String,
+    }
+    let url = format!(
+        "{PUBLIC_API}/com.atproto.identity.resolveHandle?handle={}",
+        enc(actor)
+    );
+    let r: Resolved = http::get_json(http, &url).await.map_err(|e| match e {
+        ChannelError::Status { status: 400, .. } => {
+            ChannelError::NotFound(format!("no Bluesky account {actor}"))
+        }
+        e => e,
+    })?;
+    Ok(format!("at://{}/{collection}/{rkey}", r.did))
+}
+
+/// What `getFeedGenerator` / `getList` say about a feed or list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FeedInfo {
+    pub name: String,
+    pub avatar: Option<String>,
+    pub description: Option<String>,
+    /// `@handle` of its creator.
+    pub creator: Option<String>,
+}
+
+/// Parses `getFeedGenerator` (`view`) or `getList` (`list`).
+pub fn parse_feed_info(json: &[u8]) -> Result<FeedInfo, ChannelError> {
+    let doc: Value =
+        serde_json::from_slice(json).map_err(|e| ChannelError::Parse(e.to_string()))?;
+    let view = doc
+        .get("view")
+        .or_else(|| doc.get("list"))
+        .ok_or_else(|| ChannelError::Parse("no feed or list in response".into()))?;
+    let s = |k: &str| view.get(k).and_then(Value::as_str).map(str::to_owned);
+    let name = s("displayName")
+        .or_else(|| s("name"))
+        .filter(|n| !n.trim().is_empty())
+        .ok_or_else(|| ChannelError::Parse("feed without a name".into()))?;
+    let creator = view
+        .pointer("/creator/handle")
+        .and_then(Value::as_str)
+        .map(|h| format!("@{h}"));
+    Ok(FeedInfo {
+        name,
+        avatar: s("avatar"),
+        description: s("description"),
+        creator,
+    })
+}
+
 pub(crate) fn hashtag_title(tag: &str) -> String {
     format!("#{tag} on Bluesky")
 }
@@ -205,6 +312,65 @@ pub(crate) async fn resolve(
                 config: ChannelConfig::Bluesky(config),
             })
         }
+        BlueskyTarget::Feed { uri, .. } | BlueskyTarget::List { uri, .. } => {
+            let is_list = matches!(c.target, BlueskyTarget::List { .. });
+            let uri = with_did(http, uri).await?;
+            let info_url = if is_list {
+                format!(
+                    "{PUBLIC_API}/app.bsky.graph.getList?list={}&limit=1",
+                    enc(&uri)
+                )
+            } else {
+                format!(
+                    "{PUBLIC_API}/app.bsky.feed.getFeedGenerator?feed={}",
+                    enc(&uri)
+                )
+            };
+            let body = http::get_body(http, &info_url, http::ACCEPT_JSON)
+                .await
+                .map_err(|e| match e {
+                    ChannelError::Status { status: 400, .. } => ChannelError::NotFound(format!(
+                        "no Bluesky {} at {uri}",
+                        if is_list { "list" } else { "feed" }
+                    )),
+                    e => e,
+                })?;
+            let FeedInfo {
+                name,
+                avatar,
+                creator,
+                ..
+            } = parse_feed_info(&body.bytes)?;
+            let target = if is_list {
+                BlueskyTarget::List {
+                    uri: uri.clone(),
+                    name: Some(name.clone()),
+                }
+            } else {
+                BlueskyTarget::Feed {
+                    uri: uri.clone(),
+                    name: Some(name.clone()),
+                }
+            };
+            let title = match creator {
+                Some(by) => format!("{name} ({by})"),
+                None => name,
+            };
+            Ok(ChannelSpec {
+                fetch_url: Some(if is_list {
+                    list_feed_url(&uri)
+                } else {
+                    feed_url(&uri)
+                }),
+                title: Some(title),
+                site_url: web_url(&uri),
+                icon_url: avatar.filter(|a| a.starts_with("https://")),
+                config: ChannelConfig::Bluesky(BlueskyConfig {
+                    target,
+                    min_score: c.min_score,
+                }),
+            })
+        }
         BlueskyTarget::Hashtag { tag } => {
             let url = search_url(tag, 1);
             match http::get_body(http, &url, http::ACCEPT_JSON).await {
@@ -234,6 +400,8 @@ pub(crate) async fn fetch(
     let url = match &c.target {
         BlueskyTarget::Account { actor, .. } => author_feed_url(actor),
         BlueskyTarget::Hashtag { tag } => search_url(tag, HASHTAG_LIMIT),
+        BlueskyTarget::Feed { uri, .. } => feed_url(&with_did(http, uri).await?),
+        BlueskyTarget::List { uri, .. } => list_feed_url(&with_did(http, uri).await?),
     };
     let body = http::get_body(http, &url, http::ACCEPT_JSON).await?;
     let posts = parse_feed(&body.bytes, c.min_score)?;

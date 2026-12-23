@@ -28,6 +28,7 @@
 //! `score`, a normalised value the feed composer uses to keep a busy
 //! channel's best posts. See [`score`] for what each kind maps.
 
+pub mod apod;
 mod bluesky;
 pub mod brand;
 mod error;
@@ -36,16 +37,21 @@ mod github;
 mod hackernews;
 mod http;
 mod identity;
+pub mod keyword;
 mod lemmy;
 mod mastodon;
+pub mod podcast;
 mod recognize;
 mod reddit;
+pub mod reviews;
 pub mod score;
 mod search;
 mod types;
 pub mod video;
 pub mod website;
+pub mod wikipedia;
 pub mod worldnews;
+mod xmlbits;
 mod youtube;
 
 pub use brand::{brand, is_social, social_feed};
@@ -65,15 +71,26 @@ pub use types::*;
 /// Parsers for the JSON APIs, exposed so they can be tested against fixtures
 /// without the network.
 pub mod parse {
-    pub use crate::bluesky::parse_feed as bluesky_posts;
+    pub use crate::apod::{parse_api as apod_api, parse_feed as apod_feed};
+    pub use crate::bluesky::{parse_feed as bluesky_posts, parse_feed_info as bluesky_feed_info};
     pub use crate::hackernews::parse_hits as hackernews_hits;
+    pub use crate::keyword::{merge as keyword_merge, parse_source as keyword_source};
     pub use crate::lemmy::{
         Filter as LemmyFilter, parse_posts as lemmy_posts, search_communities as lemmy_communities,
     };
     pub use crate::mastodon::parse_statuses as mastodon_statuses;
+    pub use crate::podcast::{
+        itunes_feed, parse as podcast_feed, parse_chapters as podcast_chapters, spotify_show,
+    };
     pub use crate::reddit::parse_listing as reddit_listing;
+    pub use crate::reviews::parse_letterboxd as letterboxd_feed;
     pub use crate::search::{
         bluesky_actors, itunes_podcasts, mastodon_search, rank as rank_search_results,
+    };
+    pub use crate::wikipedia::{
+        parse_bots as wikipedia_bots, parse_compare as wikipedia_compare,
+        parse_featured as wikipedia_featured, parse_revisions as wikipedia_revisions,
+        revision_post as wikipedia_revision_post, substantive as wikipedia_substantive,
     };
 }
 
@@ -108,6 +125,14 @@ pub async fn resolve(
         ChannelConfig::Bluesky(c) => bluesky::resolve(http, c).await,
         ChannelConfig::Lemmy(c) => lemmy::resolve(http, c).await,
         ChannelConfig::Worldnews(c) => worldnews::resolve(c),
+        ChannelConfig::Keyword(c) => keyword::resolve(c),
+        ChannelConfig::Wikipedia(c) => wikipedia::resolve(http, c).await,
+        ChannelConfig::Apod(c) => Ok(apod::resolve(c)),
+        ChannelConfig::Podcast(c) => podcast::resolve(http, c).await,
+        ChannelConfig::Letterboxd(c) => reviews::resolve_letterboxd(http, c).await,
+        ChannelConfig::Goodreads(_) => Err(ChannelError::Unsupported(
+            reviews::GOODREADS_UNSUPPORTED.to_owned(),
+        )),
     }
 }
 
@@ -172,6 +197,8 @@ pub struct FetchOptions<'a> {
     /// Reddit refuses). Reddit is set aside (see [`ChannelKind::unsupported`]):
     /// only a direct [`fetch_with`] of a Reddit spec still reaches it.
     pub reddit: Option<&'a RedditAuth>,
+    /// The user's api.nasa.gov key for APOD channels; `DEMO_KEY` without.
+    pub nasa_api_key: Option<&'a str>,
 }
 
 /// [`fetch`] with credentials.
@@ -198,5 +225,13 @@ pub async fn fetch_with(
         ChannelConfig::Bluesky(c) => bluesky::fetch(http, c).await,
         ChannelConfig::Lemmy(c) => lemmy::fetch(http, c).await,
         ChannelConfig::Worldnews(c) => worldnews::fetch(http, c).await,
+        ChannelConfig::Keyword(c) => keyword::fetch(http, c).await,
+        ChannelConfig::Wikipedia(c) => wikipedia::fetch(http, c, state).await,
+        ChannelConfig::Apod(c) => apod::fetch(http, c, options.nasa_api_key).await,
+        ChannelConfig::Podcast(c) => podcast::fetch(http, c, state).await,
+        ChannelConfig::Letterboxd(c) => reviews::fetch_letterboxd(http, c, state).await,
+        ChannelConfig::Goodreads(_) => Err(ChannelError::Unsupported(
+            reviews::GOODREADS_UNSUPPORTED.to_owned(),
+        )),
     }
 }

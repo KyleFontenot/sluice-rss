@@ -11,6 +11,7 @@ mod ai;
 mod auth;
 mod cards;
 mod channels_api;
+mod content;
 mod curation;
 mod digests_api;
 mod error;
@@ -136,6 +137,8 @@ mod tests;
 mod tests_cards;
 #[cfg(test)]
 mod tests_channels;
+#[cfg(test)]
+mod tests_content;
 #[cfg(test)]
 mod tests_digests;
 #[cfg(test)]

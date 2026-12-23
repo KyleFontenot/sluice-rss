@@ -208,12 +208,12 @@ fn directory_results() {
     let pods = parse::itunes_podcasts(&fixture("itunes_search.json"));
     assert_eq!(pods.len(), 3);
     assert_eq!(pods[0].title, "The Vergecast");
-    assert_eq!(
-        pods[0].candidate.spec.config,
-        ChannelConfig::Rss(sluice_channels::RssConfig {
-            url: "https://feeds.megaphone.fm/vergecast".into()
-        })
-    );
+    // Podcasts are podcast channels, with their Apple id when the
+    // directory gives one.
+    match &pods[0].candidate.spec.config {
+        ChannelConfig::Podcast(p) => assert_eq!(p.url, "https://feeds.megaphone.fm/vergecast"),
+        other => panic!("{other:?}"),
+    }
 
     let mut all = bsky;
     all.extend(pods);

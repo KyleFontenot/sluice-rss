@@ -506,7 +506,10 @@ async fn integrations_store_only_whether_a_reddit_client_id_is_set() {
         .await;
     assert_eq!(
         (status, body),
-        (StatusCode::OK, json!({"reddit_client_id_set": false}))
+        (
+            StatusCode::OK,
+            json!({"reddit_client_id_set": false, "nasa_api_key_set": false})
+        )
     );
     let (status, body) = c
         .call(
@@ -517,7 +520,10 @@ async fn integrations_store_only_whether_a_reddit_client_id_is_set() {
         .await;
     assert_eq!(
         (status, body),
-        (StatusCode::OK, json!({"reddit_client_id_set": true}))
+        (
+            StatusCode::OK,
+            json!({"reddit_client_id_set": true, "nasa_api_key_set": false})
+        )
     );
     assert_eq!(
         c.t.store
@@ -542,7 +548,10 @@ async fn integrations_store_only_whether_a_reddit_client_id_is_set() {
             json!({"reddit_client_id": null}),
         )
         .await;
-    assert_eq!(body, json!({"reddit_client_id_set": false}));
+    assert_eq!(
+        body,
+        json!({"reddit_client_id_set": false, "nasa_api_key_set": false})
+    );
 }
 
 /// A Feed with a busy channel (one post an hour with varying engagement)

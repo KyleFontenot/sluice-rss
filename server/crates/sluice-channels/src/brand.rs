@@ -140,8 +140,9 @@ pub fn is_social(channel_type: &str, feed_url: &str) -> bool {
 
 /// The brand a channel is labelled with: `mastodon`, `bluesky`, `twitter`,
 /// `lemmy`, `reddit`, `youtube`, `hackernews`, `github`, `substack`,
-/// `lobsters`, `medium`, or `rss` for any other feed and `web` for watched
-/// pages and pages saved by URL.
+/// `lobsters`, `medium`, `wikipedia`, `nasa` (APOD), `podcast`,
+/// `letterboxd`, `goodreads`, or `rss` for any other feed and `web` for
+/// watched pages, keyword watches and pages saved by URL.
 pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'static str {
     match channel_type {
         "mastodon" => return "mastodon",
@@ -151,6 +152,11 @@ pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'st
         "hackernews" => return "hackernews",
         "github" => return "github",
         "lemmy" => return "lemmy",
+        "wikipedia" => return "wikipedia",
+        "apod" => return "nasa",
+        "podcast" => return "podcast",
+        "letterboxd" => return "letterboxd",
+        "goodreads" => return "goodreads",
         _ => {}
     }
     if channel_type == "rss"

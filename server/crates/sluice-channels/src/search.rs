@@ -25,10 +25,10 @@ use serde_json::Value;
 
 use crate::http::{self, enc, html_to_text};
 use crate::lemmy;
-use crate::recognize::{self, recognize};
+use crate::recognize::recognize;
 use crate::{
     BlueskyConfig, BlueskyTarget, Candidate, ChannelConfig, ChannelSpec, Confidence,
-    MastodonConfig, MastodonTarget, RssConfig, SearchResult,
+    MastodonConfig, MastodonTarget, PodcastConfig, SearchResult,
 };
 
 const MASTODON_DIRECTORY: &str = "mastodon.social";
@@ -305,6 +305,10 @@ pub fn itunes_podcasts(json: &[u8]) -> Vec<SearchResult> {
         collection_view_url: Option<String>,
         #[serde(default)]
         primary_genre_name: Option<String>,
+        #[serde(default)]
+        collection_id: Option<u64>,
+        #[serde(default)]
+        artwork_url600: Option<String>,
     }
     #[derive(Deserialize)]
     struct Resp {
@@ -318,13 +322,15 @@ pub fn itunes_podcasts(json: &[u8]) -> Vec<SearchResult> {
         .filter_map(|i| {
             let feed = i.feed_url.filter(|f| f.starts_with("http"))?;
             let title = i.collection_name.unwrap_or_else(|| feed.clone());
-            let candidate = recognize::from_feed_url(&feed).unwrap_or_else(|| {
-                candidate(
-                    ChannelConfig::Rss(RssConfig { url: feed.clone() }),
-                    &title,
-                    format!("Podcast feed {feed}"),
-                )
-            });
+            let candidate = candidate(
+                ChannelConfig::Podcast(PodcastConfig {
+                    url: feed.clone(),
+                    apple_id: i.collection_id.map(|id| id.to_string()),
+                    spotify_id: None,
+                }),
+                &title,
+                format!("Podcast feed {feed}"),
+            );
             let mut candidate = candidate;
             candidate.spec.title = Some(title.clone());
             candidate.label = format!("Podcast: {title}");
@@ -338,7 +344,7 @@ pub fn itunes_podcasts(json: &[u8]) -> Vec<SearchResult> {
                 title,
                 description,
                 site_url: i.collection_view_url,
-                icon_url: i.artwork_url100,
+                icon_url: i.artwork_url100.or(i.artwork_url600),
                 followers: None,
                 source: "itunes".into(),
             })

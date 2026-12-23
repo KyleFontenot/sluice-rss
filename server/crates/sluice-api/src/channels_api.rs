@@ -144,14 +144,18 @@ async fn lookup(
     }
     let channels = state.store.channels(user.id()).await?;
     let mut unsupported: Option<RedditTarget> = None;
+    // Other kinds set aside (Goodreads): their reason is the notice.
+    let mut other_notice: Option<&'static str> = None;
     let candidates: Vec<CandidateJson> = sluice_channels::recognize(input)
         .into_iter()
         .filter(|c| {
-            if c.spec.kind().unsupported().is_none() {
+            let Some(reason) = c.spec.kind().unsupported() else {
                 return true;
-            }
+            };
             if let ChannelConfig::Reddit(r) = &c.spec.config {
                 unsupported.get_or_insert_with(|| r.target.clone());
+            } else {
+                other_notice.get_or_insert(reason);
             }
             false
         })
@@ -187,6 +191,8 @@ async fn lookup(
             target,
             suggestion.as_deref(),
         ));
+    } else if let Some(reason) = other_notice {
+        notice = Some(format!("{reason}."));
     } else if sluice_channels::is_name_query(input) {
         let found = tokio::time::timeout(SEARCH_TIMEOUT, sluice_channels::search(input, &http))
             .await
@@ -223,6 +229,9 @@ struct PreviewPostJson {
     image: Option<String>,
     engagement: Option<f64>,
     comments: Option<u64>,
+    /// Kind-specific structured data, as entries carry it (`extra`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extra: Option<serde_json::Value>,
 }
 
 /// Posts per week from post dates: `(n − 1)` gaps over the span between
@@ -300,6 +309,10 @@ async fn preview(
         ChannelKind::Youtube => {
             warnings.push("Only the last 15 videos are available".to_owned());
         }
+        ChannelKind::Apod if preview.note.is_none() => warnings.push(
+            "Without your own api.nasa.gov key (Settings › Integrations) Sluice uses NASA's shared DEMO_KEY, or NASA's APOD feed when the API is busy"
+                .to_owned(),
+        ),
         ChannelKind::Website => warnings.push(
             "This page has no feed: Sluice watches it for new links and fetches each article"
                 .to_owned(),
@@ -327,6 +340,7 @@ async fn preview(
             image: p.image.clone(),
             engagement: p.engagement,
             comments: p.comments,
+            extra: p.extra.clone(),
         })
         .collect();
     let channels = state.store.channels(uid).await?;
@@ -351,7 +365,14 @@ async fn integrations_json(state: &AppState, user_id: i64) -> ApiResult<serde_js
         .store
         .integration(user_id, sluice_store::REDDIT_CLIENT_ID)
         .await?;
-    Ok(serde_json::json!({ "reddit_client_id_set": reddit.is_some() }))
+    let nasa = state
+        .store
+        .integration(user_id, sluice_store::NASA_API_KEY)
+        .await?;
+    Ok(serde_json::json!({
+        "reddit_client_id_set": reddit.is_some(),
+        "nasa_api_key_set": nasa.is_some(),
+    }))
 }
 
 async fn get_integrations(
@@ -366,6 +387,9 @@ struct IntegrationsBody {
     /// A Reddit "installed app" client id; null removes it.
     #[serde(default, deserialize_with = "double_option")]
     reddit_client_id: Option<Option<String>>,
+    /// An api.nasa.gov key for APOD channels; null removes it.
+    #[serde(default, deserialize_with = "double_option")]
+    nasa_api_key: Option<Option<String>>,
 }
 
 async fn put_integrations(
@@ -388,6 +412,20 @@ async fn put_integrations(
         state
             .store
             .set_integration(user.id(), sluice_store::REDDIT_CLIENT_ID, value.as_deref())
+            .await?;
+    }
+    if let Some(value) = body.nasa_api_key {
+        let value = value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+        if let Some(key) = &value
+            && (!(8..=80).contains(&key.len()) || !key.chars().all(|c| c.is_ascii_alphanumeric()))
+        {
+            return Err(ApiError::bad_request(
+                "nasa_api_key must be the key api.nasa.gov sent you (letters and digits)",
+            ));
+        }
+        state
+            .store
+            .set_integration(user.id(), sluice_store::NASA_API_KEY, value.as_deref())
             .await?;
     }
     Ok(Json(integrations_json(&state, user.id()).await?))
