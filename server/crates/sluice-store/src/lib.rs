@@ -18,6 +18,7 @@ mod store_tests;
 mod stream;
 mod tokens;
 mod users;
+mod videos;
 
 pub use ai::{
     AiSettings, DIGEST_CHANNEL_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
@@ -33,6 +34,7 @@ pub use retention::{PruneReport, RetentionScope};
 pub use rules::NewRule;
 pub use saved::{NewPage, SAVED_CHANNEL_URL};
 pub use stream::{StreamFilter, StreamPost};
+pub use videos::{SHORT_REASON, ShortsScope, VideoCandidate};
 
 use std::path::Path;
 use std::str::FromStr;

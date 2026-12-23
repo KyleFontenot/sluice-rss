@@ -272,6 +272,11 @@ pub struct Entry {
     /// A social post (Mastodon, Bluesky...): no title; shown by its author
     /// and text.
     pub social: bool,
+    /// YouTube videos: `video`, `short`, `live` or `upcoming`; `None` for
+    /// other entries and videos not looked at yet.
+    pub video_kind: Option<String>,
+    /// YouTube videos: the length, when known.
+    pub duration_seconds: Option<i64>,
 }
 
 impl Entry {
@@ -462,6 +467,8 @@ mod tests {
             author_avatar: None,
             author_handle: None,
             social: false,
+            video_kind: None,
+            duration_seconds: None,
         };
         assert_eq!(entry.reading_time(), 2);
     }

@@ -276,6 +276,14 @@ pub(crate) struct EntryJson {
     author_avatar: Option<String>,
     /// Social posts: the author's handle, `@user@instance` or `@handle`.
     author_handle: Option<String>,
+    /// The YouTube video the entry is (or links to), for an embedded player.
+    video_id: Option<String>,
+    /// YouTube videos: `video`, `short`, `live` or `upcoming`; null until
+    /// looked up (a `/shorts/` link is a `short` straight away).
+    video_kind: Option<String>,
+    /// YouTube videos: the length in seconds; null when unknown (streams,
+    /// premieres, not looked up yet).
+    duration_seconds: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -342,6 +350,12 @@ fn entry_json(e: &Entry) -> EntryJson {
         is_social: e.social,
         author_avatar: e.author_avatar.clone(),
         author_handle: e.author_handle.clone(),
+        video_id: sluice_channels::video::video_id(&e.url),
+        video_kind: e
+            .video_kind
+            .clone()
+            .or_else(|| sluice_channels::video::is_shorts_url(&e.url).then(|| "short".to_owned())),
+        duration_seconds: e.duration_seconds,
     }
 }
 

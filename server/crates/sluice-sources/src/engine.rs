@@ -186,6 +186,8 @@ pub struct Engine {
     icons_pending: std::sync::Mutex<HashSet<i64>>,
     /// A backfill of thin entries is running.
     backfilling: std::sync::atomic::AtomicBool,
+    /// YouTube video lookups.
+    videos: videos::Videos,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
@@ -194,6 +196,8 @@ type IconHint = Option<Option<String>>;
 
 mod inbound;
 pub use inbound::{EmailError, EmailOutcome};
+mod videos;
+pub use videos::{VIDEO_LOOKUPS_PER_PASS, VIDEO_MAX_ATTEMPTS, VideoReport, hides_shorts};
 
 /// A feed resolved from user input: where it lives and what's in it.
 struct Resolved {
@@ -221,6 +225,7 @@ impl Engine {
             icon_permits: Semaphore::new(ICON_CONCURRENCY),
             icons_pending: std::sync::Mutex::default(),
             backfilling: std::sync::atomic::AtomicBool::new(false),
+            videos: videos::Videos::default(),
         }))
     }
 
@@ -402,6 +407,7 @@ impl Engine {
         }
         tracing::info!(channel_id = channel.id, url = %channel.feed_url, entries = resolved.parsed.entries.len(), "subscribed");
         self.spawn_icon_lookup(channel.id, Some(resolved.parsed.icon_url.clone()));
+        self.spawn_video_lookups();
         self.fetch_full_texts_for(&channel).await;
         Ok(self.store.channel(user_id, channel.id).await?)
     }
@@ -903,6 +909,9 @@ impl Engine {
     /// the background when it's due (never looked for, or not for 30 days).
     pub async fn refresh(self: &Arc<Self>, channel: &Channel) -> RefreshOutcome {
         let (outcome, hint) = self.check(channel).await;
+        if matches!(outcome, RefreshOutcome::Updated { inserted, .. } if inserted > 0) {
+            self.spawn_video_lookups();
+        }
         if !matches!(outcome, RefreshOutcome::Failed(_))
             && channel.is_fetched()
             && icon_due(channel)
@@ -916,6 +925,9 @@ impl Engine {
     /// without an icon gets another try at finding one before this returns.
     pub async fn refresh_now(self: &Arc<Self>, channel: &Channel) -> RefreshOutcome {
         let (outcome, hint) = self.check(channel).await;
+        if matches!(outcome, RefreshOutcome::Updated { inserted, .. } if inserted > 0) {
+            self.spawn_video_lookups();
+        }
         if !matches!(outcome, RefreshOutcome::Failed(_))
             && channel.is_fetched()
             && (channel.icon_id.is_none() || icon_due(channel))
@@ -1303,7 +1315,14 @@ impl Engine {
         if to_store.is_empty() {
             return Ok(UpsertOutcome::default());
         }
-        self.ingest(channel, to_store, first_fetch, false).await
+        let outcome = self.ingest(channel, to_store, first_fetch, false).await?;
+        // Shorts the feed links as such leave right away; the lookup catches the rest.
+        if kind == ChannelKind::Youtube && hides_shorts(channel) {
+            self.store
+                .filter_shorts(channel.id, sluice_store::ShortsScope::New)
+                .await?;
+        }
+        Ok(outcome)
     }
 
     /// Resolves and fetches a channel without storing anything. Kept a few
@@ -1591,6 +1610,7 @@ impl Engine {
         }
         tracing::info!(channel_id = channel.id, kind = %resolved.kind(), posts = preview.posts.len(), "subscribed");
         self.spawn_icon_lookup(channel.id, Some(resolved.icon_url.clone()));
+        self.spawn_video_lookups();
         self.fetch_full_texts_for(&channel).await;
         Ok(self.store.channel(user_id, channel.id).await?)
     }
@@ -1635,6 +1655,10 @@ impl Engine {
                 &parsed.config_json().to_string(),
             )
             .await?;
+        if let sluice_channels::ChannelConfig::Youtube(c) = &parsed {
+            self.apply_shorts_setting(channel_id, c.include_shorts)
+                .await?;
+        }
         // A title Sluice made from the old config follows the new one; a
         // title the user chose stays.
         let auto = match (&channel.title, typed::spec_of(&channel)) {
@@ -1839,6 +1863,7 @@ impl Engine {
             if tokio::time::Instant::now() >= next_backfill {
                 next_backfill = tokio::time::Instant::now() + THIN_BACKFILL_EVERY;
                 self.spawn_backfill();
+                self.spawn_video_lookups();
             }
             if tokio::time::Instant::now() >= next_maintenance {
                 next_maintenance = tokio::time::Instant::now() + MAINTENANCE_EVERY;

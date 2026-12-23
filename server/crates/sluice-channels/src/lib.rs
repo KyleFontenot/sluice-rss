@@ -43,6 +43,7 @@ mod reddit;
 pub mod score;
 mod search;
 mod types;
+pub mod video;
 pub mod website;
 mod youtube;
 

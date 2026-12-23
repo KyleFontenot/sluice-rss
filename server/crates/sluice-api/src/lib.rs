@@ -125,3 +125,5 @@ mod tests_newsletters;
 mod tests_social;
 #[cfg(test)]
 mod tests_thin;
+#[cfg(test)]
+mod tests_videos;

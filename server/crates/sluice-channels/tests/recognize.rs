@@ -50,7 +50,7 @@ fn gh(owner: &str, repo: &str, track: GithubTrack) -> ChannelConfig {
 }
 
 fn yt(target: YoutubeTarget) -> ChannelConfig {
-    ChannelConfig::Youtube(YoutubeConfig { target })
+    ChannelConfig::Youtube(YoutubeConfig::new(target))
 }
 
 fn masto_account(instance: &str, user: &str) -> ChannelConfig {

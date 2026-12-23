@@ -192,6 +192,30 @@ pub enum RedditSort {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct YoutubeConfig {
     pub target: YoutubeTarget,
+    /// Keep Shorts. When false they are still stored, but in the Filtered
+    /// bin (reason `short`), so turning this back on brings them back.
+    /// Only `false` is serialised: a config without it keeps Shorts.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub include_shorts: bool,
+}
+
+impl YoutubeConfig {
+    /// A channel or playlist with every upload, Shorts included.
+    pub fn new(target: YoutubeTarget) -> Self {
+        Self {
+            target,
+            include_shorts: true,
+        }
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

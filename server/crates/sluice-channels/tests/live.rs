@@ -69,7 +69,8 @@ async fn live_youtube() {
         ChannelConfig::Youtube(YoutubeConfig {
             target: YoutubeTarget::Channel {
                 id: "UCHnyfMqiRRG1u-2MsSQLbXA".into()
-            }
+            },
+            include_shorts: true,
         })
     );
     assert!(!out.posts.is_empty());

@@ -409,6 +409,7 @@ fn single(token: &str, mods: &Modifiers) -> Vec<Candidate> {
                 target: YoutubeTarget::Channel {
                     id: token.to_owned(),
                 },
+                include_shorts: true,
             }),
             mods,
             format!("YouTube channel {token}"),
@@ -946,7 +947,7 @@ fn youtube_url(url: &Url, segs: &[&str], mods: &Modifiers) -> Vec<Candidate> {
         YoutubeTarget::Playlist { id } => format!("YouTube playlist {id}"),
     };
     vec![cand(
-        ChannelConfig::Youtube(YoutubeConfig { target }),
+        ChannelConfig::Youtube(YoutubeConfig::new(target)),
         mods,
         label,
         Confidence::High,
@@ -959,6 +960,7 @@ fn youtube_handle(handle: &str, mods: &Modifiers, confidence: Confidence) -> Can
             target: YoutubeTarget::Handle {
                 handle: handle.to_owned(),
             },
+            include_shorts: true,
         }),
         mods,
         format!("YouTube @{handle}"),
@@ -1314,6 +1316,7 @@ pub(crate) fn from_feed_url(feed_url: &str) -> Option<Candidate> {
                     target: YoutubeTarget::Custom {
                         path: format!("user/{name}"),
                     },
+                    include_shorts: true,
                 }),
                 &mods,
                 format!("YouTube /user/{name}"),

@@ -233,6 +233,45 @@ fill in on the channel's next poll that returns them. The upgrade sends
 every channel (for `brand` and `is_social`) and every social post to sync
 clients again, and later avatar or handle changes are sync changes too.
 
+#### YouTube videos
+
+Entries that are YouTube videos (from a `youtube` channel, or any entry
+whose `url` is a `youtube.com/watch?v=`, `youtu.be/`, `/shorts/` or
+`/live/` link, as Lobsters, Hacker News or Lemmy items often are) carry:
+
+```json
+{"video_id": "hUYP14z7zOQ", "video_kind": "video", "duration_seconds": 1386}
+```
+
+- `video_id`: the video's id, from the address; `null` for anything else.
+  Embed it with `https://www.youtube-nocookie.com/embed/{video_id}`.
+- `video_kind`: `video`, `short`, `live` (streaming now) or `upcoming` (a
+  scheduled stream or premiere); `null` until looked up. A `/shorts/` link
+  (YouTube's feeds link Shorts that way) is `short` straight away.
+- `duration_seconds`: the length; `null` for streams and premieres, and
+  until looked up.
+
+The server looks each new video up once, without an API key: its watch
+page gives the length (`<meta itemprop="duration">`, else
+`lengthSeconds`), whether it is a Short (`isShortsEligible`, the feed's
+`/shorts/` link, or for videos of three minutes or less whether
+`HEAD /shorts/{id}` answers 200 rather than redirecting to `/watch`) and
+whether it is live or upcoming. Lookups run in the background right after a
+refresh that stored new entries and every 15 minutes (up to 60 entries a
+pass, 4 pages at once, entries of the last 30 days, at most 3 tries each;
+the same video in several entries is fetched once). Streams and premieres
+are looked at again every 20 minutes until they are plain videos (a stream
+that ended has a length). The results are sync changes. Entries stored
+before migration 0015 are looked up too when they are under 30 days old.
+
+A `youtube` channel with `"include_shorts": false` keeps its Shorts out of
+the lists: they are stored with `status: "removed"` and
+`filtered_reason: "short"` (in the Filtered bin), as they arrive or once
+the lookup finds them. Turning it off moves the Shorts the channel already
+has there; turning it back on (`PATCH /channels/{id}` with
+`{"config": {"include_shorts": true}}`, or `null`) brings them all back
+as unread. A Short rescued by hand stays rescued.
+
 ### Channel types
 
 `channel_type` and `config` per type. A `spec`, as `/channels/lookup` and
@@ -259,7 +298,7 @@ always act on the config.
 | `website` | `{url}` | a page without a feed: each poll looks for new article links on it; every new entry gets its article fetched (full text) |
 | `lemmy` | `{instance, target: {type: "community", name} or {type: "user", name}, sort?: "hot"/"active"/"new"/"top_day"/"top_week"/"top_month", min_score?, include_nsfw?}` | see [Lemmy](#lemmy) |
 | `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?}` | set aside: can't be added, existing channels aren't polled; see [Reddit](#reddit) |
-| `youtube` | `{target: {type: "channel", id} or {type: "playlist", id}}` (handles are resolved to a channel id) | only the last 15 videos are available |
+| `youtube` | `{target: {type: "channel", id} or {type: "playlist", id}, include_shorts?}` (handles are resolved to a channel id) | only the last 15 videos are available. `include_shorts: false` keeps Shorts in the Filtered bin (see [YouTube videos](#youtube-videos)); absent means true |
 | `github` | `{owner, repo, track: {type: "releases"} or {type: "tags"} or {type: "commits", branch?}}` | |
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
 | `mastodon` | `{instance, target: {type: "account", username, id?} or {type: "hashtag", tag}, min_score?}` | engagement is favourites + 2 × boosts |

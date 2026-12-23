@@ -82,7 +82,10 @@ pub(crate) async fn resolve(
         None => c.target.clone(),
     };
     let url = feed_url(&target).expect("canonical target has a feed");
-    let config = ChannelConfig::Youtube(YoutubeConfig { target });
+    let config = ChannelConfig::Youtube(YoutubeConfig {
+        target,
+        include_shorts: c.include_shorts,
+    });
     let (mut spec, _) = feed::resolve_feed(http, &url, config, Flavor::Youtube).await?;
     spec.icon_url = avatar.or(spec.icon_url);
     Ok(spec)
@@ -108,6 +111,85 @@ pub(crate) async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::video;
+
+    /// Two entries of a channel feed as YouTube serves it (December 2026):
+    /// a Short is linked as `/shorts/<id>`.
+    const FEED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCX6OQ3DkcsbYNE6H8uQQuVA"/>
+ <id>yt:channel:X6OQ3DkcsbYNE6H8uQQuVA</id>
+ <yt:channelId>X6OQ3DkcsbYNE6H8uQQuVA</yt:channelId>
+ <title>MrBeast</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA"/>
+ <entry>
+  <id>yt:video:_ZUqEla8nko</id>
+  <yt:videoId>_ZUqEla8nko</yt:videoId>
+  <title>Would You Fly To Paris For A Baguette?</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/_ZUqEla8nko"/>
+  <published>2026-12-21T17:00:00+00:00</published>
+  <media:group>
+   <media:title>Would You Fly To Paris For A Baguette?</media:title>
+   <media:content url="https://www.youtube.com/v/_ZUqEla8nko?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/_ZUqEla8nko/hqdefault.jpg" width="480" height="360"/>
+   <media:description></media:description>
+   <media:community><media:starRating count="120000" average="5.00" min="1" max="5"/><media:statistics views="9000000"/></media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:hUYP14z7zOQ</id>
+  <yt:videoId>hUYP14z7zOQ</yt:videoId>
+  <title>I Recreated Video Games in Real Life</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=hUYP14z7zOQ"/>
+  <published>2026-12-16T17:00:07+00:00</published>
+  <media:group>
+   <media:title>I Recreated Video Games in Real Life</media:title>
+   <media:content url="https://www.youtube.com/v/hUYP14z7zOQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/hUYP14z7zOQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Beast Games Season 3! https://linktr.ee/beastgames</media:description>
+   <media:community><media:starRating count="841704" average="5.00" min="1" max="5"/><media:statistics views="66228723"/></media:community>
+  </media:group>
+ </entry>
+</feed>"#;
+
+    #[test]
+    fn feed_links_shorts_as_shorts() {
+        let base = Url::parse("https://www.youtube.com/feeds/videos.xml?channel_id=x").unwrap();
+        let parsed = feed::parse(FEED.as_bytes(), &base, Flavor::Youtube).unwrap();
+        let [short, long] = parsed.posts.as_slice() else {
+            panic!("{:?}", parsed.posts)
+        };
+        assert!(video::is_shorts_url(&short.url));
+        assert_eq!(video::video_id(&short.url).as_deref(), Some("_ZUqEla8nko"));
+        assert!(!video::is_shorts_url(&long.url));
+        assert_eq!(video::video_id(&long.url).as_deref(), Some("hUYP14z7zOQ"));
+        // The description is the post's text.
+        assert!(
+            long.content_html
+                .as_deref()
+                .is_some_and(|c| c.contains("linktr.ee/beastgames")),
+            "{:?}",
+            long.content_html
+        );
+    }
+
+    #[test]
+    fn include_shorts_defaults_on_and_only_off_is_stored() {
+        let old: YoutubeConfig =
+            serde_json::from_value(serde_json::json!({"target": {"type": "channel", "id": "UCx"}}))
+                .unwrap();
+        assert!(old.include_shorts);
+        let config = ChannelConfig::Youtube(old.clone());
+        assert_eq!(
+            config.config_json(),
+            serde_json::json!({"target": {"type": "channel", "id": "UCx"}})
+        );
+        let off = ChannelConfig::Youtube(YoutubeConfig {
+            include_shorts: false,
+            ..old
+        });
+        assert_eq!(off.config_json()["include_shorts"], false);
+    }
 
     #[test]
     fn id_from_alternate_link_not_body() {
