@@ -199,7 +199,14 @@ async fn ai_synthesis_and_call_limits() {
     let ai = Arc::new(FakeAi::default());
     engine.set_story_ai(ai.clone());
     let all: Vec<FetchedPost> = posts().into_iter().map(|(p, _)| p).collect();
-    engine.ingest_worldnews(&channel, &all).await.unwrap();
+    // Subscribing (the first fetch) goes without the AI.
+    engine.ingest_typed(&channel, &all, true).await.unwrap();
+    assert_eq!(
+        ai.same.load(Ordering::SeqCst) + ai.synth.load(Ordering::SeqCst),
+        0
+    );
+    // The next poll writes syntheses.
+    engine.ingest_typed(&channel, &all, false).await.unwrap();
     assert!(ai.same.load(Ordering::SeqCst) <= sluice_sources::worldnews::SAME_EVENT_CALLS_PER_POLL);
     assert_eq!(
         ai.synth.load(Ordering::SeqCst),

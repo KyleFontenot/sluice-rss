@@ -844,7 +844,9 @@ every outlet's headline and description: concrete facts (who, what, where,
 when, numbers), disagreements between outlets noted, no opinion. At most 3
 syntheses a poll, most important stories first; a story is synthesised
 again when it gains articles. Calls count against the daily limit; when it
-is reached, or without AI, stories keep the plain content above.
+is reached, or without AI, stories keep the plain content above. Subscribing
+stores the first stories without the AI (so it answers quickly) and checks
+the channel again two minutes later, when the syntheses are written.
 
 ### Composed Feed stream
 

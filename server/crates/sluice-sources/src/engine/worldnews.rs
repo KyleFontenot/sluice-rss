@@ -112,12 +112,24 @@ impl Engine {
         channel: &Channel,
         posts: &[FetchedPost],
     ) -> Result<UpsertOutcome, StoreError> {
+        self.ingest_worldnews_with(channel, posts, true).await
+    }
+
+    /// [`Engine::ingest_worldnews`], with or without the AI. Subscribing
+    /// stores the first fetch without it (the syntheses would keep the
+    /// person waiting for minutes) and checks again shortly.
+    pub async fn ingest_worldnews_with(
+        &self,
+        channel: &Channel,
+        posts: &[FetchedPost],
+        use_ai: bool,
+    ) -> Result<UpsertOutcome, StoreError> {
         // One at a time (see `Engine::worldnews_ingest`).
         let _serial = self.worldnews_ingest.lock().await;
         let config = config_of(channel);
         let user_id = channel.user_id;
         let now = time::now().timestamp();
-        let ai = self.story_ai();
+        let ai = if use_ai { self.story_ai() } else { None };
         let ai_on = match &ai {
             Some(ai) => ai.available(user_id).await,
             None => false,

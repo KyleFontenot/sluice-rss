@@ -1281,8 +1281,12 @@ impl Engine {
             .parse::<ChannelKind>()
             .unwrap_or(ChannelKind::Rss);
         // World news: articles become stories, one entry each.
+        // The first fetch (subscribing) goes without the AI: it would keep
+        // the person waiting, and the next check comes soon.
         if kind == ChannelKind::Worldnews {
-            return self.ingest_worldnews(channel, posts).await;
+            return self
+                .ingest_worldnews_with(channel, posts, !first_fetch)
+                .await;
         }
         let api = typed::is_api_kind(kind);
         let mut seen = HashSet::new();
@@ -1609,15 +1613,15 @@ impl Engine {
             self.store
                 .set_fetch_state(channel.id, state.as_deref())
                 .await?;
+            // World news stored its first stories without the AI: the
+            // next check, in two minutes, writes the syntheses.
+            let next = if resolved.kind() == ChannelKind::Worldnews {
+                time::format(time::now() + chrono::Duration::minutes(2))
+            } else {
+                self.next_check(&channel, 0)
+            };
             self.store
-                .record_fetch_ok(
-                    channel.id,
-                    None,
-                    None,
-                    None,
-                    None,
-                    &self.next_check(&channel, 0),
-                )
+                .record_fetch_ok(channel.id, None, None, None, None, &next)
                 .await
         }
         .await;
