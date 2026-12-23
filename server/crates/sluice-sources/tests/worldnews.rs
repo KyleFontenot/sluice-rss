@@ -244,3 +244,24 @@ async fn ai_synthesis_and_call_limits() {
             .all(|e| !e.title.starts_with("Neutral"))
     );
 }
+
+/// A subscribe and the scheduler's first check can ingest the same
+/// articles at once: the stories are still made once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn concurrent_polls_make_each_story_once() {
+    let (store, engine, channel) = setup(serde_json::json!({})).await;
+    let all: Vec<FetchedPost> = posts().into_iter().map(|(p, _)| p).collect();
+    let (a, b) = tokio::join!(
+        engine.ingest_worldnews(&channel, &all),
+        engine.ingest_worldnews(&channel, &all)
+    );
+    a.unwrap();
+    b.unwrap();
+    let list = entries(&store, &channel).await;
+    let mut titles: Vec<&str> = list.iter().map(|e| e.title.as_str()).collect();
+    let n = titles.len();
+    titles.sort_unstable();
+    titles.dedup();
+    assert_eq!(titles.len(), n, "a story was made twice: {titles:?}");
+    assert!(n >= 4, "{n} stories");
+}

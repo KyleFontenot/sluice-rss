@@ -112,6 +112,8 @@ impl Engine {
         channel: &Channel,
         posts: &[FetchedPost],
     ) -> Result<UpsertOutcome, StoreError> {
+        // One at a time (see `Engine::worldnews_ingest`).
+        let _serial = self.worldnews_ingest.lock().await;
         let config = config_of(channel);
         let user_id = channel.user_id;
         let now = time::now().timestamp();

@@ -190,6 +190,10 @@ pub struct Engine {
     videos: videos::Videos,
     /// LLM help for world news channels, when the server wires it.
     story_ai: std::sync::RwLock<Option<Arc<dyn crate::worldnews::StoryAi>>>,
+    /// World news polls run one at a time: a poll reads which articles are
+    /// already in stories, so two at once (a subscribe and the scheduler's
+    /// first check) would each make the same stories.
+    worldnews_ingest: tokio::sync::Mutex<()>,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
@@ -231,6 +235,7 @@ impl Engine {
             backfilling: std::sync::atomic::AtomicBool::new(false),
             videos: videos::Videos::default(),
             story_ai: std::sync::RwLock::default(),
+            worldnews_ingest: tokio::sync::Mutex::new(()),
         }))
     }
 
