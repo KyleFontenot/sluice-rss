@@ -364,6 +364,9 @@ fn user_posts() {
         "{}",
         magnet.url
     );
+    let html = magnet.content_html.as_deref().unwrap();
+    assert!(html.contains(">Magnet link</a>"), "{html}");
+    assert!(!html.contains(">magnet:"), "{html}");
     // A text post links to itself.
     let text = posts
         .iter()

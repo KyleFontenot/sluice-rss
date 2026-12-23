@@ -329,7 +329,18 @@ fn convert(v: PostView, instance: &str) -> FetchedPost {
     if let Some(u) = &link
         && !image_post
     {
-        html.push_str(&format!(r#"<p><a href="{0}">{0}</a></p>"#, escape_html(u)));
+        // A magnet or other non-web link: a label, not a wall of hash.
+        let label = if is_http(u) {
+            escape_html(u)
+        } else if u.starts_with("magnet:") {
+            "Magnet link".to_string()
+        } else {
+            "Link".to_string()
+        };
+        html.push_str(&format!(
+            r#"<p><a href="{}">{label}</a></p>"#,
+            escape_html(u)
+        ));
     }
     html.push_str(&format!(
         r#"<p><a href="{}">{} points, {} comments</a></p>"#,
