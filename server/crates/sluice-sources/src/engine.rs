@@ -888,6 +888,8 @@ impl Engine {
         }
         let entry = self.store.save_page(user_id, &page).await?;
         tracing::info!(entry_id = entry.id, "page saved");
+        // A saved video gets its length and kind like any other.
+        self.spawn_video_lookups();
         Ok(entry)
     }
 
