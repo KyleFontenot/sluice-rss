@@ -63,14 +63,27 @@ impl BriefingConfig {
     }
 }
 
+/// What a post's prominence adds to its rank: a top story (prominence 2
+/// or 3, e.g. a world news story many outlets cover) outranks a post three
+/// channels carried; a notable one (1) gets a nudge.
+const PROMINENCE_WEIGHT: f64 = 20.0;
+
 /// How much a post stands out among the others, for ranking.
 pub fn rank_score(p: &RankedPost) -> f64 {
     let engagement = p.engagement.filter(|e| e.is_finite() && *e > 0.0);
-    10.0 * (p.coverage.max(1) - 1) as f64 + p.score as f64 + 3.0 * engagement.unwrap_or(0.0).ln_1p()
+    let prominence = match p.prominence {
+        n if n >= 2 => PROMINENCE_WEIGHT * n.min(3) as f64,
+        1 => 5.0,
+        _ => 0.0,
+    };
+    10.0 * (p.coverage.max(1) - 1) as f64
+        + p.score as f64
+        + 3.0 * engagement.unwrap_or(0.0).ln_1p()
+        + prominence
 }
 
-/// Orders posts best first: stories more channels carried, then rule
-/// score and engagement; ties keep the given order.
+/// Orders posts best first: top stories, stories more channels carried,
+/// then rule score and engagement; ties keep the given order.
 pub fn rank(posts: &mut [RankedPost]) {
     posts.sort_by(|a, b| {
         rank_score(b)
@@ -214,7 +227,31 @@ mod tests {
             score,
             engagement,
             coverage,
+            prominence: 0,
         }
+    }
+
+    #[test]
+    fn top_stories_lead() {
+        let mut posts = vec![
+            post(1, 3, 0, Some(500.0)),
+            RankedPost {
+                prominence: 3,
+                ..post(2, 1, 0, Some(6.0))
+            },
+            RankedPost {
+                prominence: 2,
+                ..post(3, 1, 0, Some(3.0))
+            },
+            RankedPost {
+                prominence: 1,
+                ..post(4, 1, 0, Some(2.0))
+            },
+            post(5, 1, 0, Some(2.0)),
+        ];
+        rank(&mut posts);
+        let order: Vec<i64> = posts.iter().map(|p| p.id).collect();
+        assert_eq!(order, vec![2, 3, 1, 4, 5]);
     }
 
     #[test]

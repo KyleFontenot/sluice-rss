@@ -831,6 +831,13 @@ the same article is stored in another of your channels (open it in the
 reader). `developing` is true when more outlets reported after the entry
 was created, within the last 12 hours.
 
+**Briefings and digests.** Briefings and catch-ups rank top stories first:
+an entry's `prominence` adds 20 per level from 2 (so a top story outranks a
+post three channels carried) and 5 at 1, and candidates are picked by
+prominence first. A World News channel in digest mode is digested like any
+other; a story entry already covered by a digest stays there when it is
+updated later (it is updated in place, not posted again).
+
 **AI.** With an endpoint configured and `summarize` on, the summary model
 writes a headline and a synthesis of each story of two or more outlets from
 every outlet's headline and description: concrete facts (who, what, where,

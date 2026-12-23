@@ -271,6 +271,9 @@ pub struct RankedPost {
     pub engagement: Option<f64>,
     /// Channels that carried the same story (this one plus its duplicates).
     pub coverage: i64,
+    /// How prominent the entry is (0 to 3; world news top stories are 2
+    /// and 3).
+    pub prominence: i64,
 }
 
 macro_rules! digest_columns {
@@ -579,7 +582,8 @@ impl Store {
             "SELECT e.id, e.channel_id,
                     COALESCE(NULLIF(c.title, ''), c.site_url, c.feed_url) AS channel_title,
                     e.score, e.engagement,
-                    1 + (SELECT count(*) FROM entries d WHERE d.duplicate_of = e.id) AS coverage
+                    1 + (SELECT count(*) FROM entries d WHERE d.duplicate_of = e.id) AS coverage,
+                    e.prominence
              FROM entries e JOIN channels c ON c.id = e.channel_id
              WHERE e.user_id = ",
         );
@@ -607,7 +611,7 @@ impl Store {
             }
         }
         qb.push(
-            " ORDER BY coverage DESC, e.score DESC, COALESCE(e.engagement, 0) DESC,
+            " ORDER BY e.prominence DESC, coverage DESC, e.score DESC, COALESCE(e.engagement, 0) DESC,
                        e.created_at DESC LIMIT ",
         )
         .push_bind(limit);
