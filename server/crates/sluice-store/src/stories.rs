@@ -1,5 +1,5 @@
 //! World news stories: groups of articles from several outlets about one
-//! event, and the entry each story is shown as (see migration 0017).
+//! event, and the entry each story is shown as (see migration 0020).
 
 use std::collections::{HashMap, HashSet};
 

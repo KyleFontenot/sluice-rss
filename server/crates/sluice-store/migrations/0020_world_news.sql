@@ -2,12 +2,21 @@
 -- member articles, for channels of channel_type 'worldnews'. Each story
 -- with enough coverage has one entry (guid 'story:<id>') that is updated in
 -- place as more outlets report. Only adds a column and new tables, so this
--- migration doesn't depend on any other after 0013.
+-- migration doesn't depend on any other after 0013 (numbered 0020 to land after 0018 and 0019).
 
 -- How prominently clients and the Feed composer show an entry: 0 normal,
 -- 1 notable, 2 top story (fading), 3 top story. Generic: any channel type
 -- may set it; today only world news does.
 ALTER TABLE entries ADD COLUMN prominence INTEGER NOT NULL DEFAULT 0;
+
+-- Sync clients see a story fade (prominence alone changing). A trigger of
+-- its own, so the shared entries_log_update trigger doesn't need replacing.
+CREATE TRIGGER entries_log_prominence
+AFTER UPDATE OF prominence ON entries
+WHEN old.prominence IS NOT new.prominence
+BEGIN
+    INSERT INTO changes (user_id, object_type, object_id, op) VALUES (new.user_id, 'entry', new.id, 'upsert');
+END;
 
 CREATE TABLE stories (
     id              INTEGER PRIMARY KEY,
