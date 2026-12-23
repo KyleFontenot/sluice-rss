@@ -167,7 +167,11 @@ fn query(c: &KeywordConfig) -> Result<&str, ChannelError> {
 /// The channel's title: `"sqlite" in the news, Hacker News`.
 pub(crate) fn title(c: &KeywordConfig) -> String {
     let names: Vec<&str> = c.sources.iter().map(|s| s.label()).collect();
-    let q = c.query.trim();
+    // A quoted phrase keeps its own quotes, curled: "solar power" → “solar power”.
+    let q = c
+        .query
+        .trim()
+        .trim_matches(|ch| matches!(ch, '"' | '“' | '”'));
     match names.as_slice() {
         [] => format!("“{q}”"),
         [one] => format!("“{q}” on {one}"),
@@ -903,5 +907,7 @@ mod tests {
         assert_eq!(title(&c), "“sqlite” on Google News, Hacker News");
         c.sources = vec![KeywordSource::Arxiv];
         assert_eq!(title(&c), "“sqlite” on arXiv");
+        c.query = "\"solar power\"".into();
+        assert_eq!(title(&c), "“solar power” on arXiv");
     }
 }

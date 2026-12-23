@@ -44,6 +44,9 @@ pub fn style_for(channel_type: &str, feed_url: &str) -> Style {
         "lemmy" | "hackernews" => return Style::Article,
         // Newsletters carry the whole post (the point of receiving them by email).
         "youtube" | "github" | "newsletter" => return Style::Never,
+        // Content channels carry what they are about in their data: a
+        // picture, an episode, a rating, Wikipedia's own text.
+        "wikipedia" | "apod" | "podcast" | "letterboxd" => return Style::Never,
         "rss" => {}
         _ => return Style::Article,
     }
@@ -644,6 +647,15 @@ mod tests {
         assert_eq!(
             style_for("youtube", "https://www.youtube.com/#y"),
             Style::Never
+        );
+        // Content channels are what their data says; a keyword watch's
+        // news items are links to articles.
+        for t in ["wikipedia", "apod", "podcast", "letterboxd"] {
+            assert_eq!(style_for(t, "https://example.com/"), Style::Never, "{t}");
+        }
+        assert_eq!(
+            style_for("keyword", "https://news.google.com/search?q=x"),
+            Style::Article
         );
     }
 

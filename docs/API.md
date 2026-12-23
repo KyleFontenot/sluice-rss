@@ -462,7 +462,8 @@ from `api.nasa.gov/planetary/apod`, with the user's key (`PUT
 hour per address). When the API doesn't answer within 12 s, Sluice reads
 NASA's keyless APOD RSS feed (`science.nasa.gov/feed/apod-basic/`) instead,
 which has the same pictures, credits and explanations. Videos on YouTube
-carry `extra.video_id` (and the entry's `video_id`). Inputs: `apod`,
+carry `extra.video_id` and `extra.video_url` (the entry's own `url` is
+NASA's page). Inputs: `apod`,
 `apod.nasa.gov` or `science.nasa.gov/apod` links.
 
 **Podcasts (`podcast`).** A podcast's RSS feed. `POST /channels/lookup`

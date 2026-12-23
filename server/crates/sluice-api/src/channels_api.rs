@@ -310,7 +310,7 @@ async fn preview(
             warnings.push("Only the last 15 videos are available".to_owned());
         }
         ChannelKind::Apod if preview.note.is_none() => warnings.push(
-            "Without your own api.nasa.gov key (Settings › Integrations) Sluice uses NASA's shared DEMO_KEY, or NASA's APOD feed when the API is busy"
+            "Uses NASA's shared DEMO_KEY (or NASA's APOD feed when the API is busy); a free api.nasa.gov key of your own can be added in the channel's settings"
                 .to_owned(),
         ),
         ChannelKind::Website => warnings.push(
