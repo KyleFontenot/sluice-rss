@@ -193,6 +193,8 @@ struct Limits<'a> {
     per_topic: HashMap<&'a str, usize>,
     per_kind: HashMap<&'a str, usize>,
     taken: HashSet<i64>,
+    /// Topic and type caps off (a pool too narrow to fill an edition).
+    relaxed: bool,
 }
 
 impl<'a> Limits<'a> {
@@ -203,6 +205,7 @@ impl<'a> Limits<'a> {
             per_topic: HashMap::new(),
             per_kind: HashMap::new(),
             taken: HashSet::new(),
+            relaxed: false,
         }
     }
 
@@ -224,10 +227,10 @@ impl<'a> Limits<'a> {
                 .copied()
                 .unwrap_or(0)
                 < self.opts.max_per_source
-            && c.topics.first().is_none_or(|t| {
-                self.per_topic.get(t.as_str()).copied().unwrap_or(0) < self.opts.max_per_topic
-            })
-            && self.per_kind.get(c.kind.as_str()).copied().unwrap_or(0) < self.kind_cap()
+            && (self.relaxed
+                || c.topics.first().is_none_or(|t| {
+                    self.per_topic.get(t.as_str()).copied().unwrap_or(0) < self.opts.max_per_topic
+                }) && self.per_kind.get(c.kind.as_str()).copied().unwrap_or(0) < self.kind_cap())
     }
 
     fn take(&mut self, c: &'a Candidate) {
@@ -425,8 +428,13 @@ pub fn compose(candidates: &[Candidate], profile: &Profile, opts: &Options) -> V
         }
     }
     // Still short (a small pool, or every arm well known): fill with the
-    // best remaining predictions, then anything that fits.
-    for (c, s, because) in &ranked {
+    // best remaining predictions, then anything that fits; at last
+    // without the topic and type caps (never more per source).
+    let n = ranked.len();
+    for (i, (c, s, because)) in ranked.iter().chain(ranked.iter()).enumerate() {
+        if i == n {
+            limits.relaxed = true;
+        }
         if exploit.len() + explore.len() >= opts.size {
             break;
         }
@@ -607,6 +615,29 @@ mod tests {
         assert!(per_kind.values().all(|n| *n <= 8), "{per_kind:?}");
         let ids: HashSet<i64> = picks.iter().map(|p| p.post_id).collect();
         assert_eq!(ids.len(), picks.len(), "no duplicates");
+    }
+
+    #[test]
+    fn a_narrow_pool_still_fills_the_paper() {
+        // Every source the same type and interest (a pool warming up): the
+        // type and topic caps give way, never the per-source one.
+        let pool: Vec<Candidate> = pool()
+            .into_iter()
+            .map(|mut c| {
+                c.kind = "rss".into();
+                c.topics = vec!["space".into()];
+                c
+            })
+            .collect();
+        let o = opts(4);
+        let picks = compose(&pool, &Profile::default(), &o);
+        assert_eq!(picks.len(), 20);
+        let mut per_source: HashMap<&str, usize> = HashMap::new();
+        for p in &picks {
+            let c = pool.iter().find(|c| c.post_id == p.post_id).unwrap();
+            *per_source.entry(&c.source_key).or_default() += 1;
+        }
+        assert!(per_source.values().all(|n| *n <= o.max_per_source));
     }
 
     #[test]

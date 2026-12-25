@@ -1773,8 +1773,9 @@ An edition:
 
 `post` has the fields of an [entry](#routes) (so entry views can show it)
 plus `source_id`, `image` and `words`; its `channel_id` is the source id
-negated, never one of your channels, and `status` is `read` once you
-opened it. `reason.kind` is `source` ("You liked 3 posts from X"),
+negated, never one of your channels, `status` is `read` once you
+opened it, and an untitled (social) post's `title` is the start of its
+text. The lead story is never a social post. `reason.kind` is `source` ("You liked 3 posts from X"),
 `interest`, `keyword`, `kind` (a source type you like), `explore`
 ("Trying something new: Space"), `retest` ("Checking again: Golf") or
 `explore_kind` ("Trying something new: podcasts"); `text` is the

@@ -278,6 +278,23 @@ struct PostJson {
     words: i64,
 }
 
+/// A post's headline: its title, or for an untitled (social) post the
+/// start of its text.
+fn headline(p: &DiscoverPost) -> String {
+    let t = p.title.trim();
+    if !t.is_empty() && t != p.url {
+        return t.to_owned();
+    }
+    let text = sluice_sources::parse::plain_text(&p.content);
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.chars().count() <= 90 {
+        return text;
+    }
+    let cut: String = text.chars().take(90).collect();
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(a, _)| a);
+    format!("{cut}…")
+}
+
 fn post_json(p: &DiscoverPost, opened: bool, full: bool) -> PostJson {
     let extra: Option<Value> = p
         .extra
@@ -297,7 +314,7 @@ fn post_json(p: &DiscoverPost, opened: bool, full: bool) -> PostJson {
         channel_id: -p.source_id,
         source_id: p.source_id,
         url: p.url.clone(),
-        title: p.title.clone(),
+        title: headline(p),
         author: p.author.clone(),
         content,
         published_at: p.published_at.clone(),
@@ -605,7 +622,7 @@ async fn make_edition(state: &AppState, user_id: i64) -> ApiResult<Option<Editio
                 topics,
                 published: unix(&p.published_at),
                 quality: quality.get(&p.id).copied().unwrap_or(0.5),
-                title: p.title.clone(),
+                title: headline(p),
             }
         })
         .collect();
@@ -625,6 +642,17 @@ async fn make_edition(state: &AppState, user_id: i64) -> ApiResult<Option<Editio
             ..Options::default()
         },
     );
+    // The front page leads with a headline story, not a short social post.
+    let mut picks = picks;
+    if let Some(i) = picks.iter().position(|p| {
+        posts
+            .iter()
+            .find(|x| x.id == p.post_id)
+            .is_some_and(|x| !x.social && !x.title.trim().is_empty())
+    }) {
+        let lead = picks.remove(i);
+        picks.insert(0, lead);
+    }
     let items: Vec<NewEditionItem> = picks
         .iter()
         .map(|p| NewEditionItem {
@@ -988,7 +1016,7 @@ async fn add_signals(
                     post_id: Some(post_id),
                     source_id: Some(post.source_id),
                     source_key: Some(post.source_key.clone()),
-                    title: post.title.clone(),
+                    title: headline(&post),
                     features: features_json(&f),
                     created_at,
                     ..NewSignal::default()
@@ -1109,9 +1137,15 @@ async fn get_interests(State(state): State<AppState>, user: NativeUser) -> ApiRe
         .take(4)
         .map(|(f, _, _)| feature_label(f))
         .collect();
+    let named: Vec<String> = top.iter().map(|t| t.to_lowercase()).collect();
     top.extend(
         list.iter()
             .filter(|(f, a, _)| *a > 0.3 && f.starts_with(KEYWORD))
+            // Not a keyword the interests already say ("design" after Design).
+            .filter(|(f, _, _)| {
+                let k = features::bare(f).to_lowercase();
+                !named.iter().any(|n| n.contains(&k))
+            })
             .take(5usize.saturating_sub(top.len()).min(2))
             .map(|(f, _, _)| feature_label(f)),
     );
@@ -1204,7 +1238,7 @@ async fn get_suggestions(
             .discover_source_posts(src.id, 3)
             .await?
             .iter()
-            .map(|p| json!({ "id": p.id, "title": p.title, "url": p.url, "published_at": p.published_at }))
+            .map(|p| json!({ "id": p.id, "title": headline(p), "url": p.url, "published_at": p.published_at }))
             .collect();
         list.push(json!({
             "source": view.source_json(src),

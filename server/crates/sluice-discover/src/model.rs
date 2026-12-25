@@ -198,6 +198,10 @@ impl Profile {
             edits: edits.iter().cloned().collect(),
             ..Self::default()
         };
+        // Several signals about one post (opened, read, 👍) count it once
+        // per source; posts are told apart by title.
+        let mut counted: std::collections::HashSet<(&str, &str, u8)> =
+            std::collections::HashSet::new();
         let mut ordered: Vec<&Signal> = signals.iter().collect();
         // Newest first, so the titles kept are the most recent.
         ordered.sort_by_key(|s| std::cmp::Reverse(s.at));
@@ -235,16 +239,19 @@ impl Profile {
             }
             if let Some(src) = &s.source {
                 let st = p.sources.entry(src.clone()).or_default();
+                let mut first = |what: u8| counted.insert((src.as_str(), s.title.as_str(), what));
                 match s.kind {
-                    SignalKind::Open => st.opened += 1,
-                    SignalKind::Follow | SignalKind::Hide => {}
+                    SignalKind::Open if first(0) => st.opened += 1,
+                    SignalKind::Open | SignalKind::Follow | SignalKind::Hide => {}
                     _ if s.value >= LIKED => {
-                        st.liked += 1;
+                        if first(1) {
+                            st.liked += 1;
+                        }
                         if st.titles.len() < 3 && !st.titles.contains(&s.title) {
                             st.titles.push(s.title.clone());
                         }
                     }
-                    _ if s.value <= -LIKED => st.disliked += 1,
+                    _ if s.value <= -LIKED && first(2) => st.disliked += 1,
                     _ => {}
                 }
             }
@@ -459,6 +466,11 @@ mod tests {
             sig(SignalKind::More, 0, f.clone(), "One"),
             sig(SignalKind::Save, 0, f.clone(), "Two"),
             sig(SignalKind::Open, 0, f.clone(), "Two"),
+            // Read properly and 👍: still one post.
+            Signal {
+                value: signal_value(SignalKind::Dwell, 200.0, 300),
+                ..sig(SignalKind::Dwell, 0, f.clone(), "Two")
+            },
             sig(SignalKind::Less, 0, f, "Three"),
         ];
         let p = Profile::build(&signals, &[], 0);

@@ -435,7 +435,9 @@ impl Store {
         }
         let mut q: QueryBuilder<Sqlite> =
             QueryBuilder::new("UPDATE discover_sources SET next_check_at = ");
-        q.push_bind(time::now_string());
+        // Before every other due source (new ones are due since 1970), so
+        // the next poll takes these.
+        q.push_bind("0000-01-01T00:00:00.000Z");
         q.push(" WHERE last_checked_at IS NULL AND id IN (");
         let mut sep = q.separated(", ");
         for id in ids {
