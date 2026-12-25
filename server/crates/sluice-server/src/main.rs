@@ -146,6 +146,17 @@ async fn serve() -> anyhow::Result<()> {
         engine.set_discover_polling(false);
         tracing::info!("SLUICE_DISCOVER_POLL is off: Discover's pool isn't polled");
     }
+    // Data providers (bring-your-own-key brokers) and copies of their media.
+    engine.set_brokers(sluice_brokers::Registry::from_lookup(|k| {
+        std::env::var(k).ok()
+    }));
+    let media_limits = sluice_sources::media::MediaLimits::from_lookup(|k| std::env::var(k).ok());
+    match sluice_sources::media::MediaStore::new(config.data_dir.join("media"), media_limits) {
+        Ok(media) => engine.set_media(media),
+        Err(e) => {
+            tracing::warn!(error = %e, "no media folder: data-provider posts keep their providers' (expiring) media addresses")
+        }
+    }
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     engine.set_story_ai(std::sync::Arc::new(sluice_ai::worldnews::StoryHelper(
         std::sync::Arc::clone(&ai),

@@ -20,6 +20,8 @@ use crate::native::{NativeUser, double_option};
 
 /// Longest a preview may take, resolving and fetching included.
 const PREVIEW_TIMEOUT: Duration = Duration::from_secs(20);
+/// Longest a preview through a data provider may take.
+const BROKER_PREVIEW_TIMEOUT: Duration = Duration::from_secs(150);
 /// Longest the directory search may take during a lookup.
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(8);
 /// Posts shown in a preview.
@@ -86,6 +88,11 @@ struct CandidateJson {
     confidence: sluice_channels::Confidence,
     spec: ChannelSpec,
     subscribed_channel_id: Option<i64>,
+    /// Kinds read through a data provider (Instagram, TikTok, Reddit):
+    /// `{platform, available, broker, broker_name, billing, est_cost_usd,
+    /// settings_path}`. A preview of these makes one paid call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    provider: Option<serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -125,6 +132,7 @@ fn candidate_json(channels: &[Channel], c: Candidate) -> CandidateJson {
         label: c.label,
         confidence: c.confidence,
         spec: c.spec,
+        provider: None,
     }
 }
 
@@ -146,12 +154,30 @@ async fn lookup(
     let mut unsupported: Option<RedditTarget> = None;
     // Other kinds set aside (Goodreads): their reason is the notice.
     let mut other_notice: Option<&'static str> = None;
-    let candidates: Vec<CandidateJson> = sluice_channels::recognize(input)
+    // Subreddits are read through the user's data provider, when they have one.
+    let reddit_provider = state
+        .engine
+        .has_broker_for(user.id(), sluice_brokers::Platform::Reddit)
+        .await;
+    let recognized: Vec<Candidate> = sluice_channels::recognize(input)
         .into_iter()
+        .map(|mut c| {
+            if reddit_provider
+                && let ChannelConfig::Reddit(r) = &mut c.spec.config
+                && sluice_channels::brokered::subreddit(r).is_some()
+                && r.broker.is_none()
+            {
+                r.broker = Some(sluice_channels::brokered::AUTO.into());
+            }
+            c
+        })
         .filter(|c| {
             let Some(reason) = c.spec.kind().unsupported() else {
                 return true;
             };
+            if c.spec.config.broker().is_some() {
+                return true;
+            }
             if let ChannelConfig::Reddit(r) = &c.spec.config {
                 unsupported.get_or_insert_with(|| r.target.clone());
             } else {
@@ -159,8 +185,26 @@ async fn lookup(
             }
             false
         })
-        .map(|c| candidate_json(&channels, c))
         .collect();
+    let mut candidates: Vec<CandidateJson> = Vec::with_capacity(recognized.len());
+    // Broker-read kinds without a provider: say where to add one.
+    let mut provider_notice: Option<String> = None;
+    for c in recognized {
+        let provider = crate::brokers_api::provider_for(&state, user.id(), &c.spec).await?;
+        if let Some(p) = &provider
+            && p["available"] == false
+        {
+            provider_notice.get_or_insert_with(|| {
+                format!(
+                    "{} is read through a data provider. Add your own key (AnyAPI or another) in Settings → Data providers; you pay the provider directly.",
+                    c.spec.kind().broker_platform().and_then(sluice_brokers::Platform::parse).map_or("This", |p| p.name())
+                )
+            });
+        }
+        let mut json = candidate_json(&channels, c);
+        json.provider = provider;
+        candidates.push(json);
+    }
     let http = state.engine.http().clone();
     let mut results = Vec::new();
     let mut notice = None;
@@ -187,9 +231,9 @@ async fn lookup(
                 .map(|r| result_json(&channels, r))
                 .collect();
         }
-        notice = Some(sluice_channels::reddit_unsupported_notice(
-            target,
-            suggestion.as_deref(),
+        notice = Some(format!(
+            "{} Or add a data provider for Reddit in Settings → Data providers.",
+            sluice_channels::reddit_unsupported_notice(target, suggestion.as_deref())
         ));
     } else if let Some(reason) = other_notice {
         notice = Some(format!("{reason}."));
@@ -202,10 +246,16 @@ async fn lookup(
             .map(|r| result_json(&channels, r))
             .collect();
     }
+    let notice_link =
+        (unsupported.is_some() || provider_notice.is_some()).then_some("/settings/providers");
+    if notice.is_none() {
+        notice = provider_notice;
+    }
     Ok(Json(serde_json::json!({
         "candidates": candidates,
         "results": results,
         "notice": notice,
+        "notice_link": notice_link,
     })))
 }
 
@@ -271,6 +321,12 @@ async fn preview(
         }
         _ => return Err(ApiError::bad_request("give spec or input")),
     };
+    // A data provider may take minutes (an asynchronous scrape).
+    let timeout = if specs.iter().any(|s| s.kind().broker_platform().is_some()) {
+        BROKER_PREVIEW_TIMEOUT
+    } else {
+        PREVIEW_TIMEOUT
+    };
     let engine = state.engine.clone();
     let work = async move {
         let mut first_error = None;
@@ -286,7 +342,7 @@ async fn preview(
         }
         Err(first_error.expect("at least one spec"))
     };
-    let preview = tokio::time::timeout(PREVIEW_TIMEOUT, work)
+    let preview = tokio::time::timeout(timeout, work)
         .await
         .map_err(|_| ApiError::new(StatusCode::GATEWAY_TIMEOUT, "the preview took too long"))??;
 

@@ -221,7 +221,7 @@ pub(crate) async fn fetch_oauth(
 pub const UNSUPPORTED_MESSAGE: &str = "Reddit closed its feeds and public API in late 2026, so Sluice can't follow subreddits or Reddit users";
 
 /// The status of a Reddit channel subscribed before Reddit was set aside.
-pub const RETIRED_MESSAGE: &str = "Reddit closed its feeds in November 2026, so Sluice no longer checks this channel. Its posts stay until you unsubscribe";
+pub const RETIRED_MESSAGE: &str = "Reddit closed its feeds in November 2026, so Sluice no longer checks this channel. Its posts stay until you unsubscribe. With a data provider for Reddit (Settings → Data providers) it can be re-activated";
 
 /// What to tell someone who asked for `target`: why it can't be followed
 /// and, for a subreddit, the Lemmy community to try (`suggestion`, e.g.

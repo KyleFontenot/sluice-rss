@@ -17,6 +17,7 @@ sluice-core.workspace = true
 sluice-store.workspace = true
 sluice-api.workspace = true
 sluice-sources.workspace = true
+sluice-brokers.workspace = true
 sluice-ai.workspace = true
 anyhow.workspace = true
 axum.workspace = true

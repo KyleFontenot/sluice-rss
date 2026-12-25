@@ -59,6 +59,7 @@ pub fn router() -> Router<AppState> {
         .route("/sync", get(sync))
         .route("/opml", get(export_opml).post(import_opml))
         .merge(crate::channels_api::router())
+        .merge(crate::brokers_api::router())
         .merge(crate::stream::router())
         .merge(crate::curation::router())
         .merge(crate::ai::router())

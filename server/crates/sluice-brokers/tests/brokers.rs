@@ -205,9 +205,12 @@ fn brightdata_records() {
 
 // ---- a fake broker -----------------------------------------------------------
 
+/// (sku, body, max_cost_usd) of each call.
+type Calls = Arc<Mutex<Vec<(String, String, Option<String>)>>>;
+
 #[derive(Clone, Default)]
 struct Seen {
-    calls: Arc<Mutex<Vec<(String, String, Option<String>)>>>,
+    calls: Calls,
     progress: Arc<Mutex<u32>>,
 }
 

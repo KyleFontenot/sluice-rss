@@ -9,6 +9,7 @@
 
 mod ai;
 mod auth;
+mod brokers_api;
 mod cards;
 mod channels_api;
 mod content;
@@ -134,6 +135,8 @@ async fn healthz(State(state): State<AppState>) -> Response {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_brokers;
 #[cfg(test)]
 mod tests_cards;
 #[cfg(test)]
