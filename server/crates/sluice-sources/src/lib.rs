@@ -9,6 +9,7 @@ mod engine;
 pub mod extract;
 pub mod fetch;
 pub mod icon;
+pub mod media;
 pub mod newsletter;
 pub mod opml;
 pub mod parse;
@@ -23,5 +24,6 @@ pub use engine::{
     ImportReport, MaintenanceReport, Preview, RefreshOutcome, SaveError, SubscribeError,
     THIN_BACKFILL_PER_CYCLE, THIN_MAX_ATTEMPTS,
 };
+pub use engine::{BrokerBudget, BrokeredError, Chosen, DEFAULT_SPEND_CAP_USD};
 pub use engine::{VIDEO_LOOKUPS_PER_PASS, VIDEO_MAX_ATTEMPTS, VideoReport, hides_shorts};
 pub use fetch::{FetchError, Fetcher};

@@ -152,9 +152,18 @@ impl Channel {
     }
 
     /// A channel of a type Sluice has set aside ([`RETIRED_TYPES`]): kept
-    /// with its entries, never polled.
+    /// with its entries, never polled. A Reddit channel whose config names
+    /// a data provider (`broker`) is read through it, so isn't retired.
     pub fn is_retired(&self) -> bool {
-        RETIRED_TYPES.contains(&self.channel_type.as_str())
+        RETIRED_TYPES.contains(&self.channel_type.as_str()) && !self.has_broker()
+    }
+
+    /// The channel's config names a data provider (`"broker": ...`).
+    pub fn has_broker(&self) -> bool {
+        self.config
+            .as_deref()
+            .and_then(|c| serde_json::from_str::<serde_json::Value>(c).ok())
+            .is_some_and(|v| v.get("broker").is_some_and(|b| !b.is_null()))
     }
 
     /// A newsletter received by email.

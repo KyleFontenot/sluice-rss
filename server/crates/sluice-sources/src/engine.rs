@@ -22,6 +22,7 @@ use crate::fetch::{FetchError, Fetched, Fetcher, Response};
 use crate::opml::{self, OpmlFeed};
 use crate::parse::{self, ParsedFeed};
 use crate::{dedup, extract, icon, rules, social, thin, typed};
+use brokers::next_month_start;
 
 /// Longest wait between checks of a failing channel.
 const MAX_BACKOFF: Duration = Duration::from_secs(24 * 3600);
@@ -116,6 +117,8 @@ pub struct MaintenanceReport {
     pub log_rows_compacted: u64,
     /// Icons no channel uses any more.
     pub icons_removed: u64,
+    /// Media copies dropped (over quota) or stray files removed.
+    pub media_removed: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -203,12 +206,20 @@ pub struct Engine {
     worldnews_ingest: std::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     /// Discover's candidate pool jobs.
     discover: DiscoverState,
+    /// Data providers (see `engine/brokers.rs`).
+    brokers: std::sync::RwLock<Arc<sluice_brokers::Registry>>,
+    /// Copies of expiring media, when the server wires a folder.
+    media: std::sync::RwLock<Option<Arc<crate::media::MediaStore>>>,
+    /// Hours between polls the Reddit budget plan chose, by channel.
+    planned_intervals: std::sync::Mutex<HashMap<i64, u32>>,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
 /// feed wasn't parsed (304 or failure), else the icon URL it gives, if any.
 type IconHint = Option<Option<String>>;
 
+mod brokers;
+pub use brokers::{BrokerBudget, BrokeredError, Chosen, DEFAULT_SPEND_CAP_USD};
 mod cards;
 mod events;
 mod inbound;
@@ -256,6 +267,9 @@ impl Engine {
             story_ai: std::sync::RwLock::default(),
             worldnews_ingest: std::sync::Mutex::default(),
             discover: DiscoverState::default(),
+            brokers: std::sync::RwLock::default(),
+            media: std::sync::RwLock::default(),
+            planned_intervals: std::sync::Mutex::default(),
         }))
     }
 
@@ -463,11 +477,18 @@ impl Engine {
     }
 
     fn next_check(&self, channel: &Channel, error_count: i64) -> String {
+        // Channels read through a data provider: each poll is a paid (or
+        // counted) call, polled on their own, slower rhythm.
+        let interval = self
+            .broker_interval_hours(channel)
+            .map_or(self.poll_interval, |h| {
+                Duration::from_secs(u64::from(h.max(1)) * 3600)
+            });
         let base = if error_count <= 0 {
-            self.poll_interval
+            interval
         } else {
             let factor = 1u32 << u32::try_from(error_count.min(6)).unwrap_or(6);
-            (self.poll_interval * factor).min(MAX_BACKOFF)
+            (interval * factor).min(MAX_BACKOFF.max(interval))
         };
         // Spread channels over five minutes so they don't all fire together.
         let jitter = Duration::from_secs(u64::try_from(channel.id.rem_euclid(300)).unwrap_or(0));
@@ -958,6 +979,7 @@ impl Engine {
         }
         report.log_rows_compacted = self.store.compact_changes().await?;
         report.icons_removed = self.store.prune_icons().await?;
+        report.media_removed = self.maintain_media().await;
         self.store.optimize().await?;
         Ok(report)
     }
@@ -1258,9 +1280,34 @@ impl Engine {
             Err(e) => return (self.database_failed(channel, &e).await, None),
         };
         let nasa = self.nasa_key(channel.user_id, &spec).await;
-        let fetched = self
-            .fetch_typed(auth.as_deref(), nasa.as_deref(), &spec, &state)
-            .await;
+        let fetched = if spec.config.broker().is_some() {
+            match self
+                .fetch_brokered(channel.user_id, Some(channel.id), &spec, "poll")
+                .await
+            {
+                Ok(outcome) => Ok(outcome),
+                Err(BrokeredError::Store(e)) => {
+                    return (self.database_failed(channel, &e).await, None);
+                }
+                // A cap: nothing more until the month turns (or the cap moves).
+                Err(BrokeredError::Cap(message)) => {
+                    tracing::info!(channel_id = channel.id, %message, "data provider cap reached");
+                    let next = next_month_start().max(self.next_check(channel, 0));
+                    if let Err(e) = self
+                        .store
+                        .record_fetch_error(channel.id, &message, &next)
+                        .await
+                    {
+                        tracing::error!(channel_id = channel.id, error = %e, "could not record fetch error");
+                    }
+                    return (RefreshOutcome::Failed(message), None);
+                }
+                Err(BrokeredError::Channel(e)) => Err(e),
+            }
+        } else {
+            self.fetch_typed(auth.as_deref(), nasa.as_deref(), &spec, &state)
+                .await
+        };
         let result = match fetched {
             Ok(outcome) if outcome.not_modified => self
                 .store
@@ -1357,6 +1404,16 @@ impl Engine {
                 .ingest_worldnews_with(channel, posts, !first_fetch)
                 .await;
         }
+        // Media of data-provider posts expires: keep copies first.
+        let localized;
+        let posts = if kind.broker_platform().is_some() {
+            let mut copy = posts.to_vec();
+            self.localize_media(channel.user_id, &mut copy).await;
+            localized = copy;
+            &localized[..]
+        } else {
+            posts
+        };
         let outcome = self.ingest_posts(channel, kind, posts, first_fetch).await?;
         self.store_extras(channel, kind, posts).await?;
         Ok(outcome)
@@ -1470,7 +1527,18 @@ impl Engine {
         user_id: i64,
         spec: &ChannelSpec,
     ) -> Result<Arc<Preview>, ChannelError> {
-        let spec = &sluice_channels::canonical(spec);
+        let mut spec = sluice_channels::canonical(spec);
+        // A subreddit is read through the user's data provider, when they have one.
+        if let sluice_channels::ChannelConfig::Reddit(r) = &mut spec.config
+            && r.broker.is_none()
+            && sluice_channels::brokered::subreddit(r).is_some()
+            && self
+                .has_broker_for(user_id, sluice_brokers::Platform::Reddit)
+                .await
+        {
+            r.broker = Some(sluice_channels::brokered::AUTO.into());
+        }
+        let spec = &spec;
         // Keyed by user and config: everything else in a spec is derived
         // from those (Reddit credentials are per user).
         let cache_key = |spec: &ChannelSpec| {
@@ -1489,6 +1557,22 @@ impl Engine {
             confidence: sluice_channels::Confidence::High,
         };
         let resolved = sluice_channels::resolve(&candidate, &self.http).await?;
+        if resolved.config.broker().is_some() {
+            let outcome = self
+                .fetch_brokered(user_id, None, &resolved, "preview")
+                .await
+                .map_err(ChannelError::from)?;
+            let preview = Arc::new(Preview {
+                spec: resolved,
+                posts: outcome.posts,
+                title: outcome.title,
+                note: outcome.note,
+                blocked: None,
+                state: outcome.state,
+            });
+            self.cache_preview(key, &preview);
+            return Ok(preview);
+        }
         let auth = self
             .reddit_auth(user_id, &resolved)
             .await
@@ -1525,7 +1609,17 @@ impl Engine {
             Err(e) => return Err(e),
         };
         let preview = Arc::new(preview);
-        let resolved_key = cache_key(&preview.spec);
+        self.cache_preview(key, &preview);
+        Ok(preview)
+    }
+
+    /// Keeps a preview by the config asked for and by the resolved one.
+    fn cache_preview(&self, key: String, preview: &Arc<Preview>) {
+        let resolved_key = format!(
+            "{}:{}",
+            key.split(':').next().unwrap_or_default(),
+            serde_json::to_string(&preview.spec.config).unwrap_or_default()
+        );
         let mut cache = self
             .previews
             .lock()
@@ -1535,9 +1629,8 @@ impl Engine {
         if cache.len() >= PREVIEW_CACHE_MAX {
             cache.clear();
         }
-        cache.insert(key, (now, Arc::clone(&preview)));
-        cache.insert(resolved_key, (now, Arc::clone(&preview)));
-        Ok(preview)
+        cache.insert(key, (now, Arc::clone(preview)));
+        cache.insert(resolved_key, (now, Arc::clone(preview)));
     }
 
     fn cached_preview(&self, key: &str) -> Option<Arc<Preview>> {
@@ -1775,13 +1868,16 @@ impl Engine {
                 "this channel has no config; change its url instead".into(),
             )));
         }
-        if let Some(message) = kind.unsupported() {
+        let parsed = sluice_channels::ChannelConfig::from_parts(kind, config)
+            .map_err(SubscribeError::Channel)?;
+        // Reddit is set aside unless read through a data provider.
+        if let Some(message) = kind.unsupported()
+            && parsed.broker().is_none()
+        {
             return Err(SubscribeError::Channel(ChannelError::Unsupported(
                 message.to_owned(),
             )));
         }
-        let parsed = sluice_channels::ChannelConfig::from_parts(kind, config)
-            .map_err(SubscribeError::Channel)?;
         if let sluice_channels::ChannelConfig::Worldnews(c) = &parsed {
             c.validate().map_err(SubscribeError::Channel)?;
         }

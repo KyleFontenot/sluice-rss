@@ -20,6 +20,8 @@ pub fn is_api_kind(kind: ChannelKind) -> bool {
             | ChannelKind::Bluesky
             | ChannelKind::Lemmy
             | ChannelKind::Keyword
+            | ChannelKind::Instagram
+            | ChannelKind::Tiktok
     )
 }
 
@@ -54,6 +56,11 @@ fn flatten(prefix: &str, value: &serde_json::Value, out: &mut Vec<(String, Strin
     match value {
         serde_json::Value::Object(map) => {
             for (k, v) in map {
+                // Which provider reads a channel, and how often, doesn't
+                // make it another channel.
+                if prefix.is_empty() && (k == "broker" || k == "interval_hours") {
+                    continue;
+                }
                 let key = if prefix.is_empty() {
                     k.clone()
                 } else {
@@ -107,7 +114,10 @@ pub fn spec_identity(spec: &ChannelSpec) -> String {
 /// though they keep their author's avatar and handle.
 pub fn to_entry_of(kind: ChannelKind, post: &FetchedPost) -> NewEntry {
     let mut entry = to_entry(post);
-    if matches!(kind, ChannelKind::Mastodon | ChannelKind::Bluesky) {
+    if matches!(
+        kind,
+        ChannelKind::Mastodon | ChannelKind::Bluesky | ChannelKind::Instagram | ChannelKind::Tiktok
+    ) {
         entry.social = true;
         entry.title = post
             .title
@@ -164,10 +174,11 @@ pub fn to_entry(post: &FetchedPost) -> NewEntry {
             .collect(),
         engagement: post.engagement.filter(|e| e.is_finite()),
         comment_count: post.comments.and_then(|n| i64::try_from(n).ok()),
-        author_avatar: post
-            .author_avatar
-            .clone()
-            .filter(|a| a.starts_with("https://") || a.starts_with("http://")),
+        author_avatar: post.author_avatar.clone().filter(|a| {
+            a.starts_with("https://")
+                || a.starts_with("http://")
+                || a.starts_with(crate::media::MEDIA_PATH)
+        }),
         author_handle: post.author_handle.clone().filter(|h| !h.trim().is_empty()),
         social: false,
         ingest: Ingest::default(),

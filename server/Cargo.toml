@@ -32,6 +32,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4", features = ["derive", "env"] }
 dom_smoothie = "0.20"
 feed-rs = "3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
 hex = "0.4"
 mail-parser = { version = "1", features = ["full_encoding"] }

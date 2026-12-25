@@ -2,6 +2,7 @@
 //! queries every API layer shares.
 
 mod ai;
+mod brokers;
 mod cards;
 mod changes;
 mod channels;
@@ -29,6 +30,10 @@ mod videos;
 pub use ai::{
     AiSettings, DIGEST_CHANNEL_URL, DIGEST_SCOPES, Digest, DigestInput, Feedback, NewDigestEntry,
     THINKING_MODES, TRIAGE_MODES, TriageCandidate, Usage, VERDICTS, next_digest_run,
+};
+pub use brokers::{
+    BROKER_SPEND_CAP, BrokerCall, BrokerUsage, MediaRow, NewBrokerCall, broker_key_name,
+    broker_preference_name, broker_record_cap_name, month_start,
 };
 pub use cards::{CardRow, NewCard};
 pub use channels::{ChannelUpdate, UnreadCounts};
