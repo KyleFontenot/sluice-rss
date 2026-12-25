@@ -130,6 +130,8 @@ impl Composition {
                 covered_since: state.store.channel_covered_since(m.channel_id).await?,
             });
         }
+        // Adaptive proportions (opt-in per Feed): weights nudged by engagement.
+        crate::discover_api::adaptive_weights(state, user_id, feed.id, &mut inputs).await?;
         let channels = inputs;
         let filters = memberships
             .iter()

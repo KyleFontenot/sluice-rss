@@ -2689,6 +2689,7 @@ dependencies = [
  "sluice-channels",
  "sluice-compose",
  "sluice-core",
+ "sluice-discover",
  "sluice-events",
  "sluice-net",
  "sluice-sources",
@@ -2758,6 +2759,16 @@ dependencies = [
  "hex",
  "sha2",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sluice-discover"
+version = "0.2.11"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sluice-channels",
+ "url",
 ]
 
 [[package]]
@@ -2834,6 +2845,7 @@ dependencies = [
  "sluice-cards",
  "sluice-channels",
  "sluice-core",
+ "sluice-discover",
  "sluice-events",
  "sluice-net",
  "sluice-store",

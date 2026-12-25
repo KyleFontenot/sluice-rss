@@ -68,6 +68,7 @@ pub fn router() -> Router<AppState> {
         .merge(crate::events::router())
         .merge(crate::worldnews::router())
         .merge(crate::content::router())
+        .merge(crate::discover_api::router())
         // Tailrace runs in a web view (Tauri), whose origin isn't Sluice's.
         .layer(axum::middleware::from_fn(crate::miniflux::cors))
 }

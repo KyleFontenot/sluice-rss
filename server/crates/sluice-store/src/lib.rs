@@ -6,6 +6,7 @@ mod cards;
 mod changes;
 mod channels;
 mod digests;
+mod discover;
 mod entries;
 mod events;
 mod extras;
@@ -35,6 +36,11 @@ pub use digests::{
     BRIEFING_MAX_POSTS, BRIEFING_TYPE, CATCHUP_TYPE, CATCHUP_URL, ChannelDigest, DEFAULT_MAX_POSTS,
     DigestMeta, DigestPatch, DigestPost, DigestSchedule, DigestSection, FIRST_DIGEST_HOURS,
     MigratedTo, NewGeneratedEntry, RETRY_MINUTES, RankedPost, briefing_url, next_local_hour,
+};
+pub use discover::{
+    DiscoverPost, DiscoverPrune, DiscoverSource, Edition, EditionItem, KEEP_SIGNALS_DAYS,
+    NewDiscoverPost, NewDiscoverSource, NewEditionItem, NewSignal, PoolStats, SignalRow,
+    SourceLink, UserSource,
 };
 pub use entries::{Direction, EntryFilter, EntryOrder, InsertedIds, MarkScope, UpsertOutcome};
 pub use extras::Playback;

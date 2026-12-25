@@ -201,6 +201,8 @@ pub struct Engine {
     /// and the scheduler's first check) would each make the same stories.
     /// By channel id.
     worldnews_ingest: std::sync::Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// Discover's candidate pool jobs.
+    discover: DiscoverState,
 }
 
 /// What a check learned about the feed's own icon element: `None` when the
@@ -213,7 +215,10 @@ mod inbound;
 pub use inbound::{EmailError, EmailOutcome};
 mod videos;
 pub use videos::{VIDEO_LOOKUPS_PER_PASS, VIDEO_MAX_ATTEMPTS, VideoReport, hides_shorts};
+mod discovery;
 mod worldnews;
+pub use discovery::DiscoverPollReport;
+use discovery::DiscoverState;
 
 /// A feed resolved from user input: where it lives and what's in it.
 struct Resolved {
@@ -250,6 +255,7 @@ impl Engine {
             videos: videos::Videos::default(),
             story_ai: std::sync::RwLock::default(),
             worldnews_ingest: std::sync::Mutex::default(),
+            discover: DiscoverState::default(),
         }))
     }
 
@@ -1995,6 +2001,9 @@ impl Engine {
         let mut next_maintenance = tokio::time::Instant::now() + Duration::from_secs(60);
         // Thin entries: once at startup, then every few minutes.
         let mut next_backfill = tokio::time::Instant::now();
+        // Discover's pool: a tick every few minutes, pruning once a day.
+        let mut next_discover = tokio::time::Instant::now() + Duration::from_secs(90);
+        let mut next_discover_daily = next_discover + Duration::from_secs(600);
         loop {
             if *shutdown.borrow() {
                 break;
@@ -2003,6 +2012,15 @@ impl Engine {
                 next_backfill = tokio::time::Instant::now() + THIN_BACKFILL_EVERY;
                 self.spawn_backfill();
                 self.spawn_video_lookups();
+            }
+            if tokio::time::Instant::now() >= next_discover {
+                next_discover = tokio::time::Instant::now() + discovery::TICK;
+                let daily = tokio::time::Instant::now() >= next_discover_daily;
+                if daily {
+                    next_discover_daily =
+                        tokio::time::Instant::now() + Duration::from_secs(24 * 3600);
+                }
+                self.spawn_discover_tick(daily);
             }
             if tokio::time::Instant::now() >= next_maintenance {
                 next_maintenance = tokio::time::Instant::now() + MAINTENANCE_EVERY;
@@ -2029,6 +2047,7 @@ impl Engine {
             if due.is_empty() {
                 let until_maintenance = next_maintenance
                     .min(next_backfill)
+                    .min(next_discover)
                     .saturating_duration_since(tokio::time::Instant::now());
                 tokio::select! {
                     () = tokio::time::sleep(IDLE_TICK.min(until_maintenance)) => {}

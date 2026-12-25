@@ -138,6 +138,14 @@ async fn serve() -> anyhow::Result<()> {
         config.fetch_concurrency,
         fetch_policy,
     )?;
+    // Discover polls its candidate pool while someone uses it; this turns
+    // that network use off altogether.
+    if std::env::var("SLUICE_DISCOVER_POLL")
+        .is_ok_and(|v| matches!(v.trim(), "off" | "0" | "false"))
+    {
+        engine.set_discover_polling(false);
+        tracing::info!("SLUICE_DISCOVER_POLL is off: Discover's pool isn't polled");
+    }
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
     engine.set_story_ai(std::sync::Arc::new(sluice_ai::worldnews::StoryHelper(
         std::sync::Arc::clone(&ai),

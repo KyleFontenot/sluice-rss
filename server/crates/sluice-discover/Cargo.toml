@@ -1,0 +1,14 @@
+[package]
+name = "sluice-discover"
+description = "Discover for Sluice: the interest model, edition composer and channel recommendations (pure, no I/O)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sluice-channels.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true

@@ -200,6 +200,8 @@ Membership: `{"feed_id": 5, "channel_id": 12, "weight": 2.0, "ai_triage": null, 
 | `POST /entries/mark-read` | `{channel_id? or feed_id?, before?}` | `{changed}`; `feed_id` covers the Feed's channels; `before` limits to entries first seen by then |
 | `GET /sync` | `since` (cursor, 0 at first), `limit` (≤5000) | see below |
 | `GET /opml` / `POST /opml` | OPML body to import | OPML / `{created, already_subscribed, invalid}` (see [OPML](#opml)) |
+| `GET /discover/edition`, `/discover/...` | | Discover: a daily edition of posts from sources you don't follow, reactions, interests, suggested channels (see [Discover](#discover)) |
+| `GET`/`PUT /feeds/{id}/adaptive` | `{enabled}` | adaptive proportions for a Feed (see [Discover](#discover)) |
 | `GET /icons/{id}` | | the icon's bytes with its `Content-Type`; **no auth needed** (see below) |
 
 Entries carry `channel_id`, `filtered_reason` (why it's in the Filtered
@@ -1666,6 +1668,165 @@ for every `POST /digests` since):
   `GET /entries?channel_id=` and sync. Nothing new is written there.
   Tailrace no longer lists it in its navigation; it is still under
   Channels.
+
+### Discover
+
+Discover is a daily "newspaper" of posts from sources you **don't**
+follow. It tests what you find interesting, learns it from your reactions
+and reading, and recommends channels to follow. Everything is local and
+explainable; no AI is needed.
+
+**The candidate pool.** Sluice keeps a pool of sources shared by every
+user of the server: the curated catalog compiled into the binary
+(`server/catalog/discover.json`, about 270 sources across 42 interests:
+blogs and magazines, YouTube channels, podcasts, Lemmy communities,
+Mastodon accounts, Bluesky feeds, Hacker News, Wikipedia's daily picks and
+APOD; checked with `server/catalog/check_discover.py`), plus **linked
+sources** found through each user's own channels (below). Their posts
+are stored apart from entries (migration 0024): they never touch unread
+counts, sync, or the Miniflux and Google Reader APIs. The pool is only
+polled while someone uses Discover (an edition in the last 14 days): one
+source at a time, up to 6 every 5 minutes, each source about every 8–11
+hours, backing off on errors and retired after 8 failures in a row. When
+the pool is thin (under 40 sources checked) opening Discover warms it up:
+about 45 sources, a few from every interest, 3 at a time. Posts are kept
+28 days (longer while an edition shows them). `SLUICE_DISCOVER_POLL=off`
+turns all of Discover's network use off.
+
+**Linked sources (organic discovery).** Once a day, for each user of
+Discover, Sluice counts the sites (and YouTube channels) their channels'
+posts of the last 30 days link to, leaving out the channels' own sites,
+sites they already follow, and platforms (social networks, shorteners,
+shops, Wikipedia...). Sites linked at least twice are probed for a feed
+(at most 4 a day, each site once a month) and join that user's pool with
+the interest `linked`; one followed site a day is also checked for a
+blogroll (`<link rel="blogroll">` OPML, or a `/blogroll` page's feed
+links). Their suggestions say "Linked 3 times from Kottke".
+
+**The interest model.** Every reaction is a signal with the features of
+its post: its source's interests (`t:space`), its keywords (`k:saturn`;
+title and text words and names, by the tokeniser World News clusters
+with, TF-IDF weighted), the source (`s:<key>`) and its type
+(`y:podcast`). Each feature collects decayed evidence for and against
+(half-life 45 days for explicit reactions, 21 for implicit ones; nothing
+older than 240 days), and its preference is `(for − against) / (for +
+against + 2)`. Signal values: `more` (👍) +3, `less` (👎) −3, `save` +2,
+`follow` +4, `hide` −4 (source and type only), `open` +0.5, `skip`
+(scrolled past quickly) −0.25, `dwell` (reading time): under 5 s −0.4,
+else 0.3 + 1.7 × min(1, seconds / expected), where expected is the
+post's words at 240 a minute, between 20 s and 5 min. Starred and saved
+entries of your own Feeds count too, at half weight (their keywords, and
+the interests of channels that are catalog sources). Your edits win:
+a muted feature is −1 and never shown, a boosted one at least +0.5.
+
+**Editions.** An edition has up to 24 stories. Each is either *exploit*
+(the best prediction) or *explore* (a test): interests are arms of a
+Thompson sampler (Beta(1 + for, 1 + against)); every edition draws once
+per arm and tests the best draws among interests still uncertain, plus
+one untested source type. The share of tests starts at 90% and falls
+with explicit reactions to a floor of 25%. Diversity: at most 2 stories
+per source, 4 per interest, and 40% per source type. A new edition is
+made when the last is 18 hours old (or on demand). Stories of your last
+4 editions and posts you reacted to don't come back.
+
+**Routes** (native API, signed in):
+
+| Method and path | Body / query | Result |
+|---|---|---|
+| `GET /discover/edition` | | the current edition (made when there is none, the last is 18 h old, or it was thin while the pool warmed up) |
+| `POST /discover/editions` | | 201 a new edition now (200 with `edition: null` while the pool is empty) |
+| `GET /discover/editions` | | `{editions: [{id, number, created_at, explore_share}]}`, newest first |
+| `GET /discover/editions/{id}` | | that edition |
+| `GET /discover/posts/{id}` | | `{post, source, reaction, saved}`; `post.content` is the extracted article once fetched |
+| `POST /discover/posts/{id}/article` | | fetches the article behind the post (Readability), kept: `{post}`; 422 when the page has no readable article |
+| `POST /discover/signals` | `{signals: [{post_id or entry_id, kind, seconds?, undo?, at?}]}` (≤ 200) | `{accepted, follow_prompt}` |
+| `GET /discover/interests` | | your profile (below) |
+| `PUT /discover/interests` | `{feature, action: "mute" \| "boost" \| null}` | 204. `feature` is `t:<interest>`, `k:<keyword>` or `y:<type>` |
+| `GET /discover/suggestions` | `limit?` (≤ 100, default 20) | `{suggestions: [{source, score, reasons, recent}]}` |
+| `GET /discover/sources` | `state?` (`followed`, `hidden`, `dismissed`), `interest?` | `{sources}` |
+| `GET /discover/sources/{id}` | | `{source, posts}` |
+| `POST /discover/sources/{id}/follow` | `{feed_ids?, weight?}` (optional) | 201 `{channel, source}` (200 when you already had it). The source leaves the pool |
+| `POST`/`DELETE /discover/sources/{id}/hide` | | 204: hidden (none of its posts again) / shown again. 409 for a followed source |
+| `POST /discover/sources/{id}/dismiss` | | 204: no follow prompt for it (it stays in the pool) |
+| `DELETE /discover/profile` | | 204: forgets reactions, edits, editions, hidden sources and dismissed prompts (followed sources stay) |
+| `GET /feeds/{id}/adaptive` / `PUT /feeds/{id}/adaptive` | `{enabled}` to set | adaptive proportions (below) |
+
+An edition:
+
+```json
+{
+  "edition": {"id": 7, "number": 7, "created_at": "...", "explore_share": 0.42},
+  "items": [{
+    "position": 0, "mode": "exploit",
+    "reason": {"kind": "interest", "interest": "space", "example": "Saturn’s rings are young", "text": "Because you liked “Saturn’s rings are young”"},
+    "reaction": null, "opened": false, "saved": false,
+    "post": {"id": 812, "channel_id": -31, "source_id": 31, "title": "...", "url": "...", "content": "...", "image": "...", "status": "unread", "...": "entry fields"},
+    "source": {"id": 31, "key": "planetary-society", "title": "The Planetary Society", "kind": "rss", "brand": "rss",
+               "site_url": "...", "icon_url": null, "interests": [{"id": "space", "title": "Space"}], "origin": "catalog",
+               "linked_from": null, "state": null, "channel_id": null, "...": "..."}
+  }],
+  "follow_prompts": [{"source": {...}, "reasons": [{"kind": "liked", "count": 3, "examples": ["..."], "text": "You liked 3 of its posts"}]}],
+  "pool": {"sources": 271, "fetched": 180, "posts": 2400},
+  "warming": false
+}
+```
+
+`post` has the fields of an [entry](#routes) (so entry views can show it)
+plus `source_id`, `image` and `words`; its `channel_id` is the source id
+negated, never one of your channels, and `status` is `read` once you
+opened it. `reason.kind` is `source` ("You liked 3 posts from X"),
+`interest`, `keyword`, `kind` (a source type you like), `explore`
+("Trying something new: Space"), `retest` ("Checking again: Golf") or
+`explore_kind` ("Trying something new: podcasts"); `text` is the
+sentence to show. `warming` is true while the pool is still being filled;
+poll `GET /discover/edition` again in a minute. `follow_prompts` are
+sources whose posts you liked at least twice (clearly more likes than
+dislikes), at most 3, not followed, hidden or dismissed.
+
+**Signals.** `kind` is `more`, `less`, `open`, `dwell` (with `seconds`),
+`skip`, `save` or, for your own entries (`entry_id`), also `star`. A
+thumb replaces the opposite thumb on the same post; `undo: true` takes a
+thumb or save back. `save` also puts the page on your reading list
+(`POST /saved`). `at` (RFC 3339, within the last week) dates signals
+queued offline. Clients batch implicit signals: Tailrace sends a `dwell`
+when a story is left after 5 s or more, and `skip` for stories that were
+on screen briefly and scrolled past. `follow_prompt` in the answer is the
+prompt a like just earned, if any. `follow` and `hide` use their routes.
+
+**Interests.** `GET /discover/interests`:
+
+```json
+{
+  "summary": "You seem into Space, Woodworking and Motorsport.",
+  "liked": [{"feature": "t:space", "kind": "interest", "id": "space", "label": "Space",
+             "affinity": 0.71, "confidence": 9.3, "edit": null, "liked": ["Saturn’s rings are young"]}],
+  "disliked": [...], "muted": [...],
+  "available": [{"id": "space", "title": "Space", "group": "Science"}],
+  "stats": {"signals": 84, "explicit": 22, "explore_share": 0.43}
+}
+```
+
+`kind` is `interest`, `keyword` or `type`; `affinity` is the preference
+times how sure the model is (−1 to 1); `liked` names the posts that
+taught it. `available` lists every interest, to boost one before
+Discover has tried it.
+
+**Suggestions.** Every pool source you neither follow nor hid, scored by
+what the model knows about it (0.5 × the source, 0.35 × its interests,
+0.1 × its type) plus a bonus for linked sources; `reasons` are
+`liked`, `interest`, `kind` and `linked`, each with `text`. `recent` is
+its three newest posts.
+
+**Adaptive proportions.** An opt-in nudge of a Feed's channel weights
+toward the channels whose posts you engage with (off for every Feed
+until turned on). Engagement is the signals on your own entries (`star`,
+`dwell`, `open`, `skip`), decayed with a 21-day half-life; per channel
+`factor = 1 + 0.4 × pref`, rounded to 0.1 so cursors stay valid, and
+1 with too little evidence. The composed stream multiplies each
+membership's `weight` by it; the weights you set are never changed, so
+turning it off restores them. `GET /feeds/{id}/adaptive` →
+`{enabled, max_nudge, channels: [{channel_id, weight, factor,
+effective_weight, engagement: {for, against}}]}`.
 
 ### OPML
 

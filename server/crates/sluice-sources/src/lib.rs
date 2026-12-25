@@ -19,9 +19,9 @@ pub mod typed;
 pub mod worldnews;
 
 pub use engine::{
-    BackfillReport, EmailError, EmailOutcome, Engine, FullTextError, ImportReport,
-    MaintenanceReport, Preview, RefreshOutcome, SaveError, SubscribeError, THIN_BACKFILL_PER_CYCLE,
-    THIN_MAX_ATTEMPTS,
+    BackfillReport, DiscoverPollReport, EmailError, EmailOutcome, Engine, FullTextError,
+    ImportReport, MaintenanceReport, Preview, RefreshOutcome, SaveError, SubscribeError,
+    THIN_BACKFILL_PER_CYCLE, THIN_MAX_ATTEMPTS,
 };
 pub use engine::{VIDEO_LOOKUPS_PER_PASS, VIDEO_MAX_ATTEMPTS, VideoReport, hides_shorts};
 pub use fetch::{FetchError, Fetcher};

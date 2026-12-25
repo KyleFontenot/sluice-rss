@@ -1,0 +1,4660 @@
+{
+  "version": 1,
+  "updated": "2026-12-25",
+  "about": "Curated sources for Sluice's Discover edition: a daily sampling of posts from channels the reader does not follow, spread across 42 interests, used to learn what they enjoy and suggest channels. Each source's input is exactly what a user would type into Sluice's add box (feed URL, YouTube channel URL, !community@instance, @user@instance, Bluesky profile or feed URL, or a built-in keyword). Every source was checked on 2026-12-25 with check_discover.py: one polite GET per source against its feed or public API (YouTube channel feed, Lemmy post list, Mastodon profile RSS, Bluesky public AppView, Algolia HN search, Wikimedia featured feed), requiring a live response, a post within the last 60 days and at least 0.1 posts a week; podcasts must carry audio enclosures and YouTube/podcast/Mastodon feed names were matched against the listed title. posts_per_week is measured from item dates (last 28 days, or the span the feed covers). Left out: partisan politics and hard news (Discover is about interests, not headlines), NSFW or hashtag-firehose feeds, paywall-only publications, non-English sources, and anything that failed the check: dead or moved-away feeds, YouTube channels and blogs idle for 60+ days, Lemmy communities that have gone quiet, and ids that could not be confirmed. About a third of the RSS entries are reused from feeds.json (verified 2026-12-21); none of its news, opinion or New York Times feeds were taken, and no interest is mostly reused feeds.",
+  "interests": [
+    {
+      "id": "tech",
+      "title": "Technology",
+      "group": "Tech"
+    },
+    {
+      "id": "programming",
+      "title": "Programming",
+      "group": "Tech"
+    },
+    {
+      "id": "ai-ml",
+      "title": "AI & machine learning",
+      "group": "Tech"
+    },
+    {
+      "id": "linux-open-source",
+      "title": "Linux & open source",
+      "group": "Tech"
+    },
+    {
+      "id": "retro-computing",
+      "title": "Retro computing",
+      "group": "Tech"
+    },
+    {
+      "id": "science",
+      "title": "Science",
+      "group": "Science"
+    },
+    {
+      "id": "space",
+      "title": "Space & astronomy",
+      "group": "Science"
+    },
+    {
+      "id": "math",
+      "title": "Mathematics",
+      "group": "Science"
+    },
+    {
+      "id": "engineering",
+      "title": "Engineering",
+      "group": "Science"
+    },
+    {
+      "id": "nature-wildlife",
+      "title": "Nature & wildlife",
+      "group": "Science"
+    },
+    {
+      "id": "climate-energy",
+      "title": "Climate & energy",
+      "group": "Science"
+    },
+    {
+      "id": "linguistics",
+      "title": "Language & linguistics",
+      "group": "Curiosities"
+    },
+    {
+      "id": "curiosities",
+      "title": "Curiosities & explainers",
+      "group": "Curiosities"
+    },
+    {
+      "id": "history",
+      "title": "History",
+      "group": "History"
+    },
+    {
+      "id": "essays-culture",
+      "title": "Essays & ideas",
+      "group": "Culture"
+    },
+    {
+      "id": "books",
+      "title": "Books & reading",
+      "group": "Culture"
+    },
+    {
+      "id": "film-tv",
+      "title": "Film & TV",
+      "group": "Culture"
+    },
+    {
+      "id": "music",
+      "title": "Music",
+      "group": "Culture"
+    },
+    {
+      "id": "art",
+      "title": "Art",
+      "group": "Culture"
+    },
+    {
+      "id": "design",
+      "title": "Design",
+      "group": "Design"
+    },
+    {
+      "id": "architecture-urbanism",
+      "title": "Architecture & cities",
+      "group": "Design"
+    },
+    {
+      "id": "photography",
+      "title": "Photography",
+      "group": "Design"
+    },
+    {
+      "id": "woodworking",
+      "title": "Woodworking",
+      "group": "Making"
+    },
+    {
+      "id": "diy-home",
+      "title": "DIY & home",
+      "group": "Making"
+    },
+    {
+      "id": "electronics-making",
+      "title": "Electronics & making",
+      "group": "Making"
+    },
+    {
+      "id": "cooking",
+      "title": "Cooking & food",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "gardening",
+      "title": "Gardening",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "health-fitness",
+      "title": "Health & fitness",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "travel",
+      "title": "Travel",
+      "group": "Lifestyle"
+    },
+    {
+      "id": "personal-finance",
+      "title": "Personal finance",
+      "group": "Money"
+    },
+    {
+      "id": "economics",
+      "title": "Economics",
+      "group": "Money"
+    },
+    {
+      "id": "cars",
+      "title": "Cars",
+      "group": "Motoring"
+    },
+    {
+      "id": "motorsport",
+      "title": "F1 & motorsport",
+      "group": "Sports"
+    },
+    {
+      "id": "football-soccer",
+      "title": "Football (soccer)",
+      "group": "Sports"
+    },
+    {
+      "id": "basketball",
+      "title": "Basketball",
+      "group": "Sports"
+    },
+    {
+      "id": "cycling",
+      "title": "Cycling",
+      "group": "Sports"
+    },
+    {
+      "id": "sports",
+      "title": "Sports in general",
+      "group": "Sports"
+    },
+    {
+      "id": "video-games",
+      "title": "Video games",
+      "group": "Games"
+    },
+    {
+      "id": "board-games",
+      "title": "Board games",
+      "group": "Games"
+    },
+    {
+      "id": "chess",
+      "title": "Chess",
+      "group": "Games"
+    },
+    {
+      "id": "comics-humor",
+      "title": "Comics & humor",
+      "group": "Humor"
+    },
+    {
+      "id": "outdoors-hiking",
+      "title": "Outdoors & hiking",
+      "group": "Outdoors"
+    }
+  ],
+  "sources": [
+    {
+      "id": "hacker-news-300",
+      "title": "Hacker News: 300+ points",
+      "kind": "hackernews",
+      "input": "hn 300",
+      "site_url": "https://news.ycombinator.com/",
+      "interests": [
+        "tech",
+        "programming"
+      ],
+      "tags": [
+        "community",
+        "startups"
+      ],
+      "description": "Front-page stories that cleared 300 points.",
+      "posts_per_week": 135.2
+    },
+    {
+      "id": "show-hn-100",
+      "title": "Show HN: 100+ points",
+      "kind": "hackernews",
+      "input": "hn show 100",
+      "site_url": "https://news.ycombinator.com/show",
+      "interests": [
+        "programming",
+        "tech"
+      ],
+      "tags": [
+        "projects",
+        "community"
+      ],
+      "description": "Projects people built and showed Hacker News, 100+ points.",
+      "posts_per_week": 13.8
+    },
+    {
+      "id": "wikipedia-featured",
+      "title": "Wikipedia: Today's featured content",
+      "kind": "wikipedia",
+      "input": "wikipedia",
+      "site_url": "https://en.wikipedia.org/wiki/Main_Page",
+      "interests": [
+        "history",
+        "curiosities"
+      ],
+      "tags": [
+        "encyclopedia",
+        "daily"
+      ],
+      "description": "Featured article, picture of the day and on-this-day from English Wikipedia.",
+      "posts_per_week": 7.0
+    },
+    {
+      "id": "apod",
+      "title": "Astronomy Picture of the Day",
+      "kind": "apod",
+      "input": "apod",
+      "site_url": "https://apod.nasa.gov/apod/",
+      "interests": [
+        "space",
+        "photography"
+      ],
+      "tags": [
+        "astronomy",
+        "nasa",
+        "daily"
+      ],
+      "description": "One astronomy image a day, explained by an astronomer.",
+      "posts_per_week": 7.0
+    },
+    {
+      "id": "ars-technica",
+      "title": "Ars Technica",
+      "kind": "rss",
+      "input": "https://feeds.arstechnica.com/arstechnica/index",
+      "site_url": "https://arstechnica.com/",
+      "interests": [
+        "tech",
+        "science"
+      ],
+      "tags": [
+        "technology",
+        "analysis"
+      ],
+      "description": "In-depth technology and science journalism.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "the-verge",
+      "title": "The Verge",
+      "kind": "rss",
+      "input": "https://www.theverge.com/rss/index.xml",
+      "site_url": "https://www.theverge.com/",
+      "interests": [
+        "tech"
+      ],
+      "tags": [
+        "gadgets",
+        "technology"
+      ],
+      "description": "Consumer tech, gadgets and internet culture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "daring-fireball",
+      "title": "Daring Fireball",
+      "kind": "rss",
+      "input": "https://daringfireball.net/feeds/main",
+      "site_url": "https://daringfireball.net/",
+      "interests": [
+        "tech",
+        "design"
+      ],
+      "tags": [
+        "apple",
+        "commentary"
+      ],
+      "description": "John Gruber on Apple, design and technology.",
+      "posts_per_week": 11.2
+    },
+    {
+      "id": "tedium",
+      "title": "Tedium",
+      "kind": "rss",
+      "input": "https://feed.tedium.co/",
+      "site_url": "https://tedium.co/",
+      "interests": [
+        "tech",
+        "history"
+      ],
+      "tags": [
+        "internet",
+        "nostalgia"
+      ],
+      "description": "The dull side of the internet, dug into: tech history and oddities.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "rest-of-world",
+      "title": "Rest of World",
+      "kind": "rss",
+      "input": "https://restofworld.org/feed/latest/",
+      "site_url": "https://restofworld.org/",
+      "interests": [
+        "tech",
+        "essays-culture"
+      ],
+      "tags": [
+        "global",
+        "technology"
+      ],
+      "description": "How technology shapes life outside the Western tech bubble.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "anil-dash",
+      "title": "Anil Dash",
+      "kind": "rss",
+      "input": "https://www.anildash.com/feed.xml",
+      "site_url": "https://www.anildash.com/",
+      "interests": [
+        "tech",
+        "essays-culture"
+      ],
+      "tags": [
+        "internet",
+        "culture"
+      ],
+      "description": "Essays on tech, culture and the open web.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "technology-connections",
+      "title": "Technology Connections",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCy0tKL1T7wFoYcxCe0xjN6Q",
+      "site_url": "https://www.youtube.com/@TechnologyConnections",
+      "interests": [
+        "tech",
+        "engineering"
+      ],
+      "tags": [
+        "appliances",
+        "explainers"
+      ],
+      "description": "Deep, funny explainers on everyday technology.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "mkbhd",
+      "title": "Marques Brownlee",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ",
+      "site_url": "https://www.youtube.com/@mkbhd",
+      "interests": [
+        "tech"
+      ],
+      "tags": [
+        "gadgets",
+        "reviews"
+      ],
+      "description": "Polished reviews of phones, cars and gadgets.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "vergecast",
+      "title": "The Vergecast",
+      "kind": "podcast",
+      "input": "https://feeds.megaphone.fm/vergecast",
+      "site_url": "https://www.theverge.com/the-vergecast",
+      "interests": [
+        "tech"
+      ],
+      "tags": [
+        "gadgets",
+        "news"
+      ],
+      "description": "The Verge's flagship tech podcast.",
+      "posts_per_week": 4.0
+    },
+    {
+      "id": "accidental-tech-podcast",
+      "title": "Accidental Tech Podcast",
+      "kind": "podcast",
+      "input": "https://atp.fm/rss",
+      "site_url": "https://atp.fm/",
+      "interests": [
+        "tech",
+        "programming"
+      ],
+      "tags": [
+        "apple",
+        "developers"
+      ],
+      "description": "Three developers talk Apple, programming and tech.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "lemmy-technology",
+      "title": "Technology (Lemmy)",
+      "kind": "lemmy",
+      "input": "!technology@lemmy.world",
+      "site_url": "https://lemmy.world/c/technology",
+      "interests": [
+        "tech"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "Lemmy's big general technology community.",
+      "posts_per_week": 119.7
+    },
+    {
+      "id": "jeff-geerling-mastodon",
+      "title": "Jeff Geerling",
+      "kind": "mastodon",
+      "input": "@geerlingguy@mastodon.social",
+      "site_url": "https://mastodon.social/@geerlingguy",
+      "interests": [
+        "tech",
+        "electronics-making"
+      ],
+      "tags": [
+        "raspberry-pi",
+        "homelab"
+      ],
+      "description": "Raspberry Pi, homelab and hardware tinkering.",
+      "posts_per_week": 5.8
+    },
+    {
+      "id": "404-media-bsky",
+      "title": "404 Media",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/404media.co",
+      "site_url": "https://bsky.app/profile/404media.co",
+      "interests": [
+        "tech"
+      ],
+      "tags": [
+        "journalism",
+        "internet"
+      ],
+      "description": "Independent tech journalism on the internet's weird and hidden corners.",
+      "posts_per_week": 46.0
+    },
+    {
+      "id": "simon-willison",
+      "title": "Simon Willison's Weblog",
+      "kind": "rss",
+      "input": "https://simonwillison.net/atom/everything/",
+      "site_url": "https://simonwillison.net/",
+      "interests": [
+        "ai-ml",
+        "programming"
+      ],
+      "tags": [
+        "llms",
+        "python",
+        "tools"
+      ],
+      "description": "Daily notes on LLMs, tools and building software.",
+      "posts_per_week": 7.5
+    },
+    {
+      "id": "martin-fowler",
+      "title": "Martin Fowler",
+      "kind": "rss",
+      "input": "https://martinfowler.com/feed.atom",
+      "site_url": "https://martinfowler.com/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "architecture",
+        "refactoring"
+      ],
+      "description": "Software design, architecture and agile practice.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "old-new-thing",
+      "title": "The Old New Thing",
+      "kind": "rss",
+      "input": "https://devblogs.microsoft.com/oldnewthing/feed/",
+      "site_url": "https://devblogs.microsoft.com/oldnewthing/",
+      "interests": [
+        "programming",
+        "retro-computing"
+      ],
+      "tags": [
+        "windows",
+        "history"
+      ],
+      "description": "Raymond Chen on Windows internals and history.",
+      "posts_per_week": 4.1
+    },
+    {
+      "id": "eli-bendersky",
+      "title": "Eli Bendersky",
+      "kind": "rss",
+      "input": "https://eli.thegreenplace.net/feeds/all.atom.xml",
+      "site_url": "https://eli.thegreenplace.net/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "go",
+        "compilers"
+      ],
+      "description": "Careful technical writing on Go, compilers and systems.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "hillel-wayne",
+      "title": "Computer Things (Hillel Wayne)",
+      "kind": "rss",
+      "input": "https://buttondown.com/hillelwayne/rss",
+      "site_url": "https://buttondown.com/hillelwayne",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "formal-methods",
+        "newsletter"
+      ],
+      "description": "Newsletter on formal methods, software history and craft.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "matklad",
+      "title": "matklad",
+      "kind": "rss",
+      "input": "https://matklad.github.io/feed.xml",
+      "site_url": "https://matklad.github.io/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "rust",
+        "zig"
+      ],
+      "description": "Alex Kladov on Rust, Zig and programming practice.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "rust-blog",
+      "title": "Rust Blog",
+      "kind": "rss",
+      "input": "https://blog.rust-lang.org/feed.xml",
+      "site_url": "https://blog.rust-lang.org/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "rust",
+        "releases"
+      ],
+      "description": "Official Rust project announcements.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "josh-comeau",
+      "title": "Josh W. Comeau",
+      "kind": "rss",
+      "input": "https://www.joshwcomeau.com/rss.xml",
+      "site_url": "https://www.joshwcomeau.com/",
+      "interests": [
+        "programming",
+        "design"
+      ],
+      "tags": [
+        "css",
+        "javascript"
+      ],
+      "description": "Interactive tutorials on CSS, React and the web.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "smashing-magazine",
+      "title": "Smashing Magazine",
+      "kind": "rss",
+      "input": "https://www.smashingmagazine.com/feed/",
+      "site_url": "https://www.smashingmagazine.com/",
+      "interests": [
+        "programming",
+        "design"
+      ],
+      "tags": [
+        "web-development",
+        "ux"
+      ],
+      "description": "Web design and front-end development.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "lobsters",
+      "title": "Lobsters",
+      "kind": "rss",
+      "input": "https://lobste.rs/rss",
+      "site_url": "https://lobste.rs/",
+      "interests": [
+        "programming",
+        "tech"
+      ],
+      "tags": [
+        "community",
+        "links"
+      ],
+      "description": "Computing-focused link aggregator.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "changelog",
+      "title": "The Changelog",
+      "kind": "podcast",
+      "input": "https://changelog.com/podcast/feed",
+      "site_url": "https://changelog.com/podcast",
+      "interests": [
+        "programming",
+        "linux-open-source"
+      ],
+      "tags": [
+        "open-source",
+        "interviews"
+      ],
+      "description": "Conversations with the people behind software.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "corecursive",
+      "title": "CoRecursive",
+      "kind": "podcast",
+      "input": "https://corecursive.com/feed",
+      "site_url": "https://corecursive.com/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "stories",
+        "interviews"
+      ],
+      "description": "Stories behind the code.",
+      "posts_per_week": 0.3
+    },
+    {
+      "id": "se-radio",
+      "title": "Software Engineering Radio",
+      "kind": "podcast",
+      "input": "https://seradio.libsyn.com/rss",
+      "site_url": "https://se-radio.net/",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "interviews",
+        "architecture"
+      ],
+      "description": "Long-form interviews on software engineering.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "lemmy-programming",
+      "title": "Programming (Lemmy)",
+      "kind": "lemmy",
+      "input": "!programming@programming.dev",
+      "site_url": "https://programming.dev/c/programming",
+      "interests": [
+        "programming"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "General programming on programming.dev.",
+      "posts_per_week": 12.2
+    },
+    {
+      "id": "import-ai",
+      "title": "Import AI",
+      "kind": "rss",
+      "input": "https://importai.substack.com/feed",
+      "site_url": "https://importai.substack.com/",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "research",
+        "newsletter"
+      ],
+      "description": "Jack Clark's weekly newsletter on AI research.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "interconnects",
+      "title": "Interconnects",
+      "kind": "rss",
+      "input": "https://www.interconnects.ai/feed",
+      "site_url": "https://www.interconnects.ai/",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "llms",
+        "research"
+      ],
+      "description": "Nathan Lambert on open models and AI research.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "one-useful-thing",
+      "title": "One Useful Thing",
+      "kind": "rss",
+      "input": "https://www.oneusefulthing.org/feed",
+      "site_url": "https://www.oneusefulthing.org/",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "llms",
+        "work"
+      ],
+      "description": "Ethan Mollick on using AI at work and school.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "ahead-of-ai",
+      "title": "Ahead of AI (Sebastian Raschka)",
+      "kind": "rss",
+      "input": "https://magazine.sebastianraschka.com/feed",
+      "site_url": "https://magazine.sebastianraschka.com/",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "llms",
+        "research"
+      ],
+      "description": "Hands-on explanations of LLM research.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "hugging-face-blog",
+      "title": "Hugging Face Blog",
+      "kind": "rss",
+      "input": "https://huggingface.co/blog/feed.xml",
+      "site_url": "https://huggingface.co/blog",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "open-models",
+        "tutorials"
+      ],
+      "description": "Open-model releases and tutorials.",
+      "posts_per_week": 7.5
+    },
+    {
+      "id": "latent-space",
+      "title": "Latent Space",
+      "kind": "rss",
+      "input": "https://latent.space/feed",
+      "site_url": "https://www.latent.space/",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "ai-engineering",
+        "podcast"
+      ],
+      "description": "AI engineering newsletter and podcast.",
+      "posts_per_week": 10.2
+    },
+    {
+      "id": "lobsters-ai",
+      "title": "Lobsters: AI",
+      "kind": "rss",
+      "input": "https://lobste.rs/t/ai.rss",
+      "site_url": "https://lobste.rs/t/ai",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "community",
+        "links"
+      ],
+      "description": "AI links from the Lobsters community.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "welch-labs",
+      "title": "Welch Labs",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UConVfxXodg78Tzh5nNu85Ew",
+      "site_url": "https://www.youtube.com/@WelchLabsVideo",
+      "interests": [
+        "ai-ml",
+        "math"
+      ],
+      "tags": [
+        "explainers",
+        "deep-learning"
+      ],
+      "description": "Beautiful visual explainers of machine learning.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "practical-ai",
+      "title": "Practical AI",
+      "kind": "podcast",
+      "input": "https://changelog.com/practicalai/feed",
+      "site_url": "https://changelog.com/practicalai",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "interviews",
+        "applied"
+      ],
+      "description": "Making AI practical and accessible.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "lemmy-localllama",
+      "title": "LocalLLaMA (Lemmy)",
+      "kind": "lemmy",
+      "input": "!localllama@sh.itjust.works",
+      "site_url": "https://sh.itjust.works/c/localllama",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "local-models",
+        "community"
+      ],
+      "description": "Running open models on your own hardware.",
+      "posts_per_week": 15.9
+    },
+    {
+      "id": "simon-willison-mastodon",
+      "title": "Simon Willison (Mastodon)",
+      "kind": "mastodon",
+      "input": "@simon@fedi.simonwillison.net",
+      "site_url": "https://fedi.simonwillison.net/@simon",
+      "interests": [
+        "ai-ml"
+      ],
+      "tags": [
+        "llms",
+        "tools"
+      ],
+      "description": "Short notes and links on LLMs.",
+      "posts_per_week": 8.8
+    },
+    {
+      "id": "lwn",
+      "title": "LWN.net",
+      "kind": "rss",
+      "input": "https://lwn.net/headlines/rss",
+      "site_url": "https://lwn.net/",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "kernel",
+        "open-source"
+      ],
+      "description": "The Linux and free-software community's weekly paper.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "its-foss",
+      "title": "It's FOSS",
+      "kind": "rss",
+      "input": "https://feed.itsfoss.com/",
+      "site_url": "https://itsfoss.com/",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "linux",
+        "tutorials"
+      ],
+      "description": "Friendly Linux tutorials and open-source news.",
+      "posts_per_week": 14.7
+    },
+    {
+      "id": "omg-ubuntu",
+      "title": "OMG! Ubuntu",
+      "kind": "rss",
+      "input": "https://www.omgubuntu.co.uk/feed",
+      "site_url": "https://www.omgubuntu.co.uk/",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "ubuntu",
+        "desktop"
+      ],
+      "description": "Ubuntu and Linux desktop news.",
+      "posts_per_week": 4.5
+    },
+    {
+      "id": "phoronix",
+      "title": "Phoronix",
+      "kind": "rss",
+      "input": "https://www.phoronix.com/rss.php",
+      "site_url": "https://www.phoronix.com/",
+      "interests": [
+        "linux-open-source",
+        "tech"
+      ],
+      "tags": [
+        "hardware",
+        "benchmarks"
+      ],
+      "description": "Linux hardware, drivers and benchmarks.",
+      "posts_per_week": 8.0
+    },
+    {
+      "id": "lobsters-linux",
+      "title": "Lobsters: Linux",
+      "kind": "rss",
+      "input": "https://lobste.rs/t/linux.rss",
+      "site_url": "https://lobste.rs/t/linux",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "community",
+        "links"
+      ],
+      "description": "Linux links from the Lobsters community.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "lemmy-linux",
+      "title": "Linux (Lemmy)",
+      "kind": "lemmy",
+      "input": "!linux@lemmy.ml",
+      "site_url": "https://lemmy.ml/c/linux",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "The main Linux community on Lemmy.",
+      "posts_per_week": 12.2
+    },
+    {
+      "id": "lemmy-selfhosted",
+      "title": "Selfhosted (Lemmy)",
+      "kind": "lemmy",
+      "input": "!selfhosted@lemmy.world",
+      "site_url": "https://lemmy.world/c/selfhosted",
+      "interests": [
+        "linux-open-source",
+        "tech"
+      ],
+      "tags": [
+        "homelab",
+        "self-hosting"
+      ],
+      "description": "Running your own services at home.",
+      "posts_per_week": 12.2
+    },
+    {
+      "id": "nixcraft",
+      "title": "nixCraft",
+      "kind": "mastodon",
+      "input": "@nixCraft@mastodon.social",
+      "site_url": "https://mastodon.social/@nixCraft",
+      "interests": [
+        "linux-open-source",
+        "comics-humor"
+      ],
+      "tags": [
+        "linux",
+        "sysadmin"
+      ],
+      "description": "Linux and sysadmin tips with a lot of jokes.",
+      "posts_per_week": 7.3
+    },
+    {
+      "id": "kde",
+      "title": "KDE",
+      "kind": "mastodon",
+      "input": "@kde@floss.social",
+      "site_url": "https://floss.social/@kde",
+      "interests": [
+        "linux-open-source"
+      ],
+      "tags": [
+        "desktop",
+        "open-source"
+      ],
+      "description": "The KDE community and Plasma desktop.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "gamingonlinux-mastodon",
+      "title": "GamingOnLinux",
+      "kind": "mastodon",
+      "input": "@gamingonlinux@mastodon.social",
+      "site_url": "https://mastodon.social/@gamingonlinux",
+      "interests": [
+        "linux-open-source",
+        "video-games"
+      ],
+      "tags": [
+        "linux",
+        "steam-deck"
+      ],
+      "description": "Linux and Steam Deck gaming news.",
+      "posts_per_week": 35.4
+    },
+    {
+      "id": "ken-shirriff",
+      "title": "Ken Shirriff's blog",
+      "kind": "rss",
+      "input": "https://www.righto.com/feeds/posts/default",
+      "site_url": "https://www.righto.com/",
+      "interests": [
+        "retro-computing",
+        "electronics-making"
+      ],
+      "tags": [
+        "chips",
+        "reverse-engineering"
+      ],
+      "description": "Reverse-engineering vintage chips and computers.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "digital-antiquarian",
+      "title": "The Digital Antiquarian",
+      "kind": "rss",
+      "input": "https://www.filfre.net/feed/",
+      "site_url": "https://www.filfre.net/",
+      "interests": [
+        "retro-computing",
+        "video-games",
+        "history"
+      ],
+      "tags": [
+        "game-history",
+        "longform"
+      ],
+      "description": "A long-form history of computer games and interactive fiction.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "osnews",
+      "title": "OSNews",
+      "kind": "rss",
+      "input": "https://www.osnews.com/feed/",
+      "site_url": "https://www.osnews.com/",
+      "interests": [
+        "retro-computing",
+        "linux-open-source"
+      ],
+      "tags": [
+        "operating-systems",
+        "alternative"
+      ],
+      "description": "Operating systems old, new and obscure.",
+      "posts_per_week": 4.0
+    },
+    {
+      "id": "lgr",
+      "title": "LGR",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCLx053rWZxCiYWsBETgdKrQ",
+      "site_url": "https://www.youtube.com/@LGR",
+      "interests": [
+        "retro-computing",
+        "video-games"
+      ],
+      "tags": [
+        "vintage",
+        "pc"
+      ],
+      "description": "Lazy Game Reviews: vintage computers, games and oddities.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "ken-shirriff-mastodon",
+      "title": "Ken Shirriff (Mastodon)",
+      "kind": "mastodon",
+      "input": "@kenshirriff@oldbytes.space",
+      "site_url": "https://oldbytes.space/@kenshirriff",
+      "interests": [
+        "retro-computing"
+      ],
+      "tags": [
+        "chips",
+        "history"
+      ],
+      "description": "Die photos and computing history threads.",
+      "posts_per_week": 8.2
+    },
+    {
+      "id": "quanta",
+      "title": "Quanta Magazine",
+      "kind": "rss",
+      "input": "https://www.quantamagazine.org/feed/",
+      "site_url": "https://www.quantamagazine.org/",
+      "interests": [
+        "science",
+        "math"
+      ],
+      "tags": [
+        "physics",
+        "biology"
+      ],
+      "description": "Deeply reported stories on math, physics, biology and CS.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "nautilus",
+      "title": "Nautilus",
+      "kind": "rss",
+      "input": "https://nautil.us/feed",
+      "site_url": "https://nautil.us/",
+      "interests": [
+        "science",
+        "essays-culture"
+      ],
+      "tags": [
+        "essays",
+        "ideas"
+      ],
+      "description": "Science connected to culture and philosophy.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "science-news",
+      "title": "Science News",
+      "kind": "rss",
+      "input": "https://www.sciencenews.org/feed",
+      "site_url": "https://www.sciencenews.org/",
+      "interests": [
+        "science"
+      ],
+      "tags": [
+        "research",
+        "news"
+      ],
+      "description": "Independent coverage of new research since 1921.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "in-the-pipeline",
+      "title": "In the Pipeline (Derek Lowe)",
+      "kind": "rss",
+      "input": "https://www.science.org/blogs/pipeline/feed",
+      "site_url": "https://www.science.org/blogs/pipeline",
+      "interests": [
+        "science",
+        "health-fitness"
+      ],
+      "tags": [
+        "chemistry",
+        "drug-discovery"
+      ],
+      "description": "A medicinal chemist on drug discovery.",
+      "posts_per_week": 3.0
+    },
+    {
+      "id": "smithsonian-science",
+      "title": "Smithsonian: Science & Nature",
+      "kind": "rss",
+      "input": "https://www.smithsonianmag.com/rss/science-nature/",
+      "site_url": "https://www.smithsonianmag.com/science-nature/",
+      "interests": [
+        "science",
+        "nature-wildlife"
+      ],
+      "tags": [
+        "nature",
+        "research"
+      ],
+      "description": "Science and nature stories from Smithsonian magazine.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "veritasium",
+      "title": "Veritasium",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCHnyfMqiRRG1u-2MsSQLbXA",
+      "site_url": "https://www.youtube.com/@veritasium",
+      "interests": [
+        "science",
+        "curiosities"
+      ],
+      "tags": [
+        "physics",
+        "explainers"
+      ],
+      "description": "Science explainers and experiments.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "short-wave",
+      "title": "Short Wave (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510351/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510351/short-wave",
+      "interests": [
+        "science"
+      ],
+      "tags": [
+        "daily",
+        "explainers"
+      ],
+      "description": "NPR's short daily science podcast.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "science-weekly",
+      "title": "Science Weekly (The Guardian)",
+      "kind": "podcast",
+      "input": "https://www.theguardian.com/science/series/science/podcast.xml",
+      "site_url": "https://www.theguardian.com/science/series/science",
+      "interests": [
+        "science"
+      ],
+      "tags": [
+        "research",
+        "interviews"
+      ],
+      "description": "The Guardian's science podcast.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "bsky-science-feed",
+      "title": "The Science Feed (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:jfhpnnst6flqway4eaeqzj2a/feed/for-science",
+      "site_url": "https://bsky.app/profile/did:plc:jfhpnnst6flqway4eaeqzj2a/feed/for-science",
+      "interests": [
+        "science"
+      ],
+      "tags": [
+        "scientists",
+        "research"
+      ],
+      "description": "Curated posts from working scientists on Bluesky.",
+      "posts_per_week": 7.2
+    },
+    {
+      "id": "planetary-society",
+      "title": "The Planetary Society",
+      "kind": "rss",
+      "input": "https://www.planetary.org/rss/articles",
+      "site_url": "https://www.planetary.org/",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "planets",
+        "exploration"
+      ],
+      "description": "Space exploration and planetary science.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "spaceflight-now",
+      "title": "Spaceflight Now",
+      "kind": "rss",
+      "input": "https://spaceflightnow.com/feed/",
+      "site_url": "https://spaceflightnow.com/",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "launches",
+        "rockets"
+      ],
+      "description": "Launch coverage and spaceflight reporting.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "universe-today",
+      "title": "Universe Today",
+      "kind": "rss",
+      "input": "https://www.universetoday.com/rss.xml",
+      "site_url": "https://www.universetoday.com/",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "astronomy",
+        "research"
+      ],
+      "description": "Astronomy and space science news.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "centauri-dreams",
+      "title": "Centauri Dreams",
+      "kind": "rss",
+      "input": "https://www.centauri-dreams.org/feed/",
+      "site_url": "https://www.centauri-dreams.org/",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "interstellar",
+        "exoplanets"
+      ],
+      "description": "Essays on deep-space exploration and exoplanets.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "scott-manley",
+      "title": "Scott Manley",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCxzC4EngIsMrPmbm6Nxvb-A",
+      "site_url": "https://www.youtube.com/@scottmanley",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "rockets",
+        "spaceflight"
+      ],
+      "description": "Spaceflight news and orbital mechanics, fly safe.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "pbs-space-time",
+      "title": "PBS Space Time",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC7_gcs09iThXybpVgjHZ_7g",
+      "site_url": "https://www.youtube.com/@pbsspacetime",
+      "interests": [
+        "space",
+        "science"
+      ],
+      "tags": [
+        "physics",
+        "cosmology"
+      ],
+      "description": "Astrophysics and physics at real depth.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "dr-becky",
+      "title": "Dr. Becky",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCYNbYGl89UUowy8oXkipC-Q",
+      "site_url": "https://www.youtube.com/@DrBecky",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "astrophysics",
+        "research"
+      ],
+      "description": "An astrophysicist on the latest space research.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "bsky-astronomy-feed",
+      "title": "Astronomy (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:jcoy7v3a2t4rcfdh6i4kza25/feed/astro",
+      "site_url": "https://bsky.app/profile/did:plc:jcoy7v3a2t4rcfdh6i4kza25/feed/astro",
+      "interests": [
+        "space"
+      ],
+      "tags": [
+        "astronomers",
+        "research"
+      ],
+      "description": "Astronomy posts by astronomers.",
+      "posts_per_week": 7.2
+    },
+    {
+      "id": "john-d-cook",
+      "title": "John D. Cook",
+      "kind": "rss",
+      "input": "https://www.johndcook.com/blog/feed/",
+      "site_url": "https://www.johndcook.com/blog/",
+      "interests": [
+        "math",
+        "programming"
+      ],
+      "tags": [
+        "applied-math",
+        "statistics"
+      ],
+      "description": "Short, frequent posts on applied math and computing.",
+      "posts_per_week": 7.5
+    },
+    {
+      "id": "terence-tao",
+      "title": "What's new (Terence Tao)",
+      "kind": "rss",
+      "input": "https://terrytao.wordpress.com/feed/",
+      "site_url": "https://terrytao.wordpress.com/",
+      "interests": [
+        "math"
+      ],
+      "tags": [
+        "research",
+        "analysis"
+      ],
+      "description": "Terence Tao's research blog.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "aperiodical",
+      "title": "The Aperiodical",
+      "kind": "rss",
+      "input": "https://aperiodical.com/feed/",
+      "site_url": "https://aperiodical.com/",
+      "interests": [
+        "math"
+      ],
+      "tags": [
+        "recreational",
+        "news"
+      ],
+      "description": "Recreational maths news and puzzles.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "numberphile",
+      "title": "Numberphile",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCoxcjq-8xIDTYp3uz647V5A",
+      "site_url": "https://www.youtube.com/@numberphile",
+      "interests": [
+        "math"
+      ],
+      "tags": [
+        "numbers",
+        "explainers"
+      ],
+      "description": "Videos about numbers, with mathematicians.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "3blue1brown",
+      "title": "3Blue1Brown",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCYO_jab_esuFRV4b17AJtAw",
+      "site_url": "https://www.youtube.com/@3blue1brown",
+      "interests": [
+        "math",
+        "ai-ml"
+      ],
+      "tags": [
+        "visual",
+        "explainers"
+      ],
+      "description": "Animated, visual mathematics.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "terence-tao-mastodon",
+      "title": "Terence Tao (Mastodon)",
+      "kind": "mastodon",
+      "input": "@tao@mathstodon.xyz",
+      "site_url": "https://mathstodon.xyz/@tao",
+      "interests": [
+        "math"
+      ],
+      "tags": [
+        "research",
+        "ai"
+      ],
+      "description": "Terence Tao on math, research and AI tools.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "john-baez",
+      "title": "John Carlos Baez",
+      "kind": "mastodon",
+      "input": "@johncarlosbaez@mathstodon.xyz",
+      "site_url": "https://mathstodon.xyz/@johncarlosbaez",
+      "interests": [
+        "math",
+        "science"
+      ],
+      "tags": [
+        "physics",
+        "category-theory"
+      ],
+      "description": "Mathematical physicist's long, generous threads.",
+      "posts_per_week": 7.0
+    },
+    {
+      "id": "construction-physics",
+      "title": "Construction Physics",
+      "kind": "rss",
+      "input": "https://www.construction-physics.com/feed",
+      "site_url": "https://www.construction-physics.com/",
+      "interests": [
+        "engineering",
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "construction",
+        "infrastructure"
+      ],
+      "description": "Brian Potter on how buildings and infrastructure get made.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "practical-engineering",
+      "title": "Practical Engineering",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCMOqf8ab-42UUQIdVoKwjlQ",
+      "site_url": "https://www.youtube.com/@PracticalEngineeringChannel",
+      "interests": [
+        "engineering"
+      ],
+      "tags": [
+        "civil",
+        "infrastructure"
+      ],
+      "description": "Civil engineering explained with demos.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "real-engineering",
+      "title": "Real Engineering",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCR1IuLEqb6UEA_zQ81kwXfg",
+      "site_url": "https://www.youtube.com/@RealEngineering",
+      "interests": [
+        "engineering"
+      ],
+      "tags": [
+        "aerospace",
+        "energy"
+      ],
+      "description": "Engineering behind planes, energy and more.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "hackaday",
+      "title": "Hackaday",
+      "kind": "rss",
+      "input": "https://hackaday.com/blog/feed/",
+      "site_url": "https://hackaday.com/",
+      "interests": [
+        "electronics-making",
+        "engineering"
+      ],
+      "tags": [
+        "hardware",
+        "hacks"
+      ],
+      "description": "Fresh hardware hacks every day.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "mongabay",
+      "title": "Mongabay",
+      "kind": "rss",
+      "input": "https://news.mongabay.com/feed/",
+      "site_url": "https://news.mongabay.com/",
+      "interests": [
+        "nature-wildlife",
+        "climate-energy"
+      ],
+      "tags": [
+        "conservation",
+        "forests"
+      ],
+      "description": "Conservation and environmental science reporting.",
+      "posts_per_week": 8.0
+    },
+    {
+      "id": "10000-birds",
+      "title": "10,000 Birds",
+      "kind": "rss",
+      "input": "https://www.10000birds.com/feed",
+      "site_url": "https://www.10000birds.com/",
+      "interests": [
+        "nature-wildlife"
+      ],
+      "tags": [
+        "birding",
+        "birds"
+      ],
+      "description": "Birding stories and photos from around the world.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "deep-look",
+      "title": "Deep Look",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC-3SbfTPJsL8fJAPKiVqBLg",
+      "site_url": "https://www.youtube.com/@KQEDDeepLook",
+      "interests": [
+        "nature-wildlife",
+        "science"
+      ],
+      "tags": [
+        "insects",
+        "macro"
+      ],
+      "description": "Ultra-close looks at small creatures.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "ologies",
+      "title": "Ologies with Alie Ward",
+      "kind": "podcast",
+      "input": "https://feeds.simplecast.com/FO6kxYGj",
+      "site_url": "https://www.alieward.com/ologies",
+      "interests": [
+        "nature-wildlife",
+        "science",
+        "curiosities"
+      ],
+      "tags": [
+        "interviews",
+        "biology"
+      ],
+      "description": "Funny interviews with experts in every -ology.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "bsky-birds-feed",
+      "title": "Birds! (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:ffkgesg3jsv2j7aagkzrtcvt/feed/aaagllxbcbsje",
+      "site_url": "https://bsky.app/profile/did:plc:ffkgesg3jsv2j7aagkzrtcvt/feed/aaagllxbcbsje",
+      "interests": [
+        "nature-wildlife",
+        "photography"
+      ],
+      "tags": [
+        "birds",
+        "birding"
+      ],
+      "description": "Bird photos from Bluesky's birders.",
+      "posts_per_week": 7.2
+    },
+    {
+      "id": "lemmy-birding",
+      "title": "Birding (Lemmy)",
+      "kind": "lemmy",
+      "input": "!birding@lemmy.world",
+      "site_url": "https://lemmy.world/c/birding",
+      "interests": [
+        "nature-wildlife"
+      ],
+      "tags": [
+        "birds",
+        "community"
+      ],
+      "description": "Bird sightings and photos.",
+      "posts_per_week": 8.5
+    },
+    {
+      "id": "carbon-brief",
+      "title": "Carbon Brief",
+      "kind": "rss",
+      "input": "https://www.carbonbrief.org/feed",
+      "site_url": "https://www.carbonbrief.org/",
+      "interests": [
+        "climate-energy"
+      ],
+      "tags": [
+        "climate-science",
+        "energy"
+      ],
+      "description": "Data-driven climate science and energy policy explainers.",
+      "posts_per_week": 3.0
+    },
+    {
+      "id": "canary-media",
+      "title": "Canary Media",
+      "kind": "rss",
+      "input": "https://www.canarymedia.com/rss.rss",
+      "site_url": "https://www.canarymedia.com/",
+      "interests": [
+        "climate-energy"
+      ],
+      "tags": [
+        "clean-energy",
+        "electrification"
+      ],
+      "description": "Reporting on the clean-energy transition.",
+      "posts_per_week": 14.2
+    },
+    {
+      "id": "yale-e360",
+      "title": "Yale Environment 360",
+      "kind": "rss",
+      "input": "https://e360.yale.edu/feed.xml",
+      "site_url": "https://e360.yale.edu/",
+      "interests": [
+        "climate-energy",
+        "nature-wildlife"
+      ],
+      "tags": [
+        "environment",
+        "science"
+      ],
+      "description": "Environmental reporting from Yale.",
+      "posts_per_week": 4.5
+    },
+    {
+      "id": "volts",
+      "title": "Volts",
+      "kind": "podcast",
+      "input": "https://www.volts.wtf/feed",
+      "site_url": "https://www.volts.wtf/",
+      "interests": [
+        "climate-energy"
+      ],
+      "tags": [
+        "clean-energy",
+        "interviews"
+      ],
+      "description": "David Roberts' podcast on clean energy.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "lemmy-climate",
+      "title": "Climate (Lemmy)",
+      "kind": "lemmy",
+      "input": "!climate@slrpnk.net",
+      "site_url": "https://slrpnk.net/c/climate",
+      "interests": [
+        "climate-energy"
+      ],
+      "tags": [
+        "community",
+        "environment"
+      ],
+      "description": "Climate discussion on slrpnk.net.",
+      "posts_per_week": 3.2
+    },
+    {
+      "id": "language-log",
+      "title": "Language Log",
+      "kind": "rss",
+      "input": "https://languagelog.ldc.upenn.edu/nll/?feed=rss2",
+      "site_url": "https://languagelog.ldc.upenn.edu/nll/",
+      "interests": [
+        "linguistics"
+      ],
+      "tags": [
+        "linguists",
+        "language"
+      ],
+      "description": "Linguists on language in the wild.",
+      "posts_per_week": 2.8
+    },
+    {
+      "id": "lingthusiasm",
+      "title": "Lingthusiasm",
+      "kind": "rss",
+      "input": "https://lingthusiasm.com/rss",
+      "site_url": "https://lingthusiasm.com/",
+      "interests": [
+        "linguistics"
+      ],
+      "tags": [
+        "podcast",
+        "language"
+      ],
+      "description": "A podcast that's enthusiastic about linguistics.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "superlinguo",
+      "title": "Superlinguo",
+      "kind": "rss",
+      "input": "https://www.superlinguo.com/rss",
+      "site_url": "https://www.superlinguo.com/",
+      "interests": [
+        "linguistics"
+      ],
+      "tags": [
+        "language",
+        "linguists"
+      ],
+      "description": "Lauren Gawne's blog on linguistics.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "langfocus",
+      "title": "Langfocus",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCNhX3WQEkraW3VHPyup8jkQ",
+      "site_url": "https://www.youtube.com/@Langfocus",
+      "interests": [
+        "linguistics"
+      ],
+      "tags": [
+        "languages",
+        "explainers"
+      ],
+      "description": "Explainers on the world's languages.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "atlas-obscura",
+      "title": "Atlas Obscura",
+      "kind": "rss",
+      "input": "https://www.atlasobscura.com/feeds/latest",
+      "site_url": "https://www.atlasobscura.com/",
+      "interests": [
+        "curiosities",
+        "travel"
+      ],
+      "tags": [
+        "places",
+        "wonder"
+      ],
+      "description": "Hidden wonders of the world.",
+      "posts_per_week": 6.0
+    },
+    {
+      "id": "kottke",
+      "title": "kottke.org",
+      "kind": "rss",
+      "input": "https://feeds.kottke.org/main",
+      "site_url": "https://kottke.org/",
+      "interests": [
+        "curiosities",
+        "essays-culture"
+      ],
+      "tags": [
+        "links",
+        "culture"
+      ],
+      "description": "Jason Kottke's long-running link blog.",
+      "posts_per_week": 14.5
+    },
+    {
+      "id": "kurzgesagt",
+      "title": "Kurzgesagt",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q",
+      "site_url": "https://www.youtube.com/@kurzgesagt",
+      "interests": [
+        "curiosities",
+        "science"
+      ],
+      "tags": [
+        "animation",
+        "explainers"
+      ],
+      "description": "Animated science explainers.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "wendover",
+      "title": "Wendover Productions",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC9RM-iSvTu1uPJb8X5yp3EQ",
+      "site_url": "https://www.youtube.com/@Wendoverproductions",
+      "interests": [
+        "travel",
+        "curiosities"
+      ],
+      "tags": [
+        "logistics",
+        "explainers"
+      ],
+      "description": "How travel, logistics and the world work.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "no-such-thing-as-a-fish",
+      "title": "No Such Thing As A Fish",
+      "kind": "podcast",
+      "input": "https://audioboom.com/channels/2399216.rss",
+      "site_url": "https://www.nosuchthingasafish.com/",
+      "interests": [
+        "curiosities",
+        "comics-humor"
+      ],
+      "tags": [
+        "trivia",
+        "comedy"
+      ],
+      "description": "The QI elves share their favourite facts of the week.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "stuff-you-should-know",
+      "title": "Stuff You Should Know",
+      "kind": "podcast",
+      "input": "https://omnycontent.com/d/playlist/e73c998e-6e60-432f-8610-ae210140c5b1/A91018A4-EA4F-4130-BF55-AE270180C327/44710ECC-10BB-48D1-93C7-AE270180C33E/podcast.rss",
+      "site_url": "https://www.iheart.com/podcast/105-stuff-you-should-know-26940277/",
+      "interests": [
+        "curiosities"
+      ],
+      "tags": [
+        "explainers",
+        "trivia"
+      ],
+      "description": "Josh and Chuck explain how everything works.",
+      "posts_per_week": 6.5
+    },
+    {
+      "id": "acoup",
+      "title": "A Collection of Unmitigated Pedantry",
+      "kind": "rss",
+      "input": "https://acoup.blog/feed/",
+      "site_url": "https://acoup.blog/",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "ancient",
+        "military"
+      ],
+      "description": "A historian on ancient and pre-modern societies.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "public-domain-review",
+      "title": "The Public Domain Review",
+      "kind": "rss",
+      "input": "https://publicdomainreview.org/rss.xml",
+      "site_url": "https://publicdomainreview.org/",
+      "interests": [
+        "history",
+        "art"
+      ],
+      "tags": [
+        "archives",
+        "curiosities"
+      ],
+      "description": "Curious works from the public domain, with essays.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "jstor-daily",
+      "title": "JSTOR Daily",
+      "kind": "rss",
+      "input": "https://daily.jstor.org/feed/",
+      "site_url": "https://daily.jstor.org/",
+      "interests": [
+        "history",
+        "essays-culture"
+      ],
+      "tags": [
+        "scholarship",
+        "ideas"
+      ],
+      "description": "News and ideas grounded in scholarship.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "smithsonian-history",
+      "title": "Smithsonian: History",
+      "kind": "rss",
+      "input": "https://www.smithsonianmag.com/rss/history/",
+      "site_url": "https://www.smithsonianmag.com/history/",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "stories",
+        "archives"
+      ],
+      "description": "History stories from Smithsonian magazine.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "tasting-history",
+      "title": "Tasting History with Max Miller",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCsaGKqPZnGp_7N80hcHySGQ",
+      "site_url": "https://www.youtube.com/@TastingHistory",
+      "interests": [
+        "history",
+        "cooking"
+      ],
+      "tags": [
+        "food-history",
+        "recipes"
+      ],
+      "description": "Historical recipes, cooked and explained.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "the-rest-is-history",
+      "title": "The Rest Is History",
+      "kind": "podcast",
+      "input": "https://feeds.megaphone.fm/GLT4787413333",
+      "site_url": "https://www.restishistorypod.com/",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "storytelling",
+        "british"
+      ],
+      "description": "Tom Holland and Dominic Sandbrook tell history's stories.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "throughline",
+      "title": "Throughline (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510333/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510333/throughline",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "storytelling",
+        "context"
+      ],
+      "description": "The past behind the present.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "lemmy-history",
+      "title": "History (Lemmy)",
+      "kind": "lemmy",
+      "input": "!history@lemmy.world",
+      "site_url": "https://lemmy.world/c/history",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "History discussion.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "bsky-history-feed",
+      "title": "What's History (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:6brknehpd7ecbvd56ko6mhlm/feed/aaaby3zazwhrq",
+      "site_url": "https://bsky.app/profile/did:plc:6brknehpd7ecbvd56ko6mhlm/feed/aaaby3zazwhrq",
+      "interests": [
+        "history"
+      ],
+      "tags": [
+        "historians",
+        "skystorians"
+      ],
+      "description": "Posts by historians on Bluesky.",
+      "posts_per_week": 93.6
+    },
+    {
+      "id": "aeon",
+      "title": "Aeon",
+      "kind": "rss",
+      "input": "https://aeon.co/feed.rss",
+      "site_url": "https://aeon.co/",
+      "interests": [
+        "essays-culture",
+        "science"
+      ],
+      "tags": [
+        "philosophy",
+        "ideas"
+      ],
+      "description": "Essays on philosophy, science and culture.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "the-marginalian",
+      "title": "The Marginalian",
+      "kind": "rss",
+      "input": "https://www.themarginalian.org/feed/",
+      "site_url": "https://www.themarginalian.org/",
+      "interests": [
+        "essays-culture",
+        "books"
+      ],
+      "tags": [
+        "philosophy",
+        "literature"
+      ],
+      "description": "Maria Popova on books, art and meaning.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "experimental-history",
+      "title": "Experimental History",
+      "kind": "rss",
+      "input": "https://www.experimental-history.com/feed",
+      "site_url": "https://www.experimental-history.com/",
+      "interests": [
+        "essays-culture",
+        "science"
+      ],
+      "tags": [
+        "psychology",
+        "essays"
+      ],
+      "description": "Adam Mastroianni on psychology and science, playfully.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "open-culture",
+      "title": "Open Culture",
+      "kind": "rss",
+      "input": "https://www.openculture.com/feed",
+      "site_url": "https://www.openculture.com/",
+      "interests": [
+        "essays-culture",
+        "art"
+      ],
+      "tags": [
+        "learning",
+        "culture"
+      ],
+      "description": "Free cultural and educational media from around the web.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "longreads",
+      "title": "Longreads",
+      "kind": "rss",
+      "input": "https://longreads.com/feed/",
+      "site_url": "https://longreads.com/",
+      "interests": [
+        "essays-culture",
+        "books"
+      ],
+      "tags": [
+        "longform",
+        "storytelling"
+      ],
+      "description": "The best long-form storytelling.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "hidden-brain",
+      "title": "Hidden Brain",
+      "kind": "podcast",
+      "input": "https://feeds.simplecast.com/kwWc0lhf",
+      "site_url": "https://hiddenbrain.org/",
+      "interests": [
+        "essays-culture",
+        "science"
+      ],
+      "tags": [
+        "psychology",
+        "behaviour"
+      ],
+      "description": "The unconscious patterns behind human behaviour.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "fresh-air",
+      "title": "Fresh Air (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/381444908/podcast.xml",
+      "site_url": "https://www.npr.org/programs/fresh-air/",
+      "interests": [
+        "essays-culture",
+        "books",
+        "film-tv"
+      ],
+      "tags": [
+        "interviews",
+        "arts"
+      ],
+      "description": "Terry Gross's interviews with writers, artists and thinkers.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "baldur-bjarnason",
+      "title": "Baldur Bjarnason",
+      "kind": "mastodon",
+      "input": "@baldur@toot.cafe",
+      "site_url": "https://toot.cafe/@baldur",
+      "interests": [
+        "essays-culture",
+        "tech"
+      ],
+      "tags": [
+        "web",
+        "publishing"
+      ],
+      "description": "Web dev and publishing, thoughtfully.",
+      "posts_per_week": 32.5
+    },
+    {
+      "id": "lithub",
+      "title": "Literary Hub",
+      "kind": "rss",
+      "input": "https://lithub.com/feed/",
+      "site_url": "https://lithub.com/",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "literature",
+        "essays"
+      ],
+      "description": "Daily literary essays, excerpts and reviews.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "reactor",
+      "title": "Reactor",
+      "kind": "rss",
+      "input": "https://reactormag.com/feed/",
+      "site_url": "https://reactormag.com/",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "sci-fi",
+        "fantasy"
+      ],
+      "description": "Science fiction and fantasy fiction and essays.",
+      "posts_per_week": 7.5
+    },
+    {
+      "id": "book-riot",
+      "title": "Book Riot",
+      "kind": "rss",
+      "input": "https://bookriot.com/feed/",
+      "site_url": "https://bookriot.com/",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "recommendations",
+        "reading"
+      ],
+      "description": "Book recommendations for every kind of reader.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "paris-review",
+      "title": "The Paris Review",
+      "kind": "rss",
+      "input": "https://www.theparisreview.org/blog/feed/",
+      "site_url": "https://www.theparisreview.org/",
+      "interests": [
+        "books",
+        "essays-culture"
+      ],
+      "tags": [
+        "literature",
+        "essays"
+      ],
+      "description": "The Paris Review's daily writing.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "locus",
+      "title": "Locus",
+      "kind": "rss",
+      "input": "https://locusmag.com/feed/",
+      "site_url": "https://locusmag.com/",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "sci-fi",
+        "reviews"
+      ],
+      "description": "The magazine of the science fiction and fantasy field.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "lemmy-books",
+      "title": "Books (Lemmy)",
+      "kind": "lemmy",
+      "input": "!books@lemmy.world",
+      "site_url": "https://lemmy.world/c/books",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "community",
+        "reading"
+      ],
+      "description": "What people are reading.",
+      "posts_per_week": 8.5
+    },
+    {
+      "id": "bsky-booksky-feed",
+      "title": "BookSky (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:geoqe3qls5mwezckxxsewys2/feed/aaabrbjcg4hmk",
+      "site_url": "https://bsky.app/profile/did:plc:geoqe3qls5mwezckxxsewys2/feed/aaabrbjcg4hmk",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "reading",
+        "community"
+      ],
+      "description": "Readers sharing what they're reading.",
+      "posts_per_week": 7.0
+    },
+    {
+      "id": "rogerebert",
+      "title": "RogerEbert.com",
+      "kind": "rss",
+      "input": "https://www.rogerebert.com/feed",
+      "site_url": "https://www.rogerebert.com/",
+      "interests": [
+        "film-tv"
+      ],
+      "tags": [
+        "reviews",
+        "movies"
+      ],
+      "description": "Film reviews and essays.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "slashfilm",
+      "title": "/Film",
+      "kind": "rss",
+      "input": "https://www.slashfilm.com/feed/",
+      "site_url": "https://www.slashfilm.com/",
+      "interests": [
+        "film-tv"
+      ],
+      "tags": [
+        "movies",
+        "tv"
+      ],
+      "description": "Movie and TV features.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "indiewire",
+      "title": "IndieWire",
+      "kind": "rss",
+      "input": "https://www.indiewire.com/feed/",
+      "site_url": "https://www.indiewire.com/",
+      "interests": [
+        "film-tv"
+      ],
+      "tags": [
+        "indie",
+        "reviews"
+      ],
+      "description": "Independent film and TV coverage.",
+      "posts_per_week": 3.0
+    },
+    {
+      "id": "thomas-flight",
+      "title": "Thomas Flight",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCUyvQV2JsICeLZP4c_h40kA",
+      "site_url": "https://www.youtube.com/channel/UCUyvQV2JsICeLZP4c_h40kA",
+      "interests": [
+        "film-tv"
+      ],
+      "tags": [
+        "video-essays",
+        "filmmaking"
+      ],
+      "description": "Video essays on filmmaking craft and film history.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "pop-culture-happy-hour",
+      "title": "Pop Culture Happy Hour (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510282/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510282/pop-culture-happy-hour",
+      "interests": [
+        "film-tv",
+        "music"
+      ],
+      "tags": [
+        "reviews",
+        "pop-culture"
+      ],
+      "description": "Daily conversations about movies, TV and books.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "lemmy-movies",
+      "title": "Movies (Lemmy)",
+      "kind": "lemmy",
+      "input": "!movies@lemmy.world",
+      "site_url": "https://lemmy.world/c/movies",
+      "interests": [
+        "film-tv"
+      ],
+      "tags": [
+        "community",
+        "movies"
+      ],
+      "description": "Movie discussion.",
+      "posts_per_week": 8.2
+    },
+    {
+      "id": "bandcamp-daily",
+      "title": "Bandcamp Daily",
+      "kind": "rss",
+      "input": "https://daily.bandcamp.com/feed",
+      "site_url": "https://daily.bandcamp.com/",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "indie",
+        "discovery"
+      ],
+      "description": "Deep dives into music on Bandcamp.",
+      "posts_per_week": 7.8
+    },
+    {
+      "id": "stereogum",
+      "title": "Stereogum",
+      "kind": "rss",
+      "input": "https://stereogum.com/feed",
+      "site_url": "https://stereogum.com/",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "indie",
+        "news"
+      ],
+      "description": "Indie music news and reviews.",
+      "posts_per_week": 10.0
+    },
+    {
+      "id": "the-quietus",
+      "title": "The Quietus",
+      "kind": "rss",
+      "input": "https://thequietus.com/feed/",
+      "site_url": "https://thequietus.com/",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "alternative",
+        "reviews"
+      ],
+      "description": "Adventurous music writing.",
+      "posts_per_week": 14.6
+    },
+    {
+      "id": "aquarium-drunkard",
+      "title": "Aquarium Drunkard",
+      "kind": "rss",
+      "input": "https://aquariumdrunkard.com/feed/",
+      "site_url": "https://aquariumdrunkard.com/",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "discovery",
+        "mixes"
+      ],
+      "description": "Music discovery, interviews and mixes.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "honest-broker",
+      "title": "The Honest Broker",
+      "kind": "rss",
+      "input": "https://www.honest-broker.com/feed",
+      "site_url": "https://www.honest-broker.com/",
+      "interests": [
+        "music",
+        "essays-culture"
+      ],
+      "tags": [
+        "essays",
+        "culture"
+      ],
+      "description": "Ted Gioia on music and culture.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "adam-neely",
+      "title": "Adam Neely",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCnkp4xDOwqqJD7sSM3xdUiQ",
+      "site_url": "https://www.youtube.com/@AdamNeely",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "theory",
+        "video-essays"
+      ],
+      "description": "Music theory and culture video essays.",
+      "posts_per_week": 0.2
+    },
+    {
+      "id": "rick-beato",
+      "title": "Rick Beato",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCJquYOG5EL82sKTfH9aMA9Q",
+      "site_url": "https://www.youtube.com/@RickBeato",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "theory",
+        "interviews"
+      ],
+      "description": "Music theory, production and interviews.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "all-songs-considered",
+      "title": "All Songs Considered (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510019/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510019/all-songs-considered",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "discovery",
+        "interviews"
+      ],
+      "description": "New music and conversations from NPR.",
+      "posts_per_week": 2.8
+    },
+    {
+      "id": "lemmy-music",
+      "title": "Music (Lemmy)",
+      "kind": "lemmy",
+      "input": "!music@lemmy.world",
+      "site_url": "https://lemmy.world/c/music",
+      "interests": [
+        "music"
+      ],
+      "tags": [
+        "community",
+        "discovery"
+      ],
+      "description": "Share and discuss music.",
+      "posts_per_week": 78.5
+    },
+    {
+      "id": "colossal",
+      "title": "Colossal",
+      "kind": "rss",
+      "input": "https://www.thisiscolossal.com/feed/",
+      "site_url": "https://www.thisiscolossal.com/",
+      "interests": [
+        "art",
+        "design"
+      ],
+      "tags": [
+        "visual-art",
+        "craft"
+      ],
+      "description": "Art and visual culture from around the world.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "smithsonian-arts",
+      "title": "Smithsonian: Arts & Culture",
+      "kind": "rss",
+      "input": "https://www.smithsonianmag.com/rss/arts-culture/",
+      "site_url": "https://www.smithsonianmag.com/arts-culture/",
+      "interests": [
+        "art",
+        "history"
+      ],
+      "tags": [
+        "museums",
+        "culture"
+      ],
+      "description": "Arts and culture stories from Smithsonian magazine.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "great-art-explained",
+      "title": "Great Art Explained",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCePDFpCr78_qmVtpoB1Axaw",
+      "site_url": "https://www.youtube.com/@GreatArtExplained",
+      "interests": [
+        "art",
+        "history"
+      ],
+      "tags": [
+        "painting",
+        "explainers"
+      ],
+      "description": "Fifteen minutes on one great artwork.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "core77",
+      "title": "Core77",
+      "kind": "rss",
+      "input": "https://feeds.feedburner.com/core77/blog",
+      "site_url": "https://www.core77.com/",
+      "interests": [
+        "design",
+        "woodworking"
+      ],
+      "tags": [
+        "industrial-design",
+        "tools"
+      ],
+      "description": "Industrial design and the objects around us.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "nngroup",
+      "title": "Nielsen Norman Group",
+      "kind": "rss",
+      "input": "https://www.nngroup.com/feed/rss/",
+      "site_url": "https://www.nngroup.com/",
+      "interests": [
+        "design"
+      ],
+      "tags": [
+        "ux",
+        "research"
+      ],
+      "description": "Evidence-based UX research.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "99-percent-invisible",
+      "title": "99% Invisible",
+      "kind": "podcast",
+      "input": "https://feeds.simplecast.com/BqbsxVfO",
+      "site_url": "https://99percentinvisible.org/",
+      "interests": [
+        "design",
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "design-stories",
+        "cities"
+      ],
+      "description": "The unnoticed design that shapes our world.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "archdaily",
+      "title": "ArchDaily",
+      "kind": "rss",
+      "input": "https://www.archdaily.com/feed",
+      "site_url": "https://www.archdaily.com/",
+      "interests": [
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "buildings",
+        "projects"
+      ],
+      "description": "New architecture projects worldwide.",
+      "posts_per_week": 6.0
+    },
+    {
+      "id": "dezeen",
+      "title": "Dezeen",
+      "kind": "rss",
+      "input": "https://www.dezeen.com/feed/",
+      "site_url": "https://www.dezeen.com/",
+      "interests": [
+        "architecture-urbanism",
+        "design"
+      ],
+      "tags": [
+        "buildings",
+        "interiors"
+      ],
+      "description": "Architecture, interiors and design.",
+      "posts_per_week": 12.5
+    },
+    {
+      "id": "human-transit",
+      "title": "Human Transit",
+      "kind": "rss",
+      "input": "https://humantransit.org/feed",
+      "site_url": "https://humantransit.org/",
+      "interests": [
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "transit",
+        "planning"
+      ],
+      "description": "Jarrett Walker on public transit planning.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "mcmansion-hell",
+      "title": "McMansion Hell",
+      "kind": "rss",
+      "input": "https://mcmansionhell.com/rss",
+      "site_url": "https://mcmansionhell.com/",
+      "interests": [
+        "architecture-urbanism",
+        "comics-humor"
+      ],
+      "tags": [
+        "houses",
+        "critique"
+      ],
+      "description": "Funny, sharp architecture critique.",
+      "posts_per_week": 0.2
+    },
+    {
+      "id": "not-just-bikes",
+      "title": "Not Just Bikes",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC0intLFzLaudFG-xAvUEO-A",
+      "site_url": "https://www.youtube.com/@NotJustBikes",
+      "interests": [
+        "architecture-urbanism",
+        "cycling"
+      ],
+      "tags": [
+        "urbanism",
+        "transit"
+      ],
+      "description": "What makes cities good places to live.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "city-beautiful",
+      "title": "City Beautiful",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCGc8ZVCsrR3dAuhvUbkbToQ",
+      "site_url": "https://www.youtube.com/@CityBeautiful",
+      "interests": [
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "planning",
+        "explainers"
+      ],
+      "description": "Urban planning explained.",
+      "posts_per_week": 0.3
+    },
+    {
+      "id": "petapixel",
+      "title": "PetaPixel",
+      "kind": "rss",
+      "input": "https://petapixel.com/feed/",
+      "site_url": "https://petapixel.com/",
+      "interests": [
+        "photography"
+      ],
+      "tags": [
+        "cameras",
+        "news"
+      ],
+      "description": "Photography news and stories.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "lensrentals",
+      "title": "Lensrentals Blog",
+      "kind": "rss",
+      "input": "https://www.lensrentals.com/blog/feed.xml",
+      "site_url": "https://www.lensrentals.com/blog/",
+      "interests": [
+        "photography"
+      ],
+      "tags": [
+        "lenses",
+        "teardowns"
+      ],
+      "description": "Lens teardowns and gear testing.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "dps",
+      "title": "Digital Photography School",
+      "kind": "rss",
+      "input": "https://digital-photography-school.com/feed/",
+      "site_url": "https://digital-photography-school.com/",
+      "interests": [
+        "photography"
+      ],
+      "tags": [
+        "tutorials",
+        "fundamentals"
+      ],
+      "description": "Photography tips and tutorials.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "art-of-photography",
+      "title": "The Art of Photography",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC7T8roVtC_3afWKTOGtLlBA",
+      "site_url": "https://www.youtube.com/@theartofphotography",
+      "interests": [
+        "photography",
+        "art"
+      ],
+      "tags": [
+        "photographers",
+        "craft"
+      ],
+      "description": "Ted Forbes on photographers and the craft.",
+      "posts_per_week": 0.6
+    },
+    {
+      "id": "lemmy-photography",
+      "title": "Photography (Lemmy)",
+      "kind": "lemmy",
+      "input": "!photography@lemmy.world",
+      "site_url": "https://lemmy.world/c/photography",
+      "interests": [
+        "photography"
+      ],
+      "tags": [
+        "community",
+        "photos"
+      ],
+      "description": "Photos and photography talk.",
+      "posts_per_week": 27.5
+    },
+    {
+      "id": "bsky-photography-feed",
+      "title": "Photography (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:vryspragp5yyohzghxpgqm7i/feed/aaacm6hg3tlui",
+      "site_url": "https://bsky.app/profile/did:plc:vryspragp5yyohzghxpgqm7i/feed/aaacm6hg3tlui",
+      "interests": [
+        "photography"
+      ],
+      "tags": [
+        "photos",
+        "community"
+      ],
+      "description": "Professional and amateur photographers on Bluesky.",
+      "posts_per_week": 210.0
+    },
+    {
+      "id": "paul-sellers-blog",
+      "title": "Paul Sellers' Blog",
+      "kind": "rss",
+      "input": "https://paulsellers.com/blog/rss/",
+      "site_url": "https://paulsellers.com/blog/",
+      "interests": [
+        "woodworking"
+      ],
+      "tags": [
+        "hand-tools",
+        "furniture"
+      ],
+      "description": "Hand-tool woodworking from a lifelong craftsman.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "lost-art-press",
+      "title": "Lost Art Press",
+      "kind": "rss",
+      "input": "https://blog.lostartpress.com/feed/",
+      "site_url": "https://blog.lostartpress.com/",
+      "interests": [
+        "woodworking",
+        "books"
+      ],
+      "tags": [
+        "hand-tools",
+        "craft"
+      ],
+      "description": "Hand-tool woodworking and craft books.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "paul-sellers",
+      "title": "Paul Sellers",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCc3EpWncNq5QL0QhwUNQb7w",
+      "site_url": "https://www.youtube.com/@PaulSellers",
+      "interests": [
+        "woodworking"
+      ],
+      "tags": [
+        "hand-tools",
+        "furniture"
+      ],
+      "description": "Hand-tool woodworking lessons.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "family-handyman",
+      "title": "Family Handyman",
+      "kind": "rss",
+      "input": "https://www.familyhandyman.com/feed/",
+      "site_url": "https://www.familyhandyman.com/",
+      "interests": [
+        "diy-home"
+      ],
+      "tags": [
+        "home-improvement",
+        "repairs"
+      ],
+      "description": "Home repair and improvement how-tos.",
+      "posts_per_week": 7.5
+    },
+    {
+      "id": "fine-homebuilding",
+      "title": "Fine Homebuilding",
+      "kind": "rss",
+      "input": "https://www.finehomebuilding.com/feed",
+      "site_url": "https://www.finehomebuilding.com/",
+      "interests": [
+        "diy-home",
+        "architecture-urbanism"
+      ],
+      "tags": [
+        "construction",
+        "building-science"
+      ],
+      "description": "Home building and remodeling craft.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "essential-craftsman",
+      "title": "Essential Craftsman",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCzr30osBdTmuFUS8IfXtXmg",
+      "site_url": "https://www.youtube.com/@EssentialCraftsman",
+      "interests": [
+        "diy-home",
+        "woodworking"
+      ],
+      "tags": [
+        "construction",
+        "fundamentals"
+      ],
+      "description": "A builder's lessons on tools and craft.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "lemmy-diy",
+      "title": "DIY (Lemmy)",
+      "kind": "lemmy",
+      "input": "!diy@lemmy.world",
+      "site_url": "https://lemmy.world/c/diy",
+      "interests": [
+        "diy-home"
+      ],
+      "tags": [
+        "community",
+        "projects"
+      ],
+      "description": "DIY projects and help.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "adafruit",
+      "title": "Adafruit Blog",
+      "kind": "rss",
+      "input": "https://blog.adafruit.com/feed/",
+      "site_url": "https://blog.adafruit.com/",
+      "interests": [
+        "electronics-making"
+      ],
+      "tags": [
+        "electronics",
+        "makers"
+      ],
+      "description": "Maker projects and open hardware.",
+      "posts_per_week": 12.5
+    },
+    {
+      "id": "make",
+      "title": "Make:",
+      "kind": "rss",
+      "input": "https://makezine.com/feed/",
+      "site_url": "https://makezine.com/",
+      "interests": [
+        "electronics-making"
+      ],
+      "tags": [
+        "makers",
+        "projects"
+      ],
+      "description": "Projects and stories from maker culture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "cnx-software",
+      "title": "CNX Software",
+      "kind": "rss",
+      "input": "https://www.cnx-software.com/feed/",
+      "site_url": "https://www.cnx-software.com/",
+      "interests": [
+        "electronics-making",
+        "linux-open-source"
+      ],
+      "tags": [
+        "embedded",
+        "boards"
+      ],
+      "description": "Embedded boards and Linux hardware.",
+      "posts_per_week": 8.0
+    },
+    {
+      "id": "jeff-geerling-blog",
+      "title": "Jeff Geerling",
+      "kind": "rss",
+      "input": "https://www.jeffgeerling.com/blog.xml",
+      "site_url": "https://www.jeffgeerling.com/",
+      "interests": [
+        "electronics-making",
+        "tech"
+      ],
+      "tags": [
+        "raspberry-pi",
+        "homelab"
+      ],
+      "description": "Raspberry Pi, homelab and hardware experiments.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "this-old-tony",
+      "title": "This Old Tony",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC5NO8MgTQKHAWXp6z8Xl7yQ",
+      "site_url": "https://www.youtube.com/@ThisOldTony",
+      "interests": [
+        "electronics-making",
+        "comics-humor"
+      ],
+      "tags": [
+        "machining",
+        "metalwork"
+      ],
+      "description": "Machining, explained with jokes.",
+      "posts_per_week": 0.1
+    },
+    {
+      "id": "lemmy-3dprinting",
+      "title": "3D Printing (Lemmy)",
+      "kind": "lemmy",
+      "input": "!3dprinting@lemmy.world",
+      "site_url": "https://lemmy.world/c/3dprinting",
+      "interests": [
+        "electronics-making"
+      ],
+      "tags": [
+        "3d-printing",
+        "community"
+      ],
+      "description": "3D printing help and showcases.",
+      "posts_per_week": 5.5
+    },
+    {
+      "id": "smitten-kitchen",
+      "title": "Smitten Kitchen",
+      "kind": "rss",
+      "input": "https://smittenkitchen.com/feed/",
+      "site_url": "https://smittenkitchen.com/",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "recipes",
+        "home-cooking"
+      ],
+      "description": "Home-cooking recipes from a tiny kitchen.",
+      "posts_per_week": 0.4
+    },
+    {
+      "id": "budget-bytes",
+      "title": "Budget Bytes",
+      "kind": "rss",
+      "input": "https://www.budgetbytes.com/feed/",
+      "site_url": "https://www.budgetbytes.com/",
+      "interests": [
+        "cooking",
+        "personal-finance"
+      ],
+      "tags": [
+        "recipes",
+        "budget"
+      ],
+      "description": "Cheap, tasty recipes.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "just-one-cookbook",
+      "title": "Just One Cookbook",
+      "kind": "rss",
+      "input": "https://www.justonecookbook.com/feed/",
+      "site_url": "https://www.justonecookbook.com/",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "japanese",
+        "recipes"
+      ],
+      "description": "Japanese home cooking.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "101-cookbooks",
+      "title": "101 Cookbooks",
+      "kind": "rss",
+      "input": "https://www.101cookbooks.com/feed",
+      "site_url": "https://www.101cookbooks.com/",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "vegetarian",
+        "recipes"
+      ],
+      "description": "Vegetarian whole-foods recipes.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "the-kitchn",
+      "title": "The Kitchn",
+      "kind": "rss",
+      "input": "https://www.thekitchn.com/main.rss",
+      "site_url": "https://www.thekitchn.com/",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "recipes",
+        "techniques"
+      ],
+      "description": "Everyday cooking and kitchen know-how.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "kenji",
+      "title": "J. Kenji López-Alt",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCqqJQ_cXSat0KIAVfIfKkVA",
+      "site_url": "https://www.youtube.com/@JKenjiLopezAlt",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "techniques",
+        "pov"
+      ],
+      "description": "POV cooking with a food scientist's brain.",
+      "posts_per_week": 2.8
+    },
+    {
+      "id": "chinese-cooking-demystified",
+      "title": "Chinese Cooking Demystified",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC54SLBnD5k5U3Q6N__UjbAw",
+      "site_url": "https://www.youtube.com/@ChineseCookingDemystified",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "chinese",
+        "recipes"
+      ],
+      "description": "Authentic Chinese recipes, explained.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "lemmy-cooking",
+      "title": "Cooking (Lemmy)",
+      "kind": "lemmy",
+      "input": "!cooking@lemmy.world",
+      "site_url": "https://lemmy.world/c/cooking",
+      "interests": [
+        "cooking"
+      ],
+      "tags": [
+        "community",
+        "recipes"
+      ],
+      "description": "Cooking help and what's for dinner.",
+      "posts_per_week": 17.5
+    },
+    {
+      "id": "gardeners-world",
+      "title": "Gardeners' World",
+      "kind": "rss",
+      "input": "https://www.gardenersworld.com/feed/",
+      "site_url": "https://www.gardenersworld.com/",
+      "interests": [
+        "gardening"
+      ],
+      "tags": [
+        "plants",
+        "seasonal"
+      ],
+      "description": "Seasonal gardening advice.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "lemmy-gardening",
+      "title": "Gardening (Lemmy)",
+      "kind": "lemmy",
+      "input": "!gardening@lemmy.world",
+      "site_url": "https://lemmy.world/c/gardening",
+      "interests": [
+        "gardening"
+      ],
+      "tags": [
+        "community",
+        "plants"
+      ],
+      "description": "Gardeners sharing progress and questions.",
+      "posts_per_week": 2.8
+    },
+    {
+      "id": "bsky-gardening-feed",
+      "title": "Gardening (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:5rw2on4i56btlcajojaxwcat/feed/aaao6g552b33o",
+      "site_url": "https://bsky.app/profile/did:plc:5rw2on4i56btlcajojaxwcat/feed/aaao6g552b33o",
+      "interests": [
+        "gardening",
+        "nature-wildlife"
+      ],
+      "tags": [
+        "plants",
+        "community"
+      ],
+      "description": "Houseplants, flowers, botany and growing food.",
+      "posts_per_week": 7.2
+    },
+    {
+      "id": "science-based-medicine",
+      "title": "Science-Based Medicine",
+      "kind": "rss",
+      "input": "https://sciencebasedmedicine.org/feed/",
+      "site_url": "https://sciencebasedmedicine.org/",
+      "interests": [
+        "health-fitness",
+        "science"
+      ],
+      "tags": [
+        "medicine",
+        "evidence"
+      ],
+      "description": "Doctors examining medical claims.",
+      "posts_per_week": 4.5
+    },
+    {
+      "id": "your-local-epidemiologist",
+      "title": "Your Local Epidemiologist",
+      "kind": "rss",
+      "input": "https://yourlocalepidemiologist.substack.com/feed",
+      "site_url": "https://yourlocalepidemiologist.substack.com/",
+      "interests": [
+        "health-fitness"
+      ],
+      "tags": [
+        "public-health",
+        "science"
+      ],
+      "description": "Public-health science, translated.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "jeff-nippard",
+      "title": "Jeff Nippard",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UC68TLK0mAEzUyHx5x5k-S1Q",
+      "site_url": "https://www.youtube.com/@JeffNippard",
+      "interests": [
+        "health-fitness"
+      ],
+      "tags": [
+        "strength",
+        "training"
+      ],
+      "description": "Science-based training and nutrition.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "lemmy-fitness",
+      "title": "Fitness (Lemmy)",
+      "kind": "lemmy",
+      "input": "!fitness@lemmy.world",
+      "site_url": "https://lemmy.world/c/fitness",
+      "interests": [
+        "health-fitness"
+      ],
+      "tags": [
+        "community",
+        "training"
+      ],
+      "description": "Training and fitness discussion.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "irunfar",
+      "title": "iRunFar",
+      "kind": "rss",
+      "input": "https://www.irunfar.com/feed",
+      "site_url": "https://www.irunfar.com/",
+      "interests": [
+        "outdoors-hiking",
+        "health-fitness"
+      ],
+      "tags": [
+        "trail-running",
+        "ultrarunning"
+      ],
+      "description": "Trail and ultrarunning coverage.",
+      "posts_per_week": 1.2
+    },
+    {
+      "id": "nomadic-matt",
+      "title": "Nomadic Matt",
+      "kind": "rss",
+      "input": "https://www.nomadicmatt.com/feed/",
+      "site_url": "https://www.nomadicmatt.com/",
+      "interests": [
+        "travel"
+      ],
+      "tags": [
+        "budget",
+        "destinations"
+      ],
+      "description": "Budget travel advice.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "one-mile-at-a-time",
+      "title": "One Mile at a Time",
+      "kind": "rss",
+      "input": "https://onemileatatime.com/feed/",
+      "site_url": "https://onemileatatime.com/",
+      "interests": [
+        "travel"
+      ],
+      "tags": [
+        "airlines",
+        "hotels"
+      ],
+      "description": "Airlines, hotels and points.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "lemmy-travel",
+      "title": "Travel (Lemmy)",
+      "kind": "lemmy",
+      "input": "!travel@lemmy.world",
+      "site_url": "https://lemmy.world/c/travel",
+      "interests": [
+        "travel"
+      ],
+      "tags": [
+        "community",
+        "trips"
+      ],
+      "description": "Travel tips and trip reports.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "wealth-of-common-sense",
+      "title": "A Wealth of Common Sense",
+      "kind": "rss",
+      "input": "https://awealthofcommonsense.com/feed/",
+      "site_url": "https://awealthofcommonsense.com/",
+      "interests": [
+        "personal-finance",
+        "economics"
+      ],
+      "tags": [
+        "investing",
+        "markets"
+      ],
+      "description": "Ben Carlson on investing and markets, plainly.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "white-coat-investor",
+      "title": "The White Coat Investor",
+      "kind": "rss",
+      "input": "https://www.whitecoatinvestor.com/feed/",
+      "site_url": "https://www.whitecoatinvestor.com/",
+      "interests": [
+        "personal-finance"
+      ],
+      "tags": [
+        "investing",
+        "planning"
+      ],
+      "description": "Financial planning and investing basics.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "financial-samurai",
+      "title": "Financial Samurai",
+      "kind": "rss",
+      "input": "https://www.financialsamurai.com/feed/",
+      "site_url": "https://www.financialsamurai.com/",
+      "interests": [
+        "personal-finance"
+      ],
+      "tags": [
+        "fire",
+        "real-estate"
+      ],
+      "description": "Personal finance and early retirement.",
+      "posts_per_week": 1.8
+    },
+    {
+      "id": "rational-reminder",
+      "title": "Rational Reminder",
+      "kind": "podcast",
+      "input": "https://rationalreminder.libsyn.com/rss",
+      "site_url": "https://rationalreminder.ca/",
+      "interests": [
+        "personal-finance"
+      ],
+      "tags": [
+        "investing",
+        "interviews"
+      ],
+      "description": "Evidence-based investing podcast.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "marginal-revolution",
+      "title": "Marginal Revolution",
+      "kind": "rss",
+      "input": "https://marginalrevolution.com/feed",
+      "site_url": "https://marginalrevolution.com/",
+      "interests": [
+        "economics"
+      ],
+      "tags": [
+        "economists",
+        "links"
+      ],
+      "description": "Tyler Cowen and Alex Tabarrok's economics blog.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "conversable-economist",
+      "title": "Conversable Economist",
+      "kind": "rss",
+      "input": "https://conversableeconomist.com/feed/",
+      "site_url": "https://conversableeconomist.com/",
+      "interests": [
+        "economics"
+      ],
+      "tags": [
+        "explainers",
+        "data"
+      ],
+      "description": "Timothy Taylor on economics, clearly.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "calculated-risk",
+      "title": "Calculated Risk",
+      "kind": "rss",
+      "input": "https://calculatedrisk.substack.com/feed",
+      "site_url": "https://calculatedrisk.substack.com/",
+      "interests": [
+        "economics"
+      ],
+      "tags": [
+        "housing",
+        "data"
+      ],
+      "description": "Economic data and housing analysis.",
+      "posts_per_week": 4.8
+    },
+    {
+      "id": "planet-money",
+      "title": "Planet Money (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510289/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510289/planet-money",
+      "interests": [
+        "economics"
+      ],
+      "tags": [
+        "stories",
+        "explainers"
+      ],
+      "description": "The economy, explained with stories.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "the-indicator",
+      "title": "The Indicator (NPR)",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/510325/podcast.xml",
+      "site_url": "https://www.npr.org/podcasts/510325/the-indicator-from-planet-money",
+      "interests": [
+        "economics"
+      ],
+      "tags": [
+        "daily",
+        "explainers"
+      ],
+      "description": "Short daily economics episodes.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "econtalk",
+      "title": "EconTalk",
+      "kind": "podcast",
+      "input": "https://feeds.simplecast.com/wgl4xEgL",
+      "site_url": "https://www.econtalk.org/",
+      "interests": [
+        "economics",
+        "essays-culture"
+      ],
+      "tags": [
+        "interviews",
+        "ideas"
+      ],
+      "description": "Russ Roberts' long conversations.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "patrick-boyle",
+      "title": "Patrick Boyle",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCASM0cgfkJxQ1ICmRilfHLw",
+      "site_url": "https://www.youtube.com/@PBoyle",
+      "interests": [
+        "economics",
+        "personal-finance"
+      ],
+      "tags": [
+        "markets",
+        "finance"
+      ],
+      "description": "Dry-witted finance and markets explainers.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "hagerty",
+      "title": "Hagerty Media",
+      "kind": "rss",
+      "input": "https://www.hagerty.com/media/feed/",
+      "site_url": "https://www.hagerty.com/media/",
+      "interests": [
+        "cars"
+      ],
+      "tags": [
+        "classics",
+        "culture"
+      ],
+      "description": "Car culture and classics.",
+      "posts_per_week": 25.0
+    },
+    {
+      "id": "road-and-track",
+      "title": "Road & Track",
+      "kind": "rss",
+      "input": "https://www.roadandtrack.com/rss/all.xml/",
+      "site_url": "https://www.roadandtrack.com/",
+      "interests": [
+        "cars",
+        "motorsport"
+      ],
+      "tags": [
+        "reviews",
+        "performance"
+      ],
+      "description": "Performance cars and motorsport.",
+      "posts_per_week": 12.5
+    },
+    {
+      "id": "jalopnik",
+      "title": "Jalopnik",
+      "kind": "rss",
+      "input": "https://www.jalopnik.com/feed/",
+      "site_url": "https://www.jalopnik.com/",
+      "interests": [
+        "cars"
+      ],
+      "tags": [
+        "culture",
+        "news"
+      ],
+      "description": "Car news and culture.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "doug-demuro",
+      "title": "Doug DeMuro",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCsqjHFMB_JYTaEnf_vmTNqg",
+      "site_url": "https://www.youtube.com/@DougDeMuro",
+      "interests": [
+        "cars"
+      ],
+      "tags": [
+        "reviews",
+        "quirks"
+      ],
+      "description": "Car reviews focused on quirks and features.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "engineering-explained",
+      "title": "Engineering Explained",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UClqhvGmHcvWL9w3R48t9QXQ",
+      "site_url": "https://www.youtube.com/@EngineeringExplained",
+      "interests": [
+        "cars",
+        "engineering"
+      ],
+      "tags": [
+        "mechanics",
+        "explainers"
+      ],
+      "description": "How cars work, on a whiteboard.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "lemmy-cars",
+      "title": "Cars (Lemmy)",
+      "kind": "lemmy",
+      "input": "!cars@lemmy.world",
+      "site_url": "https://lemmy.world/c/cars",
+      "interests": [
+        "cars"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "Car talk.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "the-race",
+      "title": "The Race",
+      "kind": "rss",
+      "input": "https://www.the-race.com/rss/",
+      "site_url": "https://www.the-race.com/",
+      "interests": [
+        "motorsport"
+      ],
+      "tags": [
+        "f1",
+        "analysis"
+      ],
+      "description": "Motorsport analysis from F1 to IndyCar.",
+      "posts_per_week": 15.1
+    },
+    {
+      "id": "racefans",
+      "title": "RaceFans",
+      "kind": "rss",
+      "input": "https://www.racefans.net/feed/",
+      "site_url": "https://www.racefans.net/",
+      "interests": [
+        "motorsport"
+      ],
+      "tags": [
+        "f1",
+        "independent"
+      ],
+      "description": "Independent F1 coverage.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "motorsport-f1",
+      "title": "Motorsport.com: F1",
+      "kind": "rss",
+      "input": "https://www.motorsport.com/rss/f1/news/",
+      "site_url": "https://www.motorsport.com/f1/",
+      "interests": [
+        "motorsport"
+      ],
+      "tags": [
+        "f1",
+        "news"
+      ],
+      "description": "Formula 1 news.",
+      "posts_per_week": 12.5
+    },
+    {
+      "id": "formula-1",
+      "title": "Formula 1",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCB_qr75-ydFVKSF9Dmo6izg",
+      "site_url": "https://www.youtube.com/@Formula1",
+      "interests": [
+        "motorsport"
+      ],
+      "tags": [
+        "f1",
+        "highlights"
+      ],
+      "description": "Official F1 highlights and features.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "lemmy-formula1",
+      "title": "Formula 1 (Lemmy)",
+      "kind": "lemmy",
+      "input": "!formula1@lemmy.world",
+      "site_url": "https://lemmy.world/c/formula1",
+      "interests": [
+        "motorsport"
+      ],
+      "tags": [
+        "f1",
+        "community"
+      ],
+      "description": "F1 discussion.",
+      "posts_per_week": 18.5
+    },
+    {
+      "id": "guardian-football",
+      "title": "The Guardian: Football",
+      "kind": "rss",
+      "input": "https://www.theguardian.com/football/rss",
+      "site_url": "https://www.theguardian.com/football",
+      "interests": [
+        "football-soccer"
+      ],
+      "tags": [
+        "premier-league",
+        "world-football"
+      ],
+      "description": "Football reporting and analysis.",
+      "posts_per_week": 11.8
+    },
+    {
+      "id": "bbc-football",
+      "title": "BBC Sport: Football",
+      "kind": "rss",
+      "input": "https://feeds.bbci.co.uk/sport/football/rss.xml",
+      "site_url": "https://www.bbc.co.uk/sport/football",
+      "interests": [
+        "football-soccer"
+      ],
+      "tags": [
+        "premier-league",
+        "news"
+      ],
+      "description": "BBC football coverage.",
+      "posts_per_week": 17.5
+    },
+    {
+      "id": "tifo-football",
+      "title": "Tifo Football",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCGYYNGmyhZ_kwBF_lqqXdAQ",
+      "site_url": "https://www.youtube.com/@TifoFootball_",
+      "interests": [
+        "football-soccer"
+      ],
+      "tags": [
+        "tactics",
+        "explainers"
+      ],
+      "description": "Illustrated football tactics and stories.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "football-weekly",
+      "title": "Football Weekly (The Guardian)",
+      "kind": "podcast",
+      "input": "https://www.theguardian.com/football/series/footballweekly/podcast.xml",
+      "site_url": "https://www.theguardian.com/football/series/footballweekly",
+      "interests": [
+        "football-soccer"
+      ],
+      "tags": [
+        "podcast",
+        "comedy"
+      ],
+      "description": "The Guardian's football podcast.",
+      "posts_per_week": 3.0
+    },
+    {
+      "id": "cbs-nba",
+      "title": "CBS Sports: NBA",
+      "kind": "rss",
+      "input": "https://www.cbssports.com/rss/headlines/nba/",
+      "site_url": "https://www.cbssports.com/nba/",
+      "interests": [
+        "basketball"
+      ],
+      "tags": [
+        "nba",
+        "news"
+      ],
+      "description": "NBA headlines.",
+      "posts_per_week": 9.0
+    },
+    {
+      "id": "espn-nba",
+      "title": "ESPN: NBA",
+      "kind": "rss",
+      "input": "https://www.espn.com/espn/rss/nba/news",
+      "site_url": "https://www.espn.com/nba/",
+      "interests": [
+        "basketball"
+      ],
+      "tags": [
+        "nba",
+        "news"
+      ],
+      "description": "NBA news.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "lemmy-nba",
+      "title": "NBA (Lemmy)",
+      "kind": "lemmy",
+      "input": "!nba@lemmy.world",
+      "site_url": "https://lemmy.world/c/nba",
+      "interests": [
+        "basketball"
+      ],
+      "tags": [
+        "nba",
+        "community"
+      ],
+      "description": "NBA discussion.",
+      "posts_per_week": 11.0
+    },
+    {
+      "id": "cyclingnews",
+      "title": "Cyclingnews",
+      "kind": "rss",
+      "input": "https://www.cyclingnews.com/feeds.xml",
+      "site_url": "https://www.cyclingnews.com/",
+      "interests": [
+        "cycling",
+        "sports"
+      ],
+      "tags": [
+        "racing",
+        "pro-cycling"
+      ],
+      "description": "Pro cycling news and race coverage.",
+      "posts_per_week": 12.5
+    },
+    {
+      "id": "gcn",
+      "title": "GCN",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCuTaETsuCOkJ0H_GAztWt0Q",
+      "site_url": "https://www.youtube.com/@gcn",
+      "interests": [
+        "cycling"
+      ],
+      "tags": [
+        "road-cycling",
+        "tips"
+      ],
+      "description": "Global Cycling Network: tips, tech and racing.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "defector",
+      "title": "Defector",
+      "kind": "rss",
+      "input": "https://defector.com/feed",
+      "site_url": "https://defector.com/",
+      "interests": [
+        "sports",
+        "essays-culture"
+      ],
+      "tags": [
+        "writing",
+        "culture"
+      ],
+      "description": "Worker-owned sports and culture writing.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "bbc-sport",
+      "title": "BBC Sport",
+      "kind": "rss",
+      "input": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "site_url": "https://www.bbc.co.uk/sport",
+      "interests": [
+        "sports"
+      ],
+      "tags": [
+        "world",
+        "news"
+      ],
+      "description": "Sport from around the world.",
+      "posts_per_week": 13.0
+    },
+    {
+      "id": "lemmy-sports",
+      "title": "Sports (Lemmy)",
+      "kind": "lemmy",
+      "input": "!sports@lemmy.world",
+      "site_url": "https://lemmy.world/c/sports",
+      "interests": [
+        "sports"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "General sports discussion.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "aftermath",
+      "title": "Aftermath",
+      "kind": "rss",
+      "input": "https://aftermath.site/rss/",
+      "site_url": "https://aftermath.site/",
+      "interests": [
+        "video-games"
+      ],
+      "tags": [
+        "culture",
+        "independent"
+      ],
+      "description": "Worker-owned games journalism.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "rock-paper-shotgun",
+      "title": "Rock Paper Shotgun",
+      "kind": "rss",
+      "input": "https://www.rockpapershotgun.com/feed",
+      "site_url": "https://www.rockpapershotgun.com/",
+      "interests": [
+        "video-games"
+      ],
+      "tags": [
+        "pc-gaming",
+        "reviews"
+      ],
+      "description": "PC gaming news and reviews.",
+      "posts_per_week": 25.0
+    },
+    {
+      "id": "game-developer",
+      "title": "Game Developer",
+      "kind": "rss",
+      "input": "https://www.gamedeveloper.com/rss.xml",
+      "site_url": "https://www.gamedeveloper.com/",
+      "interests": [
+        "video-games",
+        "programming"
+      ],
+      "tags": [
+        "game-design",
+        "industry"
+      ],
+      "description": "The craft and business of making games.",
+      "posts_per_week": 12.2
+    },
+    {
+      "id": "game-makers-toolkit",
+      "title": "Game Maker's Toolkit",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCqJ-Xo29CKyLTjn6z2XwYAw",
+      "site_url": "https://www.youtube.com/@GMTK",
+      "interests": [
+        "video-games"
+      ],
+      "tags": [
+        "game-design",
+        "analysis"
+      ],
+      "description": "How game design works.",
+      "posts_per_week": 0.2
+    },
+    {
+      "id": "lemmy-games",
+      "title": "Games (Lemmy)",
+      "kind": "lemmy",
+      "input": "!games@lemmy.world",
+      "site_url": "https://lemmy.world/c/games",
+      "interests": [
+        "video-games"
+      ],
+      "tags": [
+        "community",
+        "discussion"
+      ],
+      "description": "Video game news and discussion.",
+      "posts_per_week": 49.6
+    },
+    {
+      "id": "godot-engine",
+      "title": "Godot Engine",
+      "kind": "mastodon",
+      "input": "@godotengine@mastodon.gamedev.place",
+      "site_url": "https://mastodon.gamedev.place/@godotengine",
+      "interests": [
+        "video-games",
+        "programming"
+      ],
+      "tags": [
+        "game-engine",
+        "open-source"
+      ],
+      "description": "The open-source Godot game engine.",
+      "posts_per_week": 3.0
+    },
+    {
+      "id": "shut-up-sit-down",
+      "title": "Shut Up & Sit Down",
+      "kind": "rss",
+      "input": "https://www.shutupandsitdown.com/feed/",
+      "site_url": "https://www.shutupandsitdown.com/",
+      "interests": [
+        "board-games"
+      ],
+      "tags": [
+        "reviews",
+        "tabletop"
+      ],
+      "description": "Hilarious, honest board game reviews.",
+      "posts_per_week": 0.3
+    },
+    {
+      "id": "meeple-mountain",
+      "title": "Meeple Mountain",
+      "kind": "rss",
+      "input": "https://www.meeplemountain.com/feed/",
+      "site_url": "https://www.meeplemountain.com/",
+      "interests": [
+        "board-games"
+      ],
+      "tags": [
+        "reviews",
+        "tabletop"
+      ],
+      "description": "Board game reviews and features.",
+      "posts_per_week": 3.2
+    },
+    {
+      "id": "jamey-stegmaier",
+      "title": "Jamey Stegmaier's Newsletter",
+      "kind": "rss",
+      "input": "https://jamey.substack.com/feed",
+      "site_url": "https://jamey.substack.com/",
+      "interests": [
+        "board-games",
+        "design"
+      ],
+      "tags": [
+        "game-design",
+        "newsletter"
+      ],
+      "description": "A game designer on design and publishing.",
+      "posts_per_week": 1.5
+    },
+    {
+      "id": "chess-com-news",
+      "title": "Chess.com News",
+      "kind": "rss",
+      "input": "https://www.chess.com/rss/news",
+      "site_url": "https://www.chess.com/news",
+      "interests": [
+        "chess"
+      ],
+      "tags": [
+        "tournaments",
+        "news"
+      ],
+      "description": "Chess news and tournament reports.",
+      "posts_per_week": 6.2
+    },
+    {
+      "id": "lichess-blog",
+      "title": "Lichess Blog",
+      "kind": "rss",
+      "input": "https://lichess.org/@/Lichess/blog.atom",
+      "site_url": "https://lichess.org/@/Lichess/blog",
+      "interests": [
+        "chess",
+        "linux-open-source"
+      ],
+      "tags": [
+        "open-source",
+        "updates"
+      ],
+      "description": "News from the free, open-source chess server.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "gothamchess",
+      "title": "GothamChess",
+      "kind": "youtube",
+      "input": "https://www.youtube.com/channel/UCQHX6ViZmPsWiYSFAyS0a3Q",
+      "site_url": "https://www.youtube.com/@GothamChess",
+      "interests": [
+        "chess"
+      ],
+      "tags": [
+        "recaps",
+        "lessons"
+      ],
+      "description": "Entertaining chess recaps and lessons.",
+      "posts_per_week": 3.8
+    },
+    {
+      "id": "xkcd",
+      "title": "xkcd",
+      "kind": "rss",
+      "input": "https://xkcd.com/atom.xml",
+      "site_url": "https://xkcd.com/",
+      "interests": [
+        "comics-humor",
+        "science"
+      ],
+      "tags": [
+        "webcomic",
+        "nerdy"
+      ],
+      "description": "A webcomic of romance, sarcasm, math and language.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "smbc",
+      "title": "Saturday Morning Breakfast Cereal",
+      "kind": "rss",
+      "input": "https://www.smbc-comics.com/comic/rss",
+      "site_url": "https://www.smbc-comics.com/",
+      "interests": [
+        "comics-humor",
+        "science"
+      ],
+      "tags": [
+        "webcomic",
+        "nerdy"
+      ],
+      "description": "Daily nerdy webcomic.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "existential-comics",
+      "title": "Existential Comics",
+      "kind": "rss",
+      "input": "https://existentialcomics.com/rss.xml",
+      "site_url": "https://existentialcomics.com/",
+      "interests": [
+        "comics-humor",
+        "essays-culture"
+      ],
+      "tags": [
+        "webcomic",
+        "philosophy"
+      ],
+      "description": "A philosophy comic about the inevitable anguish of living.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "questionable-content",
+      "title": "Questionable Content",
+      "kind": "rss",
+      "input": "https://www.questionablecontent.net/QCRSS.xml",
+      "site_url": "https://www.questionablecontent.net/",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "webcomic",
+        "slice-of-life"
+      ],
+      "description": "Long-running slice-of-life webcomic.",
+      "posts_per_week": 5.0
+    },
+    {
+      "id": "dinosaur-comics",
+      "title": "Dinosaur Comics",
+      "kind": "rss",
+      "input": "https://www.qwantz.com/rssfeed.php",
+      "site_url": "https://www.qwantz.com/",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "webcomic",
+        "absurd"
+      ],
+      "description": "Same six panels, different dinosaur thoughts.",
+      "posts_per_week": 2.2
+    },
+    {
+      "id": "poorly-drawn-lines",
+      "title": "Poorly Drawn Lines",
+      "kind": "rss",
+      "input": "https://poorlydrawnlines.com/feed/",
+      "site_url": "https://poorlydrawnlines.com/",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "webcomic",
+        "absurd"
+      ],
+      "description": "Absurd, gentle webcomic.",
+      "posts_per_week": 0.9
+    },
+    {
+      "id": "wait-wait",
+      "title": "Wait Wait... Don't Tell Me!",
+      "kind": "podcast",
+      "input": "https://feeds.npr.org/344098539/podcast.xml",
+      "site_url": "https://www.npr.org/programs/wait-wait-dont-tell-me/",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "quiz",
+        "comedy"
+      ],
+      "description": "NPR's news quiz show.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "lemmy-comicstrips",
+      "title": "Comic Strips (Lemmy)",
+      "kind": "lemmy",
+      "input": "!comicstrips@lemmy.world",
+      "site_url": "https://lemmy.world/c/comicstrips",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "comics",
+        "community"
+      ],
+      "description": "Comic strips shared daily.",
+      "posts_per_week": 12.2
+    },
+    {
+      "id": "xkcd-bsky",
+      "title": "xkcd (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/xkcd.com",
+      "site_url": "https://bsky.app/profile/xkcd.com",
+      "interests": [
+        "comics-humor"
+      ],
+      "tags": [
+        "webcomic",
+        "nerdy"
+      ],
+      "description": "xkcd comics on Bluesky.",
+      "posts_per_week": 3.5
+    },
+    {
+      "id": "the-trek",
+      "title": "The Trek",
+      "kind": "rss",
+      "input": "https://thetrek.co/feed/",
+      "site_url": "https://thetrek.co/",
+      "interests": [
+        "outdoors-hiking"
+      ],
+      "tags": [
+        "thru-hiking",
+        "backpacking"
+      ],
+      "description": "Thru-hiking and backpacking stories and advice.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "section-hiker",
+      "title": "SectionHiker",
+      "kind": "rss",
+      "input": "https://sectionhiker.com/feed/",
+      "site_url": "https://sectionhiker.com/",
+      "interests": [
+        "outdoors-hiking"
+      ],
+      "tags": [
+        "backpacking",
+        "gear"
+      ],
+      "description": "Backpacking skills and gear reviews.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "adventure-journal",
+      "title": "Adventure Journal",
+      "kind": "rss",
+      "input": "https://www.adventure-journal.com/feed/",
+      "site_url": "https://www.adventure-journal.com/",
+      "interests": [
+        "outdoors-hiking"
+      ],
+      "tags": [
+        "adventure",
+        "stories"
+      ],
+      "description": "Outdoor stories and culture.",
+      "posts_per_week": 2.5
+    },
+    {
+      "id": "andrew-skurka",
+      "title": "Andrew Skurka",
+      "kind": "rss",
+      "input": "https://andrewskurka.com/feed/",
+      "site_url": "https://andrewskurka.com/",
+      "interests": [
+        "outdoors-hiking"
+      ],
+      "tags": [
+        "backpacking",
+        "skills"
+      ],
+      "description": "Backpacking technique and gear from a long-distance hiker.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "lemmy-hiking",
+      "title": "Hiking (Lemmy)",
+      "kind": "lemmy",
+      "input": "!hiking@lemmy.world",
+      "site_url": "https://lemmy.world/c/hiking",
+      "interests": [
+        "outdoors-hiking"
+      ],
+      "tags": [
+        "community",
+        "trails"
+      ],
+      "description": "Trail reports and photos.",
+      "posts_per_week": 0.5
+    },
+    {
+      "id": "cycling-weekly",
+      "title": "Cycling Weekly",
+      "kind": "rss",
+      "input": "https://www.cyclingweekly.com/feeds.xml",
+      "site_url": "https://www.cyclingweekly.com/",
+      "interests": [
+        "cycling"
+      ],
+      "tags": [
+        "road-cycling",
+        "racing"
+      ],
+      "description": "Road cycling news, racing and riding advice.",
+      "posts_per_week": 34.9
+    },
+    {
+      "id": "gardenista",
+      "title": "Gardenista",
+      "kind": "rss",
+      "input": "https://www.gardenista.com/feed/",
+      "site_url": "https://www.gardenista.com/",
+      "interests": [
+        "gardening",
+        "design"
+      ],
+      "tags": [
+        "garden-design",
+        "plants"
+      ],
+      "description": "Garden design and outdoor living.",
+      "posts_per_week": 7.2
+    },
+    {
+      "id": "peter-follansbee",
+      "title": "Peter Follansbee",
+      "kind": "rss",
+      "input": "https://pfollansbee.wordpress.com/feed/",
+      "site_url": "https://pfollansbee.wordpress.com/",
+      "interests": [
+        "woodworking"
+      ],
+      "tags": [
+        "green-woodworking",
+        "carving"
+      ],
+      "description": "Green woodworking, joined chests and spoon carving.",
+      "posts_per_week": 0.2
+    },
+    {
+      "id": "mortise-and-tenon",
+      "title": "Mortise & Tenon Magazine",
+      "kind": "rss",
+      "input": "https://www.mortiseandtenonmag.com/blogs/blog.atom",
+      "site_url": "https://www.mortiseandtenonmag.com/",
+      "interests": [
+        "woodworking",
+        "history"
+      ],
+      "tags": [
+        "hand-tools",
+        "pre-industrial"
+      ],
+      "description": "Pre-industrial furniture craft and hand tools.",
+      "posts_per_week": 0.6
+    },
+    {
+      "id": "lemmy-ca-woodworking",
+      "title": "Woodworking (lemmy.ca)",
+      "kind": "lemmy",
+      "input": "!woodworking@lemmy.ca",
+      "site_url": "https://lemmy.ca/c/woodworking",
+      "interests": [
+        "woodworking"
+      ],
+      "tags": [
+        "community",
+        "projects"
+      ],
+      "description": "Woodworkers sharing projects on lemmy.ca.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "young-house-love",
+      "title": "Young House Love",
+      "kind": "rss",
+      "input": "https://www.younghouselove.com/feed/",
+      "site_url": "https://www.younghouselove.com/",
+      "interests": [
+        "diy-home"
+      ],
+      "tags": [
+        "renovation",
+        "decor"
+      ],
+      "description": "A couple's DIY home renovation projects.",
+      "posts_per_week": 0.8
+    },
+    {
+      "id": "apartment-therapy",
+      "title": "Apartment Therapy",
+      "kind": "rss",
+      "input": "https://www.apartmenttherapy.com/main.rss",
+      "site_url": "https://www.apartmenttherapy.com/",
+      "interests": [
+        "diy-home",
+        "design"
+      ],
+      "tags": [
+        "interiors",
+        "small-spaces"
+      ],
+      "description": "Home design, organizing and small-space living.",
+      "posts_per_week": 46.0
+    },
+    {
+      "id": "joe-posnanski",
+      "title": "JoeBlogs (Joe Posnanski)",
+      "kind": "rss",
+      "input": "https://www.joeposnanski.com/feed",
+      "site_url": "https://joeposnanski.substack.com/",
+      "interests": [
+        "sports",
+        "essays-culture"
+      ],
+      "tags": [
+        "baseball",
+        "writing"
+      ],
+      "description": "Joe Posnanski's sports writing, mostly baseball.",
+      "posts_per_week": 4.2
+    },
+    {
+      "id": "space-biff",
+      "title": "Space-Biff!",
+      "kind": "rss",
+      "input": "https://spacebiff.com/feed/",
+      "site_url": "https://spacebiff.com/",
+      "interests": [
+        "board-games"
+      ],
+      "tags": [
+        "reviews",
+        "criticism"
+      ],
+      "description": "Sharp, funny board game criticism.",
+      "posts_per_week": 2.0
+    },
+    {
+      "id": "opinionated-gamers",
+      "title": "The Opinionated Gamers",
+      "kind": "rss",
+      "input": "https://opinionatedgamers.com/feed/",
+      "site_url": "https://opinionatedgamers.com/",
+      "interests": [
+        "board-games"
+      ],
+      "tags": [
+        "reviews",
+        "group-opinions"
+      ],
+      "description": "Board game reviews from a group of seasoned players.",
+      "posts_per_week": 8.9
+    },
+    {
+      "id": "bsky-board-games-feed",
+      "title": "Board Games (Bluesky)",
+      "kind": "bluesky",
+      "input": "https://bsky.app/profile/did:plc:tq63ejyvsrbregvymiovgruf/feed/aaadelaqiglj6",
+      "site_url": "https://bsky.app/profile/did:plc:tq63ejyvsrbregvymiovgruf/feed/aaadelaqiglj6",
+      "interests": [
+        "board-games"
+      ],
+      "tags": [
+        "community",
+        "tabletop"
+      ],
+      "description": "Board game talk from across Bluesky, by designer Gil Hova.",
+      "posts_per_week": 210.0
+    },
+    {
+      "id": "of-dollars-and-data",
+      "title": "Of Dollars And Data",
+      "kind": "rss",
+      "input": "https://ofdollarsanddata.com/feed/",
+      "site_url": "https://ofdollarsanddata.com/",
+      "interests": [
+        "personal-finance"
+      ],
+      "tags": [
+        "investing",
+        "data"
+      ],
+      "description": "Nick Maggiulli on investing, with data.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "humble-dollar",
+      "title": "HumbleDollar",
+      "kind": "rss",
+      "input": "https://humbledollar.com/feed/",
+      "site_url": "https://humbledollar.com/",
+      "interests": [
+        "personal-finance"
+      ],
+      "tags": [
+        "retirement",
+        "community"
+      ],
+      "description": "Plain-spoken personal finance from many contributors.",
+      "posts_per_week": 20.9
+    },
+    {
+      "id": "climate-brink",
+      "title": "The Climate Brink",
+      "kind": "rss",
+      "input": "https://www.theclimatebrink.com/feed",
+      "site_url": "https://www.theclimatebrink.com/",
+      "interests": [
+        "climate-energy",
+        "science"
+      ],
+      "tags": [
+        "climate-science",
+        "data"
+      ],
+      "description": "Climate scientists explain the latest data.",
+      "posts_per_week": 1.0
+    },
+    {
+      "id": "crimereads",
+      "title": "CrimeReads",
+      "kind": "rss",
+      "input": "https://crimereads.com/feed/",
+      "site_url": "https://crimereads.com/",
+      "interests": [
+        "books"
+      ],
+      "tags": [
+        "crime-fiction",
+        "mystery"
+      ],
+      "description": "Crime fiction, true crime writing and mysteries.",
+      "posts_per_week": 8.4
+    },
+    {
+      "id": "swissmiss",
+      "title": "swissmiss",
+      "kind": "rss",
+      "input": "https://www.swiss-miss.com/feed",
+      "site_url": "https://www.swiss-miss.com/",
+      "interests": [
+        "design"
+      ],
+      "tags": [
+        "inspiration",
+        "links"
+      ],
+      "description": "Tina Roth Eisenberg's daily design finds.",
+      "posts_per_week": 1.2
+    }
+  ]
+}

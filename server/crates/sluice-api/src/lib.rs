@@ -14,6 +14,7 @@ mod channels_api;
 mod content;
 mod curation;
 mod digests_api;
+mod discover_api;
 mod error;
 mod events;
 mod greader;
@@ -141,6 +142,8 @@ mod tests_channels;
 mod tests_content;
 #[cfg(test)]
 mod tests_digests;
+#[cfg(test)]
+mod tests_discover;
 #[cfg(test)]
 mod tests_events;
 #[cfg(test)]
