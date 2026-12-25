@@ -23,6 +23,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
+/// (product type, media, caption, likes, comments).
+type FakePost<'a> = (&'a str, Vec<Value>, &'a str, u64, u64);
+
 #[derive(Clone)]
 struct Fake {
     base: String,
@@ -52,95 +55,94 @@ impl Fake {
 
     fn instagram(&self, handle: &str) -> Value {
         let t = now();
-        let (name, avatar, posts): (&str, &str, Vec<(&str, Vec<Value>, &str, u64, u64)>) =
-            match handle {
-                "natgeo" => (
-                    "National Geographic",
-                    "avatar-natgeo.png",
-                    vec![
-                        (
-                            "carousel_container",
-                            vec![
-                                self.photo("img08.jpg", 1279, 851),
-                                self.photo("img09.jpg", 1279, 851),
-                                self.photo("img10.jpg", 1279, 851),
-                            ],
-                            "Earth at night, seen from the station. Photos by @nasa astronauts #earth #photography",
-                            640_000,
-                            2100,
-                        ),
-                        (
-                            "feed",
-                            vec![self.photo("img13.jpg", 1280, 853)],
-                            "Launch day at the Cape. #rocket",
-                            410_000,
-                            900,
-                        ),
-                        (
-                            "clips",
-                            vec![self.video("cover8.jpg", "vid8.mp4", 6.0)],
-                            "Sixty seconds over the Sahara (well, six) #reels",
-                            1_200_000,
-                            5400,
-                        ),
-                    ],
-                ),
-                _ => (
-                    "NASA",
-                    "avatar-nasa.png",
-                    vec![
-                        (
-                            "carousel_container",
-                            vec![
-                                self.photo("img01.jpg", 1280, 741),
-                                self.photo("img02.jpg", 1280, 734),
-                                self.photo("img03.jpg", 1280, 853),
-                            ],
-                            "Webb's first full-colour images, three years on. Swipe for the Cosmic Cliffs, Stephan's Quintet and the Southern Ring. #JWST #Webb with @esa and @csa_asc",
-                            2_100_000,
-                            10_400,
-                        ),
-                        (
-                            "feed",
-                            vec![self.photo("img07.jpg", 1280, 1280)],
-                            "The Eagle Nebula in infrared, by our WISE mission. #nebula",
-                            980_000,
-                            3_100,
-                        ),
-                        (
-                            "clips",
-                            vec![self.video("cover1.jpg", "vid1.mp4", 6.0)],
-                            "Fly into the Cosmic Cliffs 🌌 #JWST",
-                            3_400_000,
-                            21_000,
-                        ),
-                        (
-                            "feed",
-                            vec![self.photo("img05.jpg", 1280, 824)],
-                            "JWST's view of a galaxy group, deep field edition.",
-                            760_000,
-                            1_900,
-                        ),
-                        (
-                            "carousel_container",
-                            vec![
-                                self.photo("img11.jpg", 1279, 851),
-                                self.photo("img12.jpg", 1280, 853),
-                            ],
-                            "Aboard the @iss: cameras ready for Earth observation #ISS",
-                            540_000,
-                            1_200,
-                        ),
-                        (
-                            "feed",
-                            vec![self.photo("img06.jpg", 1280, 716)],
-                            "Three of our infrared telescopes, one view. Which is your favourite?",
-                            610_000,
-                            4_800,
-                        ),
-                    ],
-                ),
-            };
+        let (name, avatar, posts): (&str, &str, Vec<FakePost>) = match handle {
+            "natgeo" => (
+                "National Geographic",
+                "avatar-natgeo.png",
+                vec![
+                    (
+                        "carousel_container",
+                        vec![
+                            self.photo("img08.jpg", 1279, 851),
+                            self.photo("img09.jpg", 1279, 851),
+                            self.photo("img10.jpg", 1279, 851),
+                        ],
+                        "Earth at night, seen from the station. Photos by @nasa astronauts #earth #photography",
+                        640_000,
+                        2100,
+                    ),
+                    (
+                        "feed",
+                        vec![self.photo("img13.jpg", 1280, 853)],
+                        "Launch day at the Cape. #rocket",
+                        410_000,
+                        900,
+                    ),
+                    (
+                        "clips",
+                        vec![self.video("cover8.jpg", "vid8.mp4", 6.0)],
+                        "Sixty seconds over the Sahara (well, six) #reels",
+                        1_200_000,
+                        5400,
+                    ),
+                ],
+            ),
+            _ => (
+                "NASA",
+                "avatar-nasa.png",
+                vec![
+                    (
+                        "carousel_container",
+                        vec![
+                            self.photo("img01.jpg", 1280, 741),
+                            self.photo("img02.jpg", 1280, 734),
+                            self.photo("img03.jpg", 1280, 853),
+                        ],
+                        "Webb's first full-colour images, three years on. Swipe for the Cosmic Cliffs, Stephan's Quintet and the Southern Ring. #JWST #Webb with @esa and @csa_asc",
+                        2_100_000,
+                        10_400,
+                    ),
+                    (
+                        "feed",
+                        vec![self.photo("img07.jpg", 1280, 1280)],
+                        "The Eagle Nebula in infrared, by our WISE mission. #nebula",
+                        980_000,
+                        3_100,
+                    ),
+                    (
+                        "clips",
+                        vec![self.video("cover1.jpg", "vid1.mp4", 6.0)],
+                        "Fly into the Cosmic Cliffs 🌌 #JWST",
+                        3_400_000,
+                        21_000,
+                    ),
+                    (
+                        "feed",
+                        vec![self.photo("img05.jpg", 1280, 824)],
+                        "JWST's view of a galaxy group, deep field edition.",
+                        760_000,
+                        1_900,
+                    ),
+                    (
+                        "carousel_container",
+                        vec![
+                            self.photo("img11.jpg", 1279, 851),
+                            self.photo("img12.jpg", 1280, 853),
+                        ],
+                        "Aboard the @iss: cameras ready for Earth observation #ISS",
+                        540_000,
+                        1_200,
+                    ),
+                    (
+                        "feed",
+                        vec![self.photo("img06.jpg", 1280, 716)],
+                        "Three of our infrared telescopes, one view. Which is your favourite?",
+                        610_000,
+                        4_800,
+                    ),
+                ],
+            ),
+        };
         let posts: Vec<Value> = posts
             .into_iter()
             .enumerate()
