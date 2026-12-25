@@ -2655,7 +2655,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "sluice-ai"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "ammonia",
  "axum",
@@ -2677,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-api"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2705,7 +2705,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-cards"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2723,7 +2723,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-channels"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "axum",
  "chrono",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-compose"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "proptest",
  "serde",
@@ -2750,7 +2750,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "argon2",
  "base64 0.23.1",
@@ -2763,7 +2763,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-discover"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "serde",
  "serde_json",
@@ -2773,7 +2773,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-events"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "ammonia",
  "chrono",
@@ -2793,7 +2793,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-net"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "axum",
  "http",
@@ -2807,7 +2807,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-server"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "anyhow",
  "axum",
@@ -2825,7 +2825,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-sources"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "ammonia",
  "axum",
@@ -2857,7 +2857,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-store"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "chrono",
  "serde",
