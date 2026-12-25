@@ -733,13 +733,13 @@ failures included) is a row of usage: broker, SKU, purpose (`poll`,
    {"id": "anyapi", "name": "AnyAPI", "homepage": "https://getanyapi.com",
     "signup_url": "https://getanyapi.com/sign-up", "docs_url": "…", "key_help": "…",
     "billing": "paid", "pricing": "Prepaid wallet, …",
-    "allowance": {"one_time_usd": {"usd": 0.1}}, "usd_per_record": null,
+    "allowance": {"type": "one_time_usd", "usd": 0.1}, "usd_per_record": null,
     "capabilities": [{"platform": "instagram", "operation": "user_posts", "sku": "instagram.user_posts", "est_cost_usd": 0.0032, "items_per_call": 12}, …],
     "key_set": true,
     "usage": {"calls": 12, "errors": 0, "items": 140, "records": 0, "cost_usd": 0.0312},
     "record_cap": null, "records_left": null},
    {"id": "brightdata", "billing": "free_tier",
-    "allowance": {"records_per_month": {"records": 5000}}, "usd_per_record": 0.0015,
+    "allowance": {"type": "records_per_month", "records": 5000}, "usd_per_record": 0.0015,
     "key_set": false, "record_cap": 4500, "records_left": 4500, …}],
  "platforms": [{"platform": "instagram", "name": "Instagram", "broker": "anyapi", "preference": "auto", "offered_by": ["anyapi"]}, …]}
 ```
@@ -848,7 +848,7 @@ A channel's own `interval_hours` is kept. `GET /brokers/plan`:
 
 ```json
 {"broker": "brightdata", "broker_name": "Bright Data", "billing": "free_tier",
- "plan": {"budget": {"pricing": "records", "monthly": 4500, "used": 0, "allowance": 5000},
+ "plan": {"budget": {"pricing": {"unit": "records"}, "monthly": 4500, "used": 0, "allowance": 5000},
           "channels": [{"channel_id": 7, "label": "r/news top of the day", "requested_limit": 300, "requested_interval_hours": 24,
                         "limit": 147, "interval_hours": 24, "requested_monthly": 9132, "monthly": 4475, "monthly_posts": 4475,
                         "paused": false, "note": "Asked for the top 300 daily (≈9,132 posts a month); planned the top 147 daily (≈4,475 posts)"}],
@@ -858,7 +858,7 @@ A channel's own `interval_hours` is kept. `GET /brokers/plan`:
 
 `POST /brokers/plan {spec}` shows the same with a channel being added, so
 a client can show the projection before subscribing. With a paid
-provider the budget is dollars (`{"pricing": {"usd_per_page": …}}`, the
+provider the budget is dollars (`{"pricing": {"unit": "usd_per_page", "usd_per_page": …, "page_size": 100}}`, the
 monthly spend cap). Polls follow the plan (a paused channel's error says
 so); the record and spend caps hold whatever the plan says.
 
