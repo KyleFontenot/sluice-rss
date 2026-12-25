@@ -808,15 +808,19 @@ Entries: Instagram and TikTok posts are social posts (no title; author
 Their `extra`:
 
 ```json
-{"type": "instagram_post", "media": [{"type": "photo", "url": "/api/v1/media/…", "width": 1080, "height": 1350},
-                                     {"type": "video", "url": "/api/v1/media/…", "video_url": "https://…", "video_remote": true, "video_expires_at": "…"}],
- "likes": 5000, "comments": 40, "views": null, "product_type": "carousel_container", "verified": true,
- "hashtags": ["JWST"], "sound": null, "duration_seconds": null}
-{"type": "tiktok_video", "cover": "/api/v1/media/…", "video_url": "/api/v1/media/…", "width": 720, "height": 1280,
- "views": 9400000, "likes": …, "comments": …, "shares": …, "saves": …, "sound": {"title": "Clair de Lune", "author": "…"}, "pinned": false, "verified": true}
-{"type": "reddit_post", "subreddit": "space", "score": 18000, "comments": 900, "upvote_ratio": 0.97, "flair": "Image",
- "author": "u/…", "permalink": "https://www.reddit.com/r/space/comments/…", "link_url": null,
- "media": [{"type": "photo", "url": "/api/v1/media/…"}]}
+{"type": "instagram_post", "id": "…", "shortcode": "…", "username": "nasa", "display_name": "NASA", "verified": true,
+ "product_type": "carousel_container", "is_reel": false,
+ "media": [{"type": "photo", "url": "/api/v1/media/…", "video_url": null, "width": 1080, "height": 1350, "duration": null},
+           {"type": "video", "url": "/api/v1/media/…", "video_url": "https://…", "video_remote": true, "video_expires_at": "…"}],
+ "likes": 5000, "comments": 40, "views": null, "hashtags": ["JWST"], "mentions": [], "tagged_users": [],
+ "pinned": false, "duration": null, "alt_text": null, "sound": null}
+{"type": "tiktok_video", "id": "…", "username": "nasa", "display_name": "NASA", "verified": true,
+ "cover": "/api/v1/media/…", "video_url": "/api/v1/media/…", "duration": 6,
+ "views": 9400000, "likes": …, "comments": …, "shares": …, "saves": …,
+ "sound": {"title": "Clair de Lune", "author": "NASA"}, "pinned": false, "hashtags": []}
+{"type": "reddit_post", "id": "…", "subreddit": "space", "subscribers": 26000000, "flair": "Image",
+ "score": 18000, "upvote_ratio": 0.97, "num_comments": 900, "permalink": "https://www.reddit.com/r/space/comments/…",
+ "link_url": null, "domain": null, "selftext": "…", "media": [{"type": "photo", "url": "/api/v1/media/…", …}]}
 ```
 
 Captions become HTML with `#hashtags` and `@mentions` linked to the
