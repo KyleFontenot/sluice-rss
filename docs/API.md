@@ -386,7 +386,9 @@ always act on the config.
 | `rss` | (null) | a feed document; fetched with conditional GET as always |
 | `website` | `{url}` | a page without a feed: each poll looks for new article links on it; every new entry gets its article fetched (full text) |
 | `lemmy` | `{instance, target: {type: "community", name} or {type: "user", name}, sort?: "hot"/"active"/"new"/"top_day"/"top_week"/"top_month", min_score?, include_nsfw?}` | see [Lemmy](#lemmy) |
-| `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?}` | set aside: can't be added, existing channels aren't polled; see [Reddit](#reddit) |
+| `reddit` | `{target: {type: "subreddit" or "user", name}, sort: "hot"/"new"/"rising"/"top", min_score?, broker?, timeframe?: "hour"/"day"/"week"/"month"/"year"/"all", limit?, interval_hours?}` | read through a [data provider](#data-providers) (`broker` set; subreddits only); without one, set aside: can't be added, existing channels aren't polled; see [Reddit](#reddit) |
+| `instagram` | `{handle, broker?, interval_hours?}` | a public account's posts and reels, read through a [data provider](#data-providers) |
+| `tiktok` | `{handle, broker?, interval_hours?}` | a public account's videos, read through a [data provider](#data-providers) |
 | `youtube` | `{target: {type: "channel", id} or {type: "playlist", id}, include_shorts?}` (handles are resolved to a channel id) | only the last 15 videos are available. `include_shorts: false` keeps Shorts in the Filtered bin (see [YouTube videos](#youtube-videos)); absent means true |
 | `github` | `{owner, repo, track: {type: "releases"} or {type: "tags"} or {type: "commits", branch?}}` | |
 | `hackernews` | `{list: "front"/"newest"/"best"/"show"/"ask", min_score?}` | `min_score`: stories that reached that many points (front: within 48 h) |
@@ -633,8 +635,9 @@ the channel.
 ### Reddit
 
 Reddit closed its RSS feeds (November 13, 2026) and its public API to
-unregistered apps, so Sluice has set Reddit aside (until after 1.0, when a
-paid-key option may bring it back):
+unregistered apps. Subreddits can be read again through a
+[data provider](#data-providers) with your own key; without one, Reddit
+stays set aside as follows:
 
 - `POST /channels/lookup` still recognises Reddit input but leaves it out of
   `candidates` and explains it in `notice`, with Lemmy communities of the
@@ -652,6 +655,229 @@ paid-key option may bring it back):
   app" client id, and the server keeps its Reddit fetcher (JSON, RSS and
   app-only OAuth) compiled and tested, but nothing uses them while Reddit is
   set aside.
+
+With a data provider for Reddit (Bright Data's free tier, or AnyAPI):
+
+- `/channels/lookup` returns subreddit candidates with `broker: "auto"` in
+  their config and a `provider` object, and `notice` is null; a set-aside
+  channel of the same subreddit comes back as `subscribed_channel_id`.
+- `POST /channels/{id}/reactivate` turns a set-aside channel back on (its
+  config gets `broker: "auto"`, its entries stay, it's checked within a
+  minute): `ChannelJson` back, 422 without a provider or for a user (`u/`)
+  channel, which providers don't offer.
+- Polling follows the [budget plan](#the-reddit-budget-plan).
+
+### Data providers
+
+Instagram, TikTok and Reddit have no feeds or open APIs, so Sluice reads
+them through a **data provider** ("broker"): a paid or free-tier service
+that fetches public posts and returns them as JSON. **Each user supplies
+their own key and pays the provider directly** (no key ships with Sluice).
+Sluice calls a provider only for channels the user added, a preview they
+asked for, or the Test key button, always within the caps below. The user
+is responsible for complying with the terms of the provider and of the
+source platforms; `GET /brokers` returns that notice as `notice`.
+
+| Provider | id | Offers | Billing |
+|---|---|---|---|
+| [AnyAPI](https://getanyapi.com) | `anyapi` | Instagram posts and reels, TikTok videos, subreddit posts | prepaid wallet; each call returns its `costUsd`; new accounts get $0.10 once |
+| [Bright Data](https://brightdata.com) (Reddit posts scraper) | `brightdata` | subreddit posts | **free tier**: 5,000 records a month (one record = one post), renewed on the 1st, no card; past it $1.50 per 1,000, which Sluice never uses |
+
+Which provider reads a channel is its config's `broker`: an id, or `auto`
+(the user's choice for that platform, else a free-tier provider, else the
+first with a key). Calls to AnyAPI always carry `max_cost_usd`, the
+smaller of the call's estimate and what is left under the spend cap.
+
+#### Caps
+
+- **Spend cap** (paid providers): `spend_cap_usd`, default **$2** a month
+  for all paid providers together, counted from what the providers report
+  (`costUsd`; the estimate when a call reports nothing). A call whose
+  estimate would pass the cap isn't made.
+- **Record cap** (free tiers): per provider, default 90% of the free
+  allowance (4,500 of Bright Data's 5,000), never above the allowance:
+  Bright Data doesn't stop at the free tier by itself (usage past it is
+  charged, and an unpaid balance suspends the account), so Sluice stops
+  first. A Reddit poll asks for at most the records left.
+- Reaching a cap is the channel's error (`last_error`, e.g. "Monthly
+  data-provider spend cap reached ($1.99 of $2.00): Sluice stops calling
+  paid providers until the 1st, or raise the cap in Settings → Data
+  providers") and the
+  channel's next check is the 1st of next month (00:00 UTC); raising the
+  cap or adding a key checks waiting channels again soon.
+
+Months are calendar months in UTC. Every call (polls, previews, tests,
+failures included) is a row of usage: broker, SKU, purpose (`poll`,
+`preview`, `test`), channel, items returned, records billed, cost.
+
+#### Routes
+
+| Route | |
+|---|---|
+| `GET /brokers` | providers, keys set, caps, this month's usage, the platform → provider choice |
+| `PUT /brokers` | set keys, caps, preferences |
+| `POST /brokers/{id}/test` | check a key: the account (free), then one cheap call |
+| `GET /brokers/usage?limit=50` | this month's totals by provider and the last calls |
+| `GET /brokers/plan` | the [Reddit budget plan](#the-reddit-budget-plan) of the user's channels |
+| `POST /brokers/plan {spec}` | the plan with a Reddit spec (from lookup or preview) added last |
+| `GET /media/{token}` | a [media copy](#media-copies) |
+| `POST /channels/{id}/reactivate` | see [Reddit](#reddit) |
+| `POST /entries/{id}/media/refresh` | poll the entry's channel now (one call) to renew expired media addresses: `{entry, error}` |
+
+`GET /brokers`:
+
+```json
+{"notice": "You supply your own key and pay the provider directly. …",
+ "month": "2026-12", "spend_cap_usd": 2.0, "spent_usd": 0.0312,
+ "brokers": [
+   {"id": "anyapi", "name": "AnyAPI", "homepage": "https://getanyapi.com",
+    "signup_url": "https://getanyapi.com/sign-up", "docs_url": "…", "key_help": "…",
+    "billing": "paid", "pricing": "Prepaid wallet, …",
+    "allowance": {"one_time_usd": {"usd": 0.1}}, "usd_per_record": null,
+    "capabilities": [{"platform": "instagram", "operation": "user_posts", "sku": "instagram.user_posts", "est_cost_usd": 0.0032, "items_per_call": 12}, …],
+    "key_set": true,
+    "usage": {"calls": 12, "errors": 0, "items": 140, "records": 0, "cost_usd": 0.0312},
+    "record_cap": null, "records_left": null},
+   {"id": "brightdata", "billing": "free_tier",
+    "allowance": {"records_per_month": {"records": 5000}}, "usd_per_record": 0.0015,
+    "key_set": false, "record_cap": 4500, "records_left": 4500, …}],
+ "platforms": [{"platform": "instagram", "name": "Instagram", "broker": "anyapi", "preference": "auto", "offered_by": ["anyapi"]}, …]}
+```
+
+Keys are never returned: `key_set` says whether one is stored (they are
+kept like the other integration secrets, in the database).
+
+`PUT /brokers` takes any of (absent keys are left as they are; everything
+is validated before anything changes, 400 otherwise):
+
+```json
+{"keys": {"anyapi": "ak_…", "brightdata": null},
+ "spend_cap_usd": 5,
+ "record_caps": {"brightdata": 3000},
+ "preferences": {"reddit": "brightdata", "instagram": "auto"}}
+```
+
+`null` removes a key or returns a cap to its default. `spend_cap_usd` is
+0–1000; a record cap can't be above the provider's free allowance. Answers
+`GET /brokers`.
+
+`POST /brokers/{id}/test` (409 without a key) reads the account (AnyAPI's
+`/v1/balance`, free; a run-only key can't, which isn't an error; Bright
+Data's free-tier status) and, for AnyAPI, makes the cheapest call there
+is, NASA's Instagram profile (about $0.0002, counted as usage `test`):
+
+```json
+{"ok": true, "broker": "anyapi", "account": {"balance_usd": 4.87, "free_remaining": null, "detail": null},
+ "request": "Instagram profile @nasa", "est_cost_usd": 0.002,
+ "summary": "@nasa (NASA), 97400000 followers", "cost_usd": 0.00023, "items": 1, "provider": "…"}
+```
+
+`ok: false` with `error` when the key is refused, the wallet is empty, etc.
+
+#### Adding and polling
+
+`POST /channels/lookup` recognises `instagram.com/<user>`, `ig:<user>`,
+`@user on instagram`, `tiktok.com/@<user>`, `tt:<user>`, `@user on
+tiktok`, and (as before) `r/<sub>`, `reddit.com/r/<sub>`, … Their
+candidates carry
+
+```json
+"provider": {"platform": "instagram", "available": true, "broker": "anyapi", "broker_name": "AnyAPI",
+             "billing": "paid", "est_cost_usd": 0.0032, "settings_path": "/settings/providers"}
+```
+
+With `available: false` (no key), `notice` explains that a data provider
+is needed and `notice_link` is `/settings/providers`; the candidate is
+still listed (Instagram, TikTok) so a client can show what was understood.
+Preview and subscribe then answer 422.
+
+**A preview makes one real call** (paid, or records off the free tier),
+counted as usage `preview`; its `warnings` say what it cost. A
+subscription right after reuses the preview's posts (no second call).
+Previews through a provider may take up to 150 s (Bright Data's scrapes
+can be asynchronous).
+
+Polling defaults: Instagram and TikTok every **6 hours** (one call, the
+latest posts); Reddit as the [plan](#the-reddit-budget-plan) says.
+`interval_hours` in the config (hours, `PATCH /channels/{id}`; taken
+between 1 and 720) overrides the default. A provider's error (bad key, empty wallet, rate limit) is the
+channel's `last_error`; a refused key or empty wallet waits at least 6 hours.
+
+Entries: Instagram and TikTok posts are social posts (no title; author
+`display name`, `author_handle` `@user`, `author_avatar`), `url` the post.
+Their `extra`:
+
+```json
+{"type": "instagram_post", "media": [{"type": "photo", "url": "/api/v1/media/…", "width": 1080, "height": 1350},
+                                     {"type": "video", "url": "/api/v1/media/…", "video_url": "https://…", "video_remote": true, "video_expires_at": "…"}],
+ "likes": 5000, "comments": 40, "views": null, "product_type": "carousel_container", "verified": true,
+ "hashtags": ["JWST"], "sound": null, "duration_seconds": null}
+{"type": "tiktok_video", "cover": "/api/v1/media/…", "video_url": "/api/v1/media/…", "width": 720, "height": 1280,
+ "views": 9400000, "likes": …, "comments": …, "shares": …, "saves": …, "sound": {"title": "Clair de Lune", "author": "…"}, "pinned": false, "verified": true}
+{"type": "reddit_post", "subreddit": "space", "score": 18000, "comments": 900, "upvote_ratio": 0.97, "flair": "Image",
+ "author": "u/…", "permalink": "https://www.reddit.com/r/space/comments/…", "link_url": null,
+ "media": [{"type": "photo", "url": "/api/v1/media/…"}]}
+```
+
+Captions become HTML with `#hashtags` and `@mentions` linked to the
+platform; Reddit self-text is markdown rendered to HTML. Reddit posts keep
+their titles; `link_url` is set for link posts (to an article), `url` is
+the Reddit post. NSFW Reddit posts are left out.
+
+#### The Reddit budget plan
+
+Free tiers are counted in records (posts) a month, so Sluice plans the
+user's Reddit channels to fit: each channel is a subreddit, a listing
+(`sort`, `timeframe` for top) and a number of posts per poll (`limit`,
+default 25, at most 1,000), polled every `interval_hours` (default: hot
+12 h, new 6 h, top of the hour 6 h, other tops daily). Monthly records
+are `limit × polls a month` (30.44 days). When the channels don't fit the
+record cap, the plan, in order:
+
+1. polls nothing more often than daily;
+2. polls slow listings less often (top of the week: every 3 days; of the
+   month, year, all time: weekly);
+3. lowers every channel's `limit` by the same share (to at least 10);
+4. pauses the channels added last, until the rest fit.
+
+A channel's own `interval_hours` is kept. `GET /brokers/plan`:
+
+```json
+{"broker": "brightdata", "broker_name": "Bright Data", "billing": "free_tier",
+ "plan": {"budget": {"pricing": "records", "monthly": 4500, "used": 0, "allowance": 5000},
+          "channels": [{"channel_id": 7, "label": "r/news top of the day", "requested_limit": 300, "requested_interval_hours": 24,
+                        "limit": 147, "interval_hours": 24, "requested_monthly": 9132, "monthly": 4475, "monthly_posts": 4475,
+                        "paused": false, "note": "Asked for the top 300 daily (≈9,132 posts a month); planned the top 147 daily (≈4,475 posts)"}],
+          "requested_monthly": 9132, "planned_monthly": 4475, "fits": false,
+          "summary": "What you asked for is ≈9,132 posts a month, more than your cap of 4,500 posts (the free tier is 5,000 posts). Planned ≈4,475 posts a month: see each channel."}}
+```
+
+`POST /brokers/plan {spec}` shows the same with a channel being added, so
+a client can show the projection before subscribing. With a paid
+provider the budget is dollars (`{"pricing": {"usd_per_page": …}}`, the
+monthly spend cap). Polls follow the plan (a paused channel's error says
+so); the record and spend caps hold whatever the plan says.
+
+#### Media copies
+
+Instagram, TikTok and Reddit media addresses are signed and expire within
+hours to days, so Sluice downloads images, video posters and avatars at
+ingest, through the same private-address guard as every fetch, and keeps
+them in `{SLUICE_DATA_DIR}/media/`. Videos are kept only up to 25 MB
+(`SLUICE_MEDIA_VIDEO_MAX_MB`; 0 keeps none); a larger one keeps the
+provider's address with `video_remote: true` and `video_expires_at`, and
+`POST /entries/{id}/media/refresh` renews it (while the post is still
+among the channel's latest). Each user has `SLUICE_MEDIA_MAX_MB`
+(default 2048) of copies; past it the least recently viewed are removed
+(down to 90%) by the daily maintenance; entries then keep working with
+the provider's address, which may have expired. SVG and non-media types
+are never kept.
+
+`GET /media/{token}` serves a copy: the token (128 random bits) is the
+capability, so it needs no session and works in `<img>`/`<video>`; Range
+requests are answered (206), with the stored type, `nosniff`, a `sandbox`
+CSP and `Cache-Control: private, max-age=2592000, immutable`. Unknown
+tokens are 404.
 
 ### Newsletters by email
 

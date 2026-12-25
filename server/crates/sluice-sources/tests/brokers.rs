@@ -228,6 +228,16 @@ async fn instagram_through_anyapi_with_media_copies_and_a_spend_cap() {
             .starts_with("/api/v1/media/"),
         "small video kept"
     );
+    // One copy of the account's avatar, shared, still on disk.
+    assert_eq!(first.author_avatar, second.author_avatar);
+    let avatar = first
+        .author_avatar
+        .as_deref()
+        .unwrap()
+        .rsplit('/')
+        .next()
+        .unwrap();
+    assert!(engine.media().unwrap().path(avatar).unwrap().exists());
     // The copy is on disk.
     let token = extra["media"][0]["url"]
         .as_str()

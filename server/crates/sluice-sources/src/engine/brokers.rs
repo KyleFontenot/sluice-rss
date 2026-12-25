@@ -461,7 +461,8 @@ impl Engine {
             spec.config
                 .interval_hours()
                 .or_else(|| self.lock_planned().get(&channel.id).copied())
-                .unwrap_or_else(|| sluice_channels::brokered::default_interval_hours(&spec.config)),
+                .unwrap_or_else(|| sluice_channels::brokered::default_interval_hours(&spec.config))
+                .clamp(1, 720),
         )
     }
 
@@ -626,17 +627,30 @@ impl Engine {
         if jobs.is_empty() {
             return;
         }
-        let results: Vec<(Job, Option<String>)> = futures_util::stream::iter(jobs)
-            .map(|job| {
-                let store = Arc::clone(&store);
-                async move {
-                    let local = self.cache_one(user_id, &store, &job).await;
-                    (job, local)
-                }
-            })
-            .buffer_unordered(MEDIA_CONCURRENCY)
-            .collect()
-            .await;
+        // One download per key (an avatar is shared by every post of the
+        // account): concurrent copies of one key would replace each other.
+        let mut unique: Vec<Job> = Vec::new();
+        for job in &jobs {
+            if !unique.iter().any(|u| u.key == job.key) {
+                unique.push(job.clone());
+            }
+        }
+        let copies: std::collections::HashMap<String, Option<String>> =
+            futures_util::stream::iter(unique)
+                .map(|job| {
+                    let store = Arc::clone(&store);
+                    async move {
+                        let local = self.cache_one(user_id, &store, &job).await;
+                        (job.key, local)
+                    }
+                })
+                .buffer_unordered(MEDIA_CONCURRENCY)
+                .collect()
+                .await;
+        let results = jobs.into_iter().map(|job| {
+            let local = copies.get(&job.key).cloned().flatten();
+            (job, local)
+        });
         let expires = time::format(time::now() + chrono::Duration::hours(VIDEO_URL_HOURS));
         for (job, local) in results {
             let post = &mut posts[job.post];
@@ -868,6 +882,7 @@ enum PathPart {
     Avatar,
 }
 
+#[derive(Clone)]
 struct Job {
     post: usize,
     path: Vec<PathPart>,
