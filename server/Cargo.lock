@@ -2704,6 +2704,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sluice-brokers"
+version = "0.2.11"
+dependencies = [
+ "axum",
+ "chrono",
+ "pulldown-cmark",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sluice-channels",
+ "sluice-net",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "sluice-cards"
 version = "0.2.12"
 dependencies = [

@@ -132,7 +132,7 @@ pub fn social_feed(feed_url: &str) -> Option<SocialFeed> {
 /// [`social_feed`] recognises.
 pub fn is_social(channel_type: &str, feed_url: &str) -> bool {
     match channel_type {
-        "mastodon" | "bluesky" => true,
+        "mastodon" | "bluesky" | "instagram" | "tiktok" => true,
         "rss" => social_feed(feed_url).is_some(),
         _ => false,
     }
@@ -141,7 +141,7 @@ pub fn is_social(channel_type: &str, feed_url: &str) -> bool {
 /// The brand a channel is labelled with: `mastodon`, `bluesky`, `twitter`,
 /// `lemmy`, `reddit`, `youtube`, `hackernews`, `github`, `substack`,
 /// `lobsters`, `medium`, `wikipedia`, `nasa` (APOD), `podcast`,
-/// `letterboxd`, `goodreads`, or `rss` for any other feed and `web` for
+/// `letterboxd`, `goodreads`, `instagram`, `tiktok`, or `rss` for any other feed and `web` for
 /// watched pages, keyword watches and pages saved by URL.
 pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'static str {
     match channel_type {
@@ -157,6 +157,8 @@ pub fn brand(channel_type: &str, feed_url: &str, site_url: Option<&str>) -> &'st
         "podcast" => return "podcast",
         "letterboxd" => return "letterboxd",
         "goodreads" => return "goodreads",
+        "instagram" => return "instagram",
+        "tiktok" => return "tiktok",
         _ => {}
     }
     if channel_type == "rss"
@@ -196,6 +198,10 @@ fn host_brand(host: &str) -> Option<&'static str> {
         "mastodon"
     } else if lemmy::is_known(host) {
         "lemmy"
+    } else if is("instagram.com") {
+        "instagram"
+    } else if is("tiktok.com") {
+        "tiktok"
     } else if host == "twitter.com" || host == "x.com" {
         "twitter"
     } else {

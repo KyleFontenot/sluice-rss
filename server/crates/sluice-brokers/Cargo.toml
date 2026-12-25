@@ -1,0 +1,24 @@
+[package]
+name = "sluice-brokers"
+description = "Data API brokers for Sluice: reading Instagram, TikTok and Reddit through third-party data providers with the owner's own key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sluice-channels.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+pulldown-cmark.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+sluice-net.workspace = true
+tokio.workspace = true

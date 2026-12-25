@@ -195,6 +195,10 @@ mod tests {
             },
             sort: RedditSort::Top,
             min_score: None,
+            broker: None,
+            limit: None,
+            timeframe: None,
+            interval_hours: None,
         });
         assert_eq!(
             identity_url("https://www.reddit.com/r/rust/#reddit:old", &r),

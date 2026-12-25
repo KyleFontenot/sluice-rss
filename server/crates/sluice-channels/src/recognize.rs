@@ -9,7 +9,9 @@
 //! | `!woodworking@lemmy.ca 50`, `… top`    | … with `min_score` 50 / sort                |
 //! | `https://lemmy.ml/u/name`, `@name@lemmy.ml` (known Lemmy instance) | Lemmy user |
 //! | `https://instance/feeds/c/name.xml`    | Lemmy community (scores, unlike the RSS feed) |
-//! | `r/woodworking`, `/r/x`, `r/a+b`       | subreddit (unsupported: never resolves), then a Lemmy guess for the name |
+//! | `r/woodworking`, `/r/x`, `r/a+b`       | subreddit (resolves only with a data provider: see [`crate::brokered`]), then a Lemmy guess for the name |
+//! | `instagram.com/nasa`, `ig:nasa`, `instagram:nasa`, `@nasa on instagram` | Instagram account (data provider) |
+//! | `tiktok.com/@nasa`, `tiktok:nasa`, `@nasa on tiktok` | TikTok account (data provider) |
 //! | `u/name`, `/u/name`, `/user/name`      | Reddit user (unsupported)                   |
 //! | `r/woodworking 500`, `r/x top 1k`      | … with `min_score` 500 / sort top           |
 //! | `hn`, `hn 100`, `hn show 50`, `Hacker News front page with 100+ points` | Hacker News list + `min_score` |
@@ -51,6 +53,9 @@ pub fn recognize(input: &str) -> Vec<Candidate> {
     if let Some(c) = content_phrase(input) {
         return c;
     }
+    if let Some(c) = brokered_phrase(input) {
+        return vec![c];
+    }
 
     // Split off trailing modifiers ("r/x top 500").
     let mut tokens: Vec<&str> = input.split_whitespace().collect();
@@ -72,6 +77,73 @@ pub fn recognize(input: &str) -> Vec<Candidate> {
         out = name_guesses(&head, &mods);
     }
     dedupe(out)
+}
+
+/// `ig:nasa`, `instagram:nasa`, `tiktok:nasa`, `tt:nasa`, `@nasa on
+/// instagram`, `nasa on tiktok`: an account read through a data provider.
+fn brokered_phrase(input: &str) -> Option<Candidate> {
+    let lower = input.trim().to_ascii_lowercase();
+    let (platform, handle) = if let Some((p, h)) = lower.split_once(':') {
+        (p.trim(), h.trim())
+    } else {
+        let words: Vec<&str> = lower.split_whitespace().collect();
+        match words.as_slice() {
+            [h, "on", p] => (*p, *h),
+            _ => return None,
+        }
+    };
+    let handle = handle.trim_start_matches('@');
+    match platform {
+        "ig" | "instagram" if crate::brokered::is_instagram_handle(handle) => {
+            Some(instagram(handle, Confidence::High))
+        }
+        "tt" | "tiktok" if crate::brokered::is_tiktok_handle(handle) => {
+            Some(tiktok(handle, Confidence::High))
+        }
+        _ => None,
+    }
+}
+
+fn instagram(handle: &str, confidence: Confidence) -> Candidate {
+    let config = ChannelConfig::Instagram(InstagramConfig::new(handle.to_ascii_lowercase()));
+    Candidate {
+        label: format!("Instagram account @{}", handle.to_ascii_lowercase()),
+        spec: crate::brokered::resolve(&config),
+        confidence,
+    }
+}
+
+fn tiktok(handle: &str, confidence: Confidence) -> Candidate {
+    let config = ChannelConfig::Tiktok(TiktokConfig::new(handle.to_ascii_lowercase()));
+    Candidate {
+        label: format!("TikTok account @{}", handle.to_ascii_lowercase()),
+        spec: crate::brokered::resolve(&config),
+        confidence,
+    }
+}
+
+fn instagram_url(segs: &[&str]) -> Vec<Candidate> {
+    match segs {
+        [user, ..]
+            if crate::brokered::is_instagram_handle(user)
+                && !matches!(
+                    *user,
+                    "p" | "reel" | "reels" | "explore" | "stories" | "tv" | "accounts" | "direct"
+                ) =>
+        {
+            vec![instagram(user, Confidence::High)]
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn tiktok_url(segs: &[&str]) -> Vec<Candidate> {
+    match segs {
+        [user, ..] if user.starts_with('@') && crate::brokered::is_tiktok_handle(&user[1..]) => {
+            vec![tiktok(&user[1..], Confidence::High)]
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// "world news" (and close spellings): the World News channel with the
@@ -679,11 +751,13 @@ fn reddit(
         RedditTarget::User { name } => format!("Reddit user u/{name}"),
     };
     cand(
-        ChannelConfig::Reddit(RedditConfig {
-            target,
-            sort: sort.unwrap_or_default(),
-            min_score: None,
-        }),
+        ChannelConfig::Reddit(
+            RedditConfig {
+                sort: sort.unwrap_or_default(),
+                ..RedditConfig::subreddit("")
+            }
+            .with_target(target),
+        ),
         mods,
         label,
         confidence,
@@ -773,6 +847,8 @@ fn from_url(url: &Url, mods: &Modifiers) -> Vec<Candidate> {
                 .collect()
         }
         "youtube.com" | "music.youtube.com" => youtube_url(url, &segs, mods),
+        "instagram.com" => instagram_url(&segs),
+        "tiktok.com" => tiktok_url(&segs),
         "github.com" => github_url(url, mods),
         "news.ycombinator.com" => hackernews_phrase(url.as_str()).into_iter().collect(),
         "bsky.app" => bluesky_url(url, &segs, mods),

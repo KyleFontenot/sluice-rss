@@ -42,6 +42,8 @@ pub fn style_for(channel_type: &str, feed_url: &str) -> Style {
         "mastodon" | "bluesky" | "reddit" => return Style::Social,
         // Lemmy is an aggregator: a link post's text is a teaser at most.
         "lemmy" | "hackernews" => return Style::Article,
+        // Posts read through a data provider carry their media and caption.
+        "instagram" | "tiktok" => return Style::Never,
         // Newsletters carry the whole post (the point of receiving them by email).
         "youtube" | "github" | "newsletter" => return Style::Never,
         // Content channels carry what they are about in their data: a

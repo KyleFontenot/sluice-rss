@@ -31,6 +31,7 @@
 pub mod apod;
 mod bluesky;
 pub mod brand;
+pub mod brokered;
 mod error;
 mod feed;
 mod github;
@@ -106,9 +107,19 @@ pub async fn resolve(
     match &spec.config {
         ChannelConfig::Rss(c) => feed::resolve_url(http, &c.url, false).await,
         ChannelConfig::Website(c) => feed::resolve_url(http, &c.url, true).await,
+        // Read through a data provider when the config names one.
+        ChannelConfig::Reddit(c) if c.broker.is_some() => match brokered::subreddit(c) {
+            Some(_) => Ok(reddit::resolve(c)),
+            None => Err(ChannelError::Unsupported(
+                brokered::REDDIT_USERS_UNSUPPORTED.to_owned(),
+            )),
+        },
         ChannelConfig::Reddit(c) => Err(ChannelError::Unsupported(reddit::unsupported_notice(
             &c.target, None,
         ))),
+        ChannelConfig::Instagram(_) | ChannelConfig::Tiktok(_) => {
+            Ok(brokered::resolve(&spec.config))
+        }
         ChannelConfig::Youtube(c) => youtube::resolve(http, c).await,
         ChannelConfig::Github(c) => github::resolve(http, c).await,
         ChannelConfig::Hackernews(c) => Ok(hackernews::resolve(c)),
@@ -208,6 +219,12 @@ pub async fn fetch_with(
     state: &FetchState,
     options: &FetchOptions<'_>,
 ) -> Result<FetchOutcome, ChannelError> {
+    // Broker-read kinds are fetched by the engine, which holds the keys.
+    if channel.config.broker().is_some() {
+        return Err(ChannelError::Unsupported(
+            brokered::NEEDS_PROVIDER.to_owned(),
+        ));
+    }
     if let (ChannelConfig::Reddit(c), Some(auth)) = (&channel.config, options.reddit) {
         return reddit::fetch_oauth(http, auth, c, state).await;
     }
@@ -232,6 +249,9 @@ pub async fn fetch_with(
         ChannelConfig::Letterboxd(c) => reviews::fetch_letterboxd(http, c, state).await,
         ChannelConfig::Goodreads(_) => Err(ChannelError::Unsupported(
             reviews::GOODREADS_UNSUPPORTED.to_owned(),
+        )),
+        ChannelConfig::Instagram(_) | ChannelConfig::Tiktok(_) => Err(ChannelError::Unsupported(
+            brokered::NEEDS_PROVIDER.to_owned(),
         )),
     }
 }

@@ -48,10 +48,15 @@ pub enum ChannelKind {
     /// A Goodreads shelf. No longer available (Goodreads removed its RSS
     /// feeds): recognised, never resolved; see [`ChannelKind::unsupported`].
     Goodreads,
+    /// An Instagram account's posts, read through a data provider (a
+    /// "broker", see [`crate::brokered`]) with the owner's own key.
+    Instagram,
+    /// A TikTok account's videos, read through a data provider.
+    Tiktok,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 16] = [
+    pub const ALL: [ChannelKind; 18] = [
         Self::Rss,
         Self::Website,
         Self::Reddit,
@@ -68,6 +73,8 @@ impl ChannelKind {
         Self::Podcast,
         Self::Letterboxd,
         Self::Goodreads,
+        Self::Instagram,
+        Self::Tiktok,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -88,11 +95,27 @@ impl ChannelKind {
             Self::Podcast => "podcast",
             Self::Letterboxd => "letterboxd",
             Self::Goodreads => "goodreads",
+            Self::Instagram => "instagram",
+            Self::Tiktok => "tiktok",
+        }
+    }
+
+    /// The platform a data provider ("broker") must cover for channels of
+    /// this kind: `instagram`, `tiktok`, `reddit`. Reddit channels are read
+    /// through a broker only when their config names one (see
+    /// [`RedditConfig::broker`]); others of this kind are set aside.
+    pub fn broker_platform(self) -> Option<&'static str> {
+        match self {
+            Self::Instagram => Some("instagram"),
+            Self::Tiktok => Some("tiktok"),
+            Self::Reddit => Some("reddit"),
+            _ => None,
         }
     }
 
     /// Why channels of this kind can no longer be added or polled, for
-    /// kinds Sluice still recognises but has set aside (Reddit).
+    /// kinds Sluice still recognises but has set aside (Reddit, unless the
+    /// user has a data provider for it: see [`ChannelKind::broker_platform`]).
     pub fn unsupported(self) -> Option<&'static str> {
         match self {
             Self::Reddit => Some(crate::reddit::UNSUPPORTED_MESSAGE),
@@ -141,6 +164,8 @@ pub enum ChannelConfig {
     Podcast(PodcastConfig),
     Letterboxd(LetterboxdConfig),
     Goodreads(GoodreadsConfig),
+    Instagram(InstagramConfig),
+    Tiktok(TiktokConfig),
 }
 
 impl ChannelConfig {
@@ -162,6 +187,8 @@ impl ChannelConfig {
             Self::Podcast(_) => ChannelKind::Podcast,
             Self::Letterboxd(_) => ChannelKind::Letterboxd,
             Self::Goodreads(_) => ChannelKind::Goodreads,
+            Self::Instagram(_) => ChannelKind::Instagram,
+            Self::Tiktok(_) => ChannelKind::Tiktok,
         }
     }
 
@@ -178,6 +205,31 @@ impl ChannelConfig {
     pub fn from_parts(kind: ChannelKind, config: serde_json::Value) -> Result<Self, ChannelError> {
         serde_json::from_value(serde_json::json!({ "kind": kind, "config": config }))
             .map_err(|e| ChannelError::InvalidConfig(e.to_string()))
+    }
+
+    /// The data provider a channel of this config is read through: the
+    /// config's `broker` (`auto` = the user's preferred provider for the
+    /// platform), for Instagram, TikTok and broker-read Reddit; `None` for
+    /// every other config (including Reddit channels set aside).
+    pub fn broker(&self) -> Option<&str> {
+        match self {
+            Self::Instagram(c) => Some(c.broker.as_deref().unwrap_or(crate::brokered::AUTO)),
+            Self::Tiktok(c) => Some(c.broker.as_deref().unwrap_or(crate::brokered::AUTO)),
+            Self::Reddit(c) => c.broker.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// Hours between polls the user chose, for kinds read through a data
+    /// provider (`None`: the kind's default, see [`crate::brokered`]).
+    pub fn interval_hours(&self) -> Option<u32> {
+        match self {
+            Self::Instagram(c) => c.interval_hours,
+            Self::Tiktok(c) => c.interval_hours,
+            Self::Reddit(c) => c.interval_hours,
+            _ => None,
+        }
+        .filter(|h| *h > 0)
     }
 
     /// The minimum engagement a post needs to be emitted, for kinds that
@@ -215,6 +267,69 @@ pub struct RedditConfig {
     /// post is emitted on the first poll after it crosses the threshold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_score: Option<i64>,
+    /// The data provider the subreddit is read through (`auto`, or a broker
+    /// id such as `anyapi`). Reddit closed its feeds and public API in late
+    /// 2026: a Reddit channel without one is set aside (kept, never polled).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broker: Option<String>,
+    /// Posts asked for on each poll (the top 25, 100, 300...); `None` means
+    /// [`crate::brokered::REDDIT_DEFAULT_LIMIT`]. Broker-read channels only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// With `sort: top`, the window ranked; `None` means the past week, or
+    /// the day for broker-read channels polled daily.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<RedditTimeframe>,
+    /// Hours between polls; `None` follows the budget planner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval_hours: Option<u32>,
+}
+
+impl RedditConfig {
+    /// A subreddit's hot listing, without a provider.
+    pub fn subreddit(name: impl Into<String>) -> Self {
+        Self {
+            target: RedditTarget::Subreddit { name: name.into() },
+            sort: RedditSort::Hot,
+            min_score: None,
+            broker: None,
+            limit: None,
+            timeframe: None,
+            interval_hours: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_target(mut self, target: RedditTarget) -> Self {
+        self.target = target;
+        self
+    }
+}
+
+/// The window of Reddit's `top` listing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RedditTimeframe {
+    Hour,
+    Day,
+    #[default]
+    Week,
+    Month,
+    Year,
+    All,
+}
+
+impl RedditTimeframe {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hour => "hour",
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+            Self::Year => "year",
+            Self::All => "all",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -470,6 +585,7 @@ impl LemmySort {
 pub use crate::worldnews::WorldnewsConfig;
 
 pub use crate::apod::ApodConfig;
+pub use crate::brokered::{InstagramConfig, TiktokConfig};
 pub use crate::keyword::{KeywordConfig, KeywordSource};
 pub use crate::podcast::PodcastConfig;
 pub use crate::reviews::{GoodreadsConfig, LetterboxdConfig};

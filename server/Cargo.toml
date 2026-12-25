@@ -21,6 +21,7 @@ sluice-cards = { path = "crates/sluice-cards" }
 sluice-events = { path = "crates/sluice-events" }
 sluice-net = { path = "crates/sluice-net" }
 sluice-discover = { path = "crates/sluice-discover" }
+sluice-brokers = { path = "crates/sluice-brokers" }
 
 ammonia = "4"
 anyhow = "1"

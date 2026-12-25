@@ -528,6 +528,10 @@ mod tests {
             },
             sort: RedditSort::Hot,
             min_score: min,
+            broker: None,
+            limit: None,
+            timeframe: None,
+            interval_hours: None,
         }
     }
 
@@ -571,6 +575,10 @@ mod tests {
             },
             sort: RedditSort::Hot,
             min_score: None,
+            broker: None,
+            limit: None,
+            timeframe: None,
+            interval_hours: None,
         };
         assert_eq!(
             urls(&user)[0].0,

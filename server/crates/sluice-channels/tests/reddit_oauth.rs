@@ -96,6 +96,10 @@ fn spec(min_score: Option<i64>) -> ChannelSpec {
         },
         sort: RedditSort::Hot,
         min_score,
+        broker: None,
+        limit: None,
+        timeframe: None,
+        interval_hours: None,
     }))
 }
 

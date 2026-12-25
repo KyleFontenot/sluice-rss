@@ -1,0 +1,10 @@
+{"output": {"found": true, "data": {"nextCursor": "QVFEX2Z", "posts": [
+ {"id": "3401000000000000001", "url": "https://www.instagram.com/p/C8aBcDeFgHj/", "shortcode": "C8aBcDeFgHj", "caption": "Three views of the Pillars of Creation 🌌 #JWST #Hubble with @esa.", "likes": 2100000, "comments": 10400, "views": null, "createdUtc": 1717948800, "username": "nasa", "verified": true, "displayName": "NASA", "avatarUrl": "https://scontent.cdninstagram.example/v/avatar.jpg?oe=6800&_nc_sig=abc", "hashtags": ["JWST", "Hubble"], "mentions": ["esa"], "productType": "carousel_container", "taggedUsers": [{"username": "esa"}],
+  "media": [
+   {"type": "photo", "url": "https://scontent.cdninstagram.example/v/p1.jpg?oe=6800&_nc_sig=1", "width": 1080, "height": 1350},
+   {"type": "photo", "url": "https://scontent.cdninstagram.example/v/p2.jpg?oe=6800&_nc_sig=2", "width": 1080, "height": 1350},
+   {"type": "video", "url": "https://scontent.cdninstagram.example/v/p3-poster.jpg?oe=6800", "videoUrl": "https://scontent.cdninstagram.example/v/p3.mp4?oe=6800", "width": 1080, "height": 1920, "durationSeconds": 12.5}
+  ]},
+ {"id": "3401000000000000002", "url": "https://www.instagram.com/reel/C8aBcDeFgHk/", "shortcode": "C8aBcDeFgHk", "caption": "Liftoff!", "likes": "880000", "comments": 3100, "views": 12000000, "createdUtc": 1717862400, "username": "nasa", "verified": true, "displayName": "NASA", "productType": "clips", "durationSeconds": 30.4, "soundTitle": "Original audio", "soundAuthor": "nasa",
+  "media": [{"type": "video", "url": "https://scontent.cdninstagram.example/v/r1-poster.jpg", "videoUrl": "https://scontent.cdninstagram.example/v/r1.mp4", "width": 1080, "height": 1920, "durationSeconds": 30.4}]}
+]}}, "provider": "AnyAPI", "costUsd": 0.0026, "items": 2, "replayed": false}

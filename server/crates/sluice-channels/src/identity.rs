@@ -55,6 +55,8 @@ pub fn fetch_url(config: &ChannelConfig) -> Option<String> {
         ChannelConfig::Podcast(c) => Some(c.url.clone()).filter(|u| !u.is_empty()),
         ChannelConfig::Letterboxd(c) => Some(reviews::letterboxd_feed(&c.username)),
         ChannelConfig::Goodreads(_) => None,
+        ChannelConfig::Instagram(c) => Some(crate::brokered::instagram_url(&c.handle)),
+        ChannelConfig::Tiktok(c) => Some(crate::brokered::tiktok_url(&c.handle)),
     }
 }
 
@@ -88,7 +90,9 @@ pub fn auto_title(config: &ChannelConfig) -> Option<String> {
         | ChannelConfig::Youtube(_)
         | ChannelConfig::Podcast(_)
         | ChannelConfig::Letterboxd(_)
-        | ChannelConfig::Goodreads(_) => None,
+        | ChannelConfig::Goodreads(_)
+        | ChannelConfig::Instagram(_)
+        | ChannelConfig::Tiktok(_) => None,
     }
 }
 
@@ -142,6 +146,10 @@ pub fn canonical(spec: &ChannelSpec) -> ChannelSpec {
             icon_url: spec.icon_url.clone(),
             ..reddit::resolve(c)
         },
+        ChannelConfig::Instagram(_) | ChannelConfig::Tiktok(_) => ChannelSpec {
+            icon_url: spec.icon_url.clone(),
+            ..crate::brokered::resolve(&spec.config)
+        },
         ChannelConfig::Lemmy(c) => ChannelSpec {
             config: spec.config.clone(),
             fetch_url: fetch_url(&spec.config),
@@ -173,11 +181,27 @@ pub fn lookup_keys(config: &ChannelConfig) -> Vec<String> {
     match &mut c {
         ChannelConfig::Rss(r) => r.url = normalize_url(&r.url),
         ChannelConfig::Website(w) => w.url = normalize_url(&w.url),
-        ChannelConfig::Reddit(r) => match &mut r.target {
-            RedditTarget::Subreddit { name } | RedditTarget::User { name } => {
-                *name = name.to_lowercase();
+        ChannelConfig::Reddit(r) => {
+            // The same subreddit whether set aside or read through a
+            // provider, however often it is polled.
+            r.broker = None;
+            r.interval_hours = None;
+            match &mut r.target {
+                RedditTarget::Subreddit { name } | RedditTarget::User { name } => {
+                    *name = name.to_lowercase();
+                }
             }
-        },
+        }
+        ChannelConfig::Instagram(i) => {
+            i.handle = i.handle.to_lowercase();
+            i.broker = None;
+            i.interval_hours = None;
+        }
+        ChannelConfig::Tiktok(t) => {
+            t.handle = t.handle.to_lowercase();
+            t.broker = None;
+            t.interval_hours = None;
+        }
         ChannelConfig::Youtube(y) => match &mut y.target {
             YoutubeTarget::Handle { handle } => *handle = handle.to_lowercase(),
             YoutubeTarget::Custom { path } => *path = path.to_lowercase(),

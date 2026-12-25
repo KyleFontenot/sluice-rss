@@ -21,6 +21,10 @@ fn sub(name: &str, sort: RedditSort, min: Option<i64>) -> ChannelConfig {
         target: RedditTarget::Subreddit { name: name.into() },
         sort,
         min_score: min,
+        broker: None,
+        limit: None,
+        timeframe: None,
+        interval_hours: None,
     })
 }
 
@@ -125,6 +129,10 @@ fn reddit_inputs() {
         },
         sort: RedditSort::Hot,
         min_score: None,
+        broker: None,
+        limit: None,
+        timeframe: None,
+        interval_hours: None,
     });
     for input in [
         "u/spez",
